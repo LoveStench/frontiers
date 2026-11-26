@@ -49,6 +49,10 @@ pub enum Cli {
     BenchShip {
         seconds: u64,
     },
+    /// Benchmark this many duels in each fidelity mode.
+    BenchCombat {
+        fights: u64,
+    },
     /// Validate the content in this directory.
     Lint {
         dir: String,
@@ -68,6 +72,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "run" => parse_run_args(rest).map(Cli::Run),
         "bench" => parse_run_args(rest).map(Cli::Bench),
         "bench-ship" => parse_bench_ship(rest),
+        "bench-combat" => parse_bench_combat(rest),
         "lint" => parse_lint(rest),
         "help" | "--help" | "-h" => Ok(Cli::Help),
         other => Err(format!("unknown command `{other}`")),
@@ -113,6 +118,17 @@ fn parse_bench_ship(args: &[String]) -> Result<Cli, String> {
         seconds = number(flag, value)?;
     }
     Ok(Cli::BenchShip { seconds })
+}
+
+/// Duels `bench-combat` runs per mode when `--fights` is not given.
+pub const DEFAULT_FIGHTS: u64 = 50;
+
+fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
+    let mut fights = DEFAULT_FIGHTS;
+    for (flag, value) in pairs(args, &["--fights"])? {
+        fights = number(flag, value)?;
+    }
+    Ok(Cli::BenchCombat { fights })
 }
 
 fn parse_lint(args: &[String]) -> Result<Cli, String> {
@@ -201,6 +217,15 @@ mod tests {
         let expected = Cli::BenchShip { seconds: 30 };
         assert_eq!(
             parse(&args(&["bench-ship", "--seconds", "30"])),
+            Ok(expected)
+        );
+    }
+
+    #[test]
+    fn parse_bench_combat_fights() {
+        let expected = Cli::BenchCombat { fights: 7 };
+        assert_eq!(
+            parse(&args(&["bench-combat", "--fights", "7"])),
             Ok(expected)
         );
     }
