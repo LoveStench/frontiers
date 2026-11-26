@@ -7,6 +7,9 @@ const SCENE: String = "res://scenes/boarding_debug/boarding_debug.tscn"
 func _make_view() -> BoardingDebug:
 	var view: BoardingDebug = auto_free(load(SCENE).instantiate()) as BoardingDebug
 	add_child(view)
+	# These tests send input themselves; the view's own per-frame input
+	# reading would overwrite it (the e2e tests cover that path).
+	view.set_physics_process(false)
 	await assert_func(_bridge(view), "has_boarding").wait_until(3000).is_true()
 	await await_idle_frame()
 	return view
