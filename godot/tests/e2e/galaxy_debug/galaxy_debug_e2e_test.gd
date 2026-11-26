@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## End-to-end: the game boots into the sim debug view; the input-map actions
-## drive the Rust sim, and save/load restores a run.
+## End-to-end: the game boots into the galaxy god view; the input-map actions
+## drive the Rust sim, save/load restores a run, and clicking a system on the
+## map inspects it.
 
 const MAIN_SCENE: String = "res://scenes/main/main.tscn"
 const SAVE_PATH: String = "user://e2e_test.frsave"
@@ -43,7 +44,7 @@ func test_pause_action_stops_and_resumes() -> void:
 
 
 func test_save_then_load_restores_hash() -> void:
-	var view: SimDebug = _runner.find_child("SimDebug") as SimDebug
+	var view: GalaxyDebug = _runner.find_child("GalaxyDebug") as GalaxyDebug
 	view.save_path = SAVE_PATH
 	var saved_hash: String = _bridge().state_hash_hex()
 	(_runner.find_child("SaveButton") as Button).pressed.emit()
@@ -56,3 +57,14 @@ func test_save_then_load_restores_hash() -> void:
 	await _runner.await_func_on(_bridge(), "is_paused").wait_until(3000).is_true()
 	(_runner.find_child("LoadButton") as Button).pressed.emit()
 	await _runner.await_func_on(_bridge(), "state_hash_hex").wait_until(3000).is_equal(saved_hash)
+
+
+func test_clicking_a_system_inspects_it() -> void:
+	await _runner.simulate_frames(5)
+	var map: GalaxyMap = _runner.find_child("GalaxyMap") as GalaxyMap
+	var system: Dictionary = _bridge().galaxy_state()["systems"][0]
+	var at: Vector2 = map.get_global_transform() * map.to_px(system["pos"])
+	_runner.set_mouse_position(at)
+	_runner.simulate_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	await _runner.simulate_frames(2)
+	assert_str(_label("SystemName").text).starts_with(system["name"])

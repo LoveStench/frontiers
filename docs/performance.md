@@ -36,3 +36,4 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-26 | 4 | Boarding tab, officer moving and firing (debug extension) | 1.0 ms mean, 3.2 ms p95 | 16.6 ms (p95) | OK |
 | 2026-11-26 | 5 | Galaxy generation, 100 seeds, 60 systems (rerolls included; mean 7.7 tries) | 2.1 ms mean, 11 ms worst per galaxy | — (part of the 60 s generation budget) | info |
 | 2026-11-26 | 5 | Galaxy generation, 100 seeds, 120 systems | 2.1 ms mean, 7.3 ms worst per galaxy | — | info |
+| 2026-11-26 | 5 | Galaxy tab, x10, every overlay on, map redrawn every frame (debug extension) | 6.1 ms mean, 7.1 ms p95 | 16.6 ms (p95) | OK (redraws only on input in normal use) |

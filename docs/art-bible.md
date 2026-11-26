@@ -42,3 +42,13 @@ What a final version needs:
 - **Doors:** open, closed, **locked by lost power**, sealed; the airlock's outer door distinct.
 - **Effects:** muzzle flashes, tracers (officer versus enemy colours), hit sparks on walls, incendiary explosion and fire spreading, venting debris toward an open airlock.
 - **HUD:** health and shield bars, ammo and magazines, grenade and medkit counts, an interaction prompt by the officer.
+
+### Galaxy map (Stage 5; dev-only god view now, the player's galaxy map later, DESIGN.md §14b)
+Placeholder: regions as soft tinted circles (the starter region with a dashed outline), systems as dots in their region's colour, unclaimed chokepoint systems as grey diamonds, water worlds as a blue ring, lanes as thin lines with travel hours on the selected system's lanes, all in code (`godot/scripts/galaxy_debug/galaxy_map.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Galaxy artboard). Zoom layers (territory, local group, system, planet, ship) are an open design item (DESIGN.md §15b).
+
+What a final version needs:
+- **Region identity:** a colour and emblem slot per region that can later carry a faction's colours; borders that read as "home" versus "independent" versus no-man's-land.
+- **Systems:** a star icon readable at several zoom levels, with markers for **chokepoint**, **hub/station**, **water world** and (later) faction ownership and contested status.
+- **Lanes:** lines that show travel time at a glance (length plus a label or tick marks), with a highlighted state for a planned route.
+- **World type icons:** industrial, agricultural, mining, water, hub/station, wasteland, small enough to sit in a row under a system.
+- **Labels:** system and region names that stay legible when zoomed out and do not collide.
