@@ -62,7 +62,7 @@ jobs:
       # Both platforms must match the same pinned hashes; release mode checks
       # that optimised builds compute the same state as debug ones.
       - name: Golden hashes (release)
-        run: cargo test -p sim-core --release --test golden_hash --test golden_ship_hash --test golden_combat_hash
+        run: cargo test -p sim-core --release --test golden_hash --test golden_ship_hash --test golden_combat_hash --test golden_boarding_hash
 
       # Ignored in debug builds (slow there), so `cargo test` above skips them.
       - name: Parity tests (release)

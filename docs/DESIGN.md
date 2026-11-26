@@ -396,6 +396,12 @@ Examples: Pirates hire out to anyone with coin; Cromdar ↔ Cult (forces ↔ har
 - **Pace:** a typical boarding runs **2–5 minutes**. The galaxy bubble is time-stopped while the local ship sim keeps running (fires and decompression advance).
 - **Where it runs** [DECIDED, Stage 4]: the boarding fight is simulated in **Rust at 60 steps per second** (three per 20 Hz tick, on the one clock), deterministic like the rest of the sim. The UI sends the officer's movement, aim and actions each frame and draws interpolated positions; NPC boarders use the same rules. Boarders move at **tile level**; crew at stations stay room-level until they join the fight.
 - **Stage 4 covers attacking** (you board the raider) [DECIDED]; defending your own ship arrives with boarding in the galaxy (build-order Stage 15) on the same rules.
+- **Boarding rules pinned in Stage 4** [DECIDED with the Stage 4 plan; numbers in `data/ship/boarding.toml`]:
+  - **Officer:** health 100 plus a 50-point shield that recharges after 3 s without damage; rifle (30-round magazines, 3 spares) and an unlimited sidearm; 2 incendiary grenades and 1 medkit. A **suit** keeps out bad air and vacuum, but fire still burns.
+  - **Shots** are instant rays with a little spread; walls and closed doors stop them; the first body hit takes the damage. A shot passing over a conduit has a 25% chance to cut it (stray fire has consequences).
+  - **Doors:** closed doors open for anyone while either side has power; with no power on either side they **lock**. Sealed doors never open. The officer can open and close doors, work the airlock's outer door (venting the airlock) and flip breakers (E).
+  - **Enemies** guard their post, engage the officer on sight at their preferred range, and search where they last saw them. The **engineer** runs from the officer and repairs cut conduits and broken systems. Everyone else breathes the ship's air, so venting and fire kill them.
+  - **Outcome:** killing the **captain** makes the crew surrender; killing everyone clears the ship; the officer dying loses the raid.
 
 ## 10. Death & recovery [DECIDED in outline]
 
@@ -583,6 +589,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 46 — Stage 4 boarding rules pinned (§9b): officer kit and suit, hitscan shots that can cut conduits, doors locking without power, enemy behaviour and the engineer, surrender on the captain's death.
 - Draft 45 — Boarding runs in Rust at 60 Hz with per-frame inputs; Stage 4 covers attacking only (§9b).
 - Draft 44 — Stage 3 combat rules pinned (§11): energy split, weapon charging and arcs, shields by weapon family, the hit model with penetration, broken systems and repair, defeat at 30% hull, abstract stepping with rate-exact rules, bots as input sources.
 - Draft 43 — LOD schema decided: one state, two steppers (§16 item 2). Combat positioning is range plus facing; Stage 3 is 1v1; kinetic and energy weapons first (§11).

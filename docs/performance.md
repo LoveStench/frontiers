@@ -19,6 +19,7 @@ Run (project root, `$env:GODOT_BIN` set):
 - Strategic sim: `cargo build -p headless-runner --release`, then `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20`.
 - Ship sim: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
 - Combat: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50` (budget: 100 µs per duel tick, two ships at 50 µs each).
+- Boarding: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-boarding --seconds 300` (budget: 200 µs per tick, the ship plus three 60 Hz boarding steps).
 - Frames: from `godot/`, `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf` (opens a window).
 
 | Date | Stage | What | Throttled result | Budget | Status |
@@ -30,3 +31,5 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-26 | 3 | Skiff duel, 50 fights, abstract | 0.27 ms per whole fight | — | info |
 | 2026-11-26 | 3 | Ship tab, x10 (debug extension) | 0.38 ms mean, 0.47 ms p95 | 16.6 ms (p95) | OK |
 | 2026-11-26 | 3 | Combat tab at x10, fight in progress (debug extension) | 0.48 ms mean, 2.0 ms p95 | 16.6 ms (p95) | OK |
+| 2026-11-26 | 4 | Skiff boarding, officer firing, 300 s | 11 µs per tick | 200 µs / 1.3 = 154 µs | OK |
+| 2026-11-26 | 4 | Boarding tab, officer moving and firing (debug extension) | 1.0 ms mean, 3.2 ms p95 | 16.6 ms (p95) | OK |

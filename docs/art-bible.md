@@ -31,3 +31,14 @@ What a final version needs:
 - **Weapon arcs:** subtle wedges when a ship is selected.
 - **Volleys** per weapon family: kinetic slugs (visible travel), energy beams (instant, hot colour); hits and misses distinguishable.
 - **Range read-out** that fits the space art, and a space background that does not compete with the ships.
+
+### Boarding view (Stage 4; Hotline Miami-style presentation, DESIGN.md §11)
+Placeholder: the deck drawn tile by tile at about 36 px per tile, units as coloured circles with an aim line, tracers as lines, all in code (`godot/scripts/boarding_debug/boarding_field.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Boarding artboard).
+
+What a final version needs:
+- **Floor and wall tiles** readable at 32–48 px per tile, with clear states for **unpowered** (dark), **burning** and **airless** rooms; walls that read as cover.
+- **The officer:** a top-down figure that reads instantly against any floor, with a visible aim direction, a shield shimmer that fades as it drains, and distinct rifle and sidearm silhouettes.
+- **Enemies by type:** standard crew, elite (bigger, armoured), engineer (tool kit, non-combat look), captain (unmistakable at a glance). States: fighting, running, surrendered (hands up), dead.
+- **Doors:** open, closed, **locked by lost power**, sealed; the airlock's outer door distinct.
+- **Effects:** muzzle flashes, tracers (officer versus enemy colours), hit sparks on walls, incendiary explosion and fire spreading, venting debris toward an open airlock.
+- **HUD:** health and shield bars, ammo and magazines, grenade and medkit counts, an interaction prompt by the officer.
