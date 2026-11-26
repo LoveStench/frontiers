@@ -1,0 +1,103 @@
+# Build order [DECIDED]
+
+Each stage is a branch (`stage/NN-name`) cut from `main`. It ends with a playable or inspectable build plus test results, and merges only on the user's sign-off (merge commit, branch kept, `main` tagged). Scope can move between stages with approval.
+
+**Principle:** prove the tech stack end to end first, then retire the riskiest unknowns with small playable toys (ship sim, ship combat with parity, boarding), then build the galaxy sim first with test levers, with one thin player slice early to check the galaxy UI. The full player experience comes last.
+
+Phases at a glance:
+- **A. Stack (0-1):** Rust, Godot and the bridge work together, deterministically, on Windows and Linux.
+- **B. Risk toys (2-4):** ship sim, ship combat with LOD parity, boarding. Each is playable in a debug view.
+- **C. Galaxy sim (5-12):** generation, economy, a thin trader slice, factions, reputation and contracts, remaining factions, history.
+- **D. Player game (13-17):** full UI, combat and boarding in the galaxy, progression, platform polish.
+
+## A. Stack
+
+### Stage 0: Scaffold, tooling and bridge spike
+- Cargo workspace (`sim-core`, `sim-data`, `godot-bridge`, `headless-runner`), Godot 4.7 project, `data/`, `tools/`, `tests/`, companion docs.
+- Pre-commit hook (rustfmt, clippy, GDScript Formatter); GitHub Actions CI on Windows and Linux; `.gitignore` for `target/`, `out/`, `.tools/`.
+- **Spike: godot-rust on Godot 4.7.** The extension loads and a scene shows a value from Rust; the Windows and Linux export presets build.
+- Exit: CI green on both platforms; Godot shows a number from Rust; exported builds run.
+
+### Stage 1: Determinism core and boundary
+- Integer tick clock (hourly strategic, daily economy, 20 Hz ship sub-step), seeded RNG streams, `libm`, ordered containers, state hash, append-only event log.
+- Sim on its own thread; command queue in, immutable snapshots and events out; pause and speed controls.
+- Save/load with format version and content hash; seed string encode and validate.
+- Golden-hash test compared across Windows and Linux in CI.
+- Exit: a toy sim ticks in Godot with pause and speeds; identical hash on both platforms; a seed or save from another version is refused clearly.
+
+## B. Risk toys
+
+### Stage 2: Ship sim (risk 1)
+- One Skiff hull from Tiled JSON: rooms and zones, doors, power grid (breakers, shedding, batteries, conduits), life support (O₂, CO₂, pressure, temperature), heat and radiators, fire, breaches, damage, crew posts.
+- Debug deck-plan view (placeholder art): click to breach, start fires, cut conduits; give crew orders.
+- Exit: deterministic scenario tests (a breach vents a room, fire spreads and is put out, shedding keeps life support up); per-tick cost within budget on the throttled profile; **you can poke the ship and watch it react**.
+
+### Stage 3: Ship combat and LOD parity (risk 2)
+- Full-fidelity ship-to-ship combat on the ship sim: volleys, energy split (guns, thrusters, shields), arcs, hits on compartments, heat into fires.
+- Abstract attrition combat on the **same state schema**; materialise mid-fight and write back with nothing re-rolled. This fixes the shared schema before fleets are built on it.
+- Parity tests: the same engagement in both modes gives statistically equivalent outcomes.
+- Debug view: two ships exchanging volleys, controlled by orders.
+- Exit: parity tests pass; **you can fight one ship against another and judge the feel**.
+
+### Stage 4: Boarding feel (risk 3)
+- Top-down boarding on the ship sim: the officer (shield, ammo, kit), standard crew, an elite and a specialist; three or four environment interactions (vent, cut power to a door, fire, conduit); a time-stopped bubble stub; surrender on captain death.
+- Placeholder art and sound; art bible and audio bible started.
+- Exit: **you play it and decide whether the feel is right.** If not, we change §9 before building on it.
+
+## C. Galaxy sim
+
+### Stage 5: Galaxy generation and data pipeline
+- Regions, lane graph, chokepoints, world types, water-world floor; TOML/CSV loading and the lint command.
+- Debug galaxy map in Godot (dev god view).
+- Exit: 100 seeds generate valid galaxies that meet the §14b rules; the lint gives clear errors on broken data.
+
+### Stage 6: Economy at scale
+- Goods, industries, consumption, prices, currencies, shortages; physical NPC trade ships (~400) along lanes.
+- Headless runner and seed sweep; first analysis dashboard (DuckDB/Python).
+- **Scale benchmark:** measure per-tick cost at target size and set the generation-time budget (§16).
+- Exit: 50 sim years across seeds with no NaNs, the global-trade floor held, shortages emerging on their own; benchmark results against the budget.
+
+### Stage 7: Trader slice (first galaxy playable)
+- The player as a crew with an input source (no special cases): buy, sell, travel along lanes in real time with pause and speeds.
+- Minimal galaxy map and market screen, whiteboarded and approved first; belief versus live prices shown differently.
+- Exit: **you can trade your way around a living economy** and see prices move from other ships' trade.
+
+### Stage 8: Factions v1 and beliefs
+- Decision framework, influence, abstract fleets (on the Stage 3 schema), war and supply, leaders, belief store (enforced by visibility), news along routes, chronicle.
+- Federation, Merchants, Cromdar and Pirates first.
+- Exit: hegemony and coalition cycles appear in the sweep; AI code cannot reach ground truth; a readable chronicle.
+
+### Stage 9: Reputation, contracts and crews
+- Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
+- **Player bot** and the lever test (§4 criterion 6).
+- Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
+
+### Stages 10-12: Remaining factions (one stage per group)
+- 10: Collectors and Cyborg Cult (hidden influence, impunity model).
+- 11: Crabs, Scientists and Furreedom (conversion, accidents, proxies).
+- 12: Transcended and Isolationists (deterrent trigger, sieges), then the **history run**: 50-200 years headless, chronicle, start selection, weird seeds.
+- Exit for each: the group's mechanics show in the sweep without breaking the success criteria. Stage 12 exit: **all seven §4 criteria pass** and you read a handful of chronicles.
+
+## D. Player game
+
+### Stage 13: Player UI and the contract loop
+- Whiteboards first: galaxy map, contract board, deck plan, economy drill-down, belief/truth views, alerts.
+- Take a contract, plan, travel, deal with hazards on the ship sim, deliver; money and reputation change.
+- Exit: **you can play a full contract loop.**
+
+### Stage 14: Combat in the galaxy
+- Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back.
+- Bubble parity: the same seed with and without a bubble matches across many seeds.
+- Exit: you fight sim-generated encounters; bubble parity passes.
+
+### Stage 15: Boarding in the galaxy
+- Pod bays and pods, the boarding window, defending against raids, surrender, prisoners in cryo, scrapping by autopilot, Collector and Crab boarding variants.
+- Exit: boarding works on both sides inside real encounters.
+
+### Stage 16: Progression and failure
+- Death and the clone bay, ship destruction and insurance, captain capture chain, shipyards and ship classes, hiring and wages, legacy summary, soft floor.
+- Exit: **first real playtest**: a full early-to-mid game session.
+
+### Stage 17: Platform polish
+- Effects tiers (reference PC, 4K scaling, Steam Deck 30fps), controller readiness, Steam hooks, save compaction.
+- Exit: performance targets met on the throttled profile and on a Steam Deck.

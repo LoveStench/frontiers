@@ -1,0 +1,603 @@
+# DESIGN — Frontiers (internal project name)
+
+> Living design document. Status tags: **[DECIDED]** agreed in discussion, **[PROPOSED]** suggested but not yet confirmed, **[OPEN]** unresolved.
+> Technology and hard-to-change decisions are in §16; the build order is in `docs/build-order.md`.
+
+## 1. Vision
+
+You captain a small, rinky-dink spaceship in a galaxy that **runs perfectly well without you**. Factions fight, trade, expand and scheme on their own. You take contracts from planets, fulfil them, trade on your own account, earn and lose reputation, and try to make as much money as possible. Your actions, accumulated over time, can tip the balance between factions — but one ship is one ship.
+
+Think: Barotrauma's fully-simulated, physical ship crossed with Starsector/Elite's living economy and FTL-style captaincy. [DECIDED]
+
+### Pillars
+1. **The world doesn't need you.** Full autonomous simulation of factions, economies, and other crews. [DECIDED]
+2. **Everything is physical.** Gas, water, heat, power, damage live in the ship's compartments, not in abstract health bars. [DECIDED]
+3. **Contracts become ship problems.** Galaxy-scale events create ship-scale constraints (see §6). [PROPOSED]
+4. **Small actions, accumulating influence.** No single act reshapes the galaxy; many acts, in the right places, can. [DECIDED]
+5. **Earnest, not ironic.** Absurd premises, played straight. No winking. [DECIDED]
+6. **Same rules for everyone.** The player is effectively a one-ship faction/crew: reputation, money, trade, law and consequences work identically for the player, NPC crews, and factions unless something really needs to differ. [DECIDED]
+7. **Sim first, player later.** The simulation must run to completion with no player. Build it first with **test levers** (parameters/commands to push balances), then inject the player. [DECIDED]
+8. **No observer effect.** The sim behaves the same in and out of the player's bubble; only the player's *actions* (never presence) change outcomes. Verified by parity tests. [DECIDED]
+
+## 2. Core loop
+
+Take contract → plan (cargo, route, risk, ship config) → travel in real time (pausable) → deal with the sim (raids, hazards, failures, rivals) → deliver / fail → rep & money change → repair, recoup, upgrade crew/systems → repeat. Between contracts, the player trades on their own account and reads the world for opportunity.
+
+## 3. Player role
+
+- **Captain's chair.** Real-time with pause; orders given to crew, who man their stations. [DECIDED]
+- **One ship**, upgraded over time (systems, crew). No fleet management. [DECIDED]
+- **You are the outfit, not the captain.** The player is the **financier and leader** who hires crew (including the captain) and bankrolls the operation. **Reputation, alignment and money live at this account level**, so losing a ship or captain never resets them. Captains are people: **skilled, worth rescuing**, and replaceable by hiring another. [DECIDED]
+- **Hired escorts**: other crews can travel with you or fight alongside you on some contracts. They are real NPC crews from the same sim (wages, rep, loyalty, own motives). [DECIDED]
+- **One controlled character: the Security Officer** — used only in boarding (§9). [DECIDED]
+
+## 4. Simulation architecture (design level)
+
+| Layer | Scope | Notes |
+|---|---|---|
+| Galaxy | Worlds, lanes, factions, markets, pacts, history | Runs always, with or without player. |
+| Faction | Drives, temperament, hegemony, relationships, pacts | See §7–§8. |
+| Economy | Production chains, goods, prices, shortages → contracts | Contracts are *emergent from shortages*, not a random board. |
+| Crews | NPC ships/crews doing the same jobs as the player | Same module rules as the player's ship, simplified. |
+| Ship | Compartments, gas, water, heat, power, damage, crew needs | Full fidelity for the player's ship and anything in the player's "bubble". |
+| Boarding | Top-down tactical, time-stopped bubble | Galaxy frozen; local ship sim keeps running (§9). |
+
+**Simulation level of detail (LOD):** full fidelity near the player; elsewhere ships/worlds run abstracted but with the *same rules* so nothing cheats. Ships promote to full fidelity when they enter the player's bubble (combat, boarding). [DECIDED in principle]
+
+### Headless validation [DECIDED; criteria below]
+The galaxy sim must run **headless** and fast. Standard test: run 100+ simulated years with no player and measure faction survival, price stability, war frequency, regime changes. Second test: a scripted "player bot" to measure how much leverage a given amount of effort buys.
+
+### Headless success criteria [DECIDED]
+Run ~100 seeds × 100 sim years. The sim "works" when:
+1. **Stability:** no crashes or NaNs; global trade never falls below a floor (~30% of peak); every local collapse has a recorded cause (local famines and collapses are welcome).
+2. **Variety:** no single faction wins more than ~40% of runs. A **spread of weak and strong** factions per run is wanted; **not every faction must be present or relevant in every run** (more factions will be added later). **Weird seeds** are sprinkled in and exempt from the variety targets; later they may be **flagged to the player** as an odd galaxy.
+3. **Hegemony cycle:** where hegemony occurs, it should end within ~20–40 years in ≥80% of runs; no permanent total control.
+4. **Churn without chaos:** a steady flow of wars, broken deals and fate events (collapse, absorption, remnants) within a tuned events-per-decade band.
+5. **Observer parity:** the same seed with and without a bubble must match on territory, wealth and faction fates **statistically across seeds** (not exact equality per run).
+6. **Player-bot lever test:** the player should have a real impact and be able to **tip the scales between close factions**, acting as an **inertia-like force, not a deciding one**. It must **not** be able to carry a dying faction to galactic dominance.
+7. **Readability:** you read a handful of generated chronicles as the final check; metrics can pass while the story is dull.
+
+## 5. Galaxy size & structure — RECOMMENDATION [PROPOSED]
+
+**Target: ~60 star systems, ~200 relevant worlds, ~400 NPC ships/crews simulated at abstract LOD.** Treat these as tuning knobs; start smaller (≈30 systems) in development, scale up if performance and legibility allow.
+
+Why this size:
+- Large enough that the player is a small fraction of any world's trade flow (a single ship should move well under 1% of a major world's volume), so **big actions have local consequences by default**.
+- Small enough to be *read*: the player can build a mental map of regions, chokepoints, and rivals over ~20 hours.
+- Cheap for a Rust sim to run quickly and repeatedly for testing.
+
+**Topology matters more than count.** Use a lane graph with ~4–6 regions, clustered systems, and a handful of chokepoints. Butterfly effects come from *coupling*, not size:
+- single-source goods (one world makes a key input),
+- chokepoints (isolationist fortress worlds sit here, §7.3),
+- tipping thresholds (a world flips to water, a pact collapses, a coalition forms),
+- pacts that link otherwise distant factions.
+
+**Impact model: damp most things, amplify at fragile points.** Most player actions are absorbed by market depth and redundancy (local, forgettable). A few are amplified because they hit a fragile node. Players can't easily tell which is which — that is the intended difficulty.
+
+## 5b. Economy [DECIDED]
+
+### Rules
+- **~24 goods**, thematic rather than realistic. [DECIDED]
+- **Worlds produce via industries**: each world has a population and industries that turn inputs into outputs each economic tick. Shortages cause unrest or decline; worlds grow and shrink slowly over decades. [DECIDED]
+- **Ships use the same goods as the economy** (fuel, **water for O₂ electrolysis**, repair parts, munitions). Economic shortages hit ships, including the player's. **Crew food and drink are not simulated aboard ships** (cut in 4b); food stays an economy good for worlds. [DECIDED]
+- **The military comes out of the economy**: fleets are built and maintained by consuming goods, so war creates real demand and real shortages. [DECIDED]
+- **Physical transport**: major trade flows are carried by real NPC ships that can be raided or blockaded; far-away/cold regions may run as abstract flows (LOD). The sim must run indefinitely without the player. [DECIDED]
+- **Prices**: simple by default (price per good, stock level, rising/falling trend) with a **drill-down view** exposing full detail (supply, demand, production, flows). Local supply/demand sets price; any one trader moves it only slightly. [DECIDED]
+- **Legality is per good, per faction**: legal / restricted / **contraband**. Any good can additionally be tagged **stolen** (see below). [DECIDED]
+- **Stolen** is mostly thematic rather than a mechanic: a tag carrying an origin owner, usable for smuggling contracts ("take these stolen goods to X"), fence discounts, and bounties. [DECIDED]
+
+### Currencies [DECIDED]
+- **Credit** — the standard stable currency, accepted everywhere. Proposed issuer: the Federation of Sol, so a Federation collapse is a currency-confidence crisis (a deliberate fragile point).
+- **War Scrip** — Cromdar's own currency; value tracks Cromdar's war fortunes and is only reliable in Cromdar space.
+- **Glacier Marks** (optional — cut if overboard) — the Merchants' ledger currency, accepted by traders at a small premium.
+- Everyone else uses credits or barter. Crabs, the Transcended, and (mostly) the Cult and Collectors don't use money.
+
+### Goods list [DECIDED as starting set; to be refined]
+- **Basics (4):** Water, Food, Reactor Fuel, Repair Parts
+- **Materials (4):** Ore, Ice/Volatiles, Alloys, Chemicals
+- **Industrial (3):** Machinery, Electronics, Ship Components
+- **Military (2):** Munitions, Arms
+- **Luxury (2):** Furs, Luxuries
+- **Biological (3):** Medicine, Livestock/Fauna (live), Specimens (preserved)
+- **Exotic (3):** Anomalous Tech, Bio-tech, Research Data
+- **Water-world (1):** Aquatic Harvest (the specific resource types of Crab-converted worlds may expand this)
+- **Illicit (2+):** Narcotics, Organs — plus a **Stolen** tag applicable to any good; strictly contraband items vary by faction.
+
+### 5b-2. Goods production & scarcity [DECIDED]
+- **World types (makes / needs):**
+  - **Industrial:** makes machinery, electronics, ship components, alloys, repair parts, munitions. Needs ore, volatiles, chemicals, fuel, food, water.
+  - **Agricultural:** makes food, furs, medicine. Needs machinery, repair parts, fuel, water.
+  - **Mining:** makes ore, ice/volatiles. Needs food, machinery, repair parts, water.
+  - **Water:** makes water, aquatic harvest, live fauna. Needs machinery, repair parts. Crab target.
+  - **Hub/station:** makes almost nothing itself; handles trade, luxuries and ship services (repair, fuel, shipyard).
+  - **Wasteland:** small amounts of specimens, anomalous tech, research data; needs everything else; home of the exotic goods.
+- **Scarcity:** common (food, water, ore, fuel); mid (machinery, electronics, alloys, repair parts, chemicals, medicine); rare (ship components, munitions, arms, bio-tech, anomalous tech). Narcotics and organs come from illegal supply chains, mainly in pirate and Cult regions.
+- **Starting gaps:** the generator **guarantees each region lacks at least one important good**, so trade has a reason to exist.
+- **Faction specialities (soft biases, not fixed rules):** Merchants lean luxuries and furs; Cromdar munitions and arms; Federation medicine and research data; Cult bio-tech.
+- **Water:** common in most places with a few water-poor regions that depend on water-world imports; never scarce enough to threaten the early game or the starter ship's oxygen. [Tunable.]
+- **Depth:** **simple one- or two-step chains** between related goods. **Revisit later**; multi-step supply chains could be an interesting expansion.
+- **Perishables:** food, medicine, live fauna and specimens spoil or need special handling, plus hot, radioactive and pressurised cargo (§6). **Not absurdly punishing.**
+
+## 5c. Reputation, alignment & news [DECIDED unless tagged]
+
+### Pipeline
+**Deeds** (tagged by what they were) → **news** travels physically → each entity **remembers** what it learned → its **opinion** of you comes from its own values applied to those deeds. Same rules for the player, NPC crews and factions.
+
+### Layers [DECIDED]
+Opinion is layered: **faction → system → world**, each acting as a modifier on **individual crews/characters**, who also hold their own opinion of you. Rough split of authority:
+- *Faction standing* drives fleets and patrols.
+- *World standing* drives port access, markets, local contracts.
+- *System standing* sits between them (local law and patrols).
+- *Individuals* add a personal modifier.
+A world may love you while its faction hates you; each layer controls what it actually controls.
+
+### Alignment [DECIDED]
+- Two axes: **principled ↔ mercenary** and **ruthless ↔ merciful**. Every crew (player and NPC) has them.
+- It is **mechanical, not just flavour**: each deed carries tags; each faction/entity has **values** (weights over tags). The same deed raises standing with one entity and lowers it with another.
+- Alignment is the **running summary of deed tags**: repeated actions strengthen it, opposite actions reverse it (with inertia, so one act doesn't flip it).
+- **Desperation:** a desperate faction concedes its values to varying degrees (discounts value-misaligned deeds, accepts pacts with normally disliked parties). [DECIDED in principle; mechanism PROPOSED: a desperation scalar from threat vs strength/resources scales how much value mismatch is tolerated.]
+
+### News [DECIDED]
+- **Any witness who survives can carry news.** Killing all witnesses suppresses it (a valid tactic; ties to Collector "impunity").
+- News travels by ship to a **hub node** of the faction (replaces "homeworld"; Pirates and Crabs lack a single capital). Once it reaches a hub it is **instantly known faction-wide**. This builds in a delay.
+- Factions react to world events with the same delays. [PROPOSED] Couriers/news ships can potentially be intercepted.
+
+### Opinion tiers & drift [DECIDED]
+- A numeric value underlies each opinion; crossing thresholds changes the player-facing label.
+- Negative ladder: **neutral > Unwelcome > Marked > Anathema** (prices worsen → you're hunted → blacklisted / attacked on sight). Positive ladder: **neutral > Welcome > Honoured > Kin**. [DECIDED structure; names provisional, change anytime.] Factions may later override labels with their own flavour (e.g., the Cult's "Observed" / "Marked for Harvest") over the same underlying tiers.
+- **Ratchet drift:** values drift toward neutral over time but **never back across the threshold of the tier reached**. Pushed into *hated*, the value drifts back to the *hated* threshold and stops (does not recover to *disliked*). Leaving a faction alone helps you return; good deeds are partly forgotten but not erased. Applies in both directions. Factions remember.
+- **Blacklist:** a faction may blacklist you if pushed too far. Not working with a faction is also their decision to make. A blacklist is **not permanent**: it can be lifted only by something extraordinary (leadership change in the faction, or a huge service), rare but possible. [DECIDED — if "drop it" meant dropping blacklists entirely, revisit.]
+
+### What reputation unlocks [DECIDED]
+Better prices, access to that faction's tech, more/cooler contracts, better rewards, higher trust, **assistance in fights**. Low rep is the opposite. Access, not artificial difficulty locks.
+- **Cost side** (to counter snowballing): spillover enemies via affinity. **Favours are cut** [DECIDED]. Watch item: the headless "player bot" test must show standing doesn't snowball unchecked.
+
+### Contracts [DECIDED]
+- Posted by **worlds and factions** from real needs (shortages, threats, goals), paid from their budgets. NPC crews take jobs from the same boards, so a job taken is gone.
+- Anatomy: objective, deadline (game days), reward (credits/goods/rep), failure/abandon penalty (may include a **bond**). Clients **do not lie**: the cargo and terms are visible, so you can **see an illegal haul and recognise it before accepting** (illegal contracts are flagged, §6b).
+- **Flavour quests** (attack enemy factions, transport key NPCs, rescue stranded crews) must be **backed by real sim entities**: a stranded crew is an actual disabled NPC ship; a key NPC is an actual character travelling. No purely scripted quests.
+- **Player-posted contracts / hiring NPC crews:** deferred to later (the player isn't part of a faction).
+
+## 5d. What the player knows [DECIDED]
+
+- **Start:** your **starter region is charted**; the rest of the galaxy is increasingly unknown, with rumours at the edges. You expand your map by exploring, buying charts or trading information. Factions start with their own known maps (the Federation and Scientists know more than most).
+- **Every fact has an age and a confidence.** Prices, faction strength and war outcomes elsewhere show as "last seen N days ago" with a confidence level; old information greys out. **NPC factions run on the same stale beliefs.**
+- **No deliberate misinformation for now** (on the maybe shelf). Factions don't fabricate reports; news can still be late, partial or **suppressed**, and estimates can still be wrong.
+- **The chronicle records the truth.** After a run, or in a history view, you can see what actually happened next to what everyone believed. A **dev-only god view** exists for testing and is not part of normal play.
+- **Visual language:** belief and truth must be **visually distinguishable** (live/observed versus believed/stale).
+
+## 5e. Time & pacing [DECIDED unless tagged]
+
+- **Real-time with pause.** About 1 real minute ≈ 1 game hour at base speed, with three higher speeds for travel (~3×, ~10×, fast-forward). A neighbouring system is ~6–24 game hours away; a cross-region trip is ~5–10 game days. [To be tuned in play.]
+- **Mode-based time scale:** travel is compressed; **combat and boarding run ~1:1** (game seconds = real seconds). It is the same underlying sim with the scale changing by mode; alarms drop you to normal speed. Abstract/NPC engagements use the same math (observer rule).
+- **Runs are indefinite.** **History compresses and simplifies the further out it is.** A typical playthrough covers ~10–30 game years (≈1 game year per 1–3 real hours).
+- **New-run config includes *when* you start in the galaxy's history.** [PROPOSED] Keep checkpoints from the pre-history run and offer interesting moments (e.g., Cromdar rising, Federation cracking) as start options.
+- **Orders can be given while paused** (FTL-style). Anything that needs player attention pauses, with **configurable alert categories** (fire, breach, boarding, news, contract deadlines) and **stacking** of events that land close together to reduce popups.
+
+## 6. Contracts & the ship [DECIDED; generation in §6b]
+
+Contract types seen so far: **deliveries, exploration, smuggling, fauna capture**, escort/convoy, rescue (crew taken by Collectors), reversal-device delivery (water-world conversion), bounties, faction-specific work.
+
+Every contract should be a set of *constraints on the ship*:
+- **Deliveries** may be perishable, hot, radioactive, pressurised → life support / power / cooling problem.
+- **Smuggling** → hide cargo from scanners via compartments, heat signature, power draw.
+- **Fauna capture** → something alive and angry loose in ducts and atmosphere.
+- **Exploration** → radiation, debris, bad nav data against hull and shields.
+- Contracts arise from shortages (§4) and can be taken by other crews — a taken job is a gone job.
+
+### 6b. Contract generation [DECIDED]
+- **Source: real sim state.** A shortfall (stock below threshold), a faction logistics gap or a recent event (raid, blockade) posts a contract if no NPC crew is covering it. **Desire-led contracts** also exist: a faction that hates another may request a raid to weaken it, or ask for help for an ally in peril. NPC crews take these too, based on their inclinations.
+- **Competition:** NPC crews take the same contracts, and a contract can be taken before you arrive. **Call out** when a crew has targeted one and will get there first; **tell the player** when a contract was taken before them, and offer the option to **intercept the other crew**. Show a contract's age.
+- **Core types (for now):** delivery, escort, exploration, smuggling, fauna capture, rescue, combat (hunt a pirate, defend a convoy). Flavour quests (key-NPC transport, strike missions) are the same templates with different parameters.
+- **Pricing:** reward comes from need urgency and the poster's desperation, plus risk (route danger, cargo legality). Desperate posters pay more.
+- **Terms:** deadline, failure terms (reputation cost, possible penalty) and requirements (cargo condition, ship constraints, standing). A contract is **taken down if its deadline becomes impossible to meet**. **High-value contracts require a deposit/bond** (waived by the soft floor, §10b) and **push the sim harder in their direction than normal**: a decent bonus, not a large one.
+- **Consequences are real:** delivered goods enter the world's stock; failure leaves the shortfall. Contracts can chain (a rescue leads to an escort).
+- **Legality and moral cost:** smuggling, selling prisoners and some combat work carry alignment effects and faction-specific legality, via the existing axes. **Illegal contracts are called out** to the player.
+- **Visibility:** a manageable board (a handful per hub, more at big hubs), filtered by what you know and can reach; the sim may generate many more than you see.
+
+## 7. Factions
+
+### 7.0 Tiering (sim depth) [PROPOSED]
+- **Major powers** — full economy, military, expansion: Federation, Merchants, Cromdar, Pirates.
+- **Single-drive expanders** — one dominant mechanic each: Collectors, Crabs, Cyborg Cult.
+- **Wildcards** — simpler state, mostly event generators: Scientists, Furreedom, Transcended, Isolationists.
+
+Each faction has a **drive** (what it wants), a **temperament** (how it pursues it), and a **dominance regime** (what the galaxy looks like if it wins). Players may *prefer* a regime for their playstyle — but maintaining dominance takes upkeep (§8).
+
+### 7.1 Major powers
+
+**Pirates** — *drive: take from others.* Piracy is both an **idea** (any crushed faction with the inclination may turn to it) and a set of **innate clans**. Small by default; hit weaker targets, but appetite grows with size. When clans meet they fight; winners absorb losers. Will work for anyone with coin (mercenaries/privateers). *Regime if dominant:* extremely violent space; trade thin; salvage/escort/arms pay well. Mechanics in §7b. [DECIDED]
+
+**Federation of Sol** — *drive: exploration, diplomacy, peace.* Impressive firepower, used as a last resort. Weakness: slow to react, exploitable. Star Trek energy, played earnestly. *Regime if dominant:* safer space, easier exploration/ecology; smuggling and piracy contracts dry up. [DECIDED]
+
+**Merchants of the Glacier** — *drive: money and ever-expanding growth.* From a harsh glacier world: love fur; ships can weather any climate. Trade with everyone; fight only when it pays. *Regime if dominant:* monopoly pricing and tariffs, but safe lanes. [DECIDED]
+
+**The Brutal Regime of Cromdar** — *drive: war and domination.* Pure wartime economy; **needs conflict to function** (self-limiting by design). May use Pirates as privateers; may partner with the Cyborg Cult to bulk out forces. *Regime if dominant:* conscription, standing fronts, huge arms demand. [DECIDED]
+
+### 7.2 Single-drive expanders
+
+**The Collectors** — *drive: catalogue (kidnap) every living thing, including you.* Cooperate with others only as a means to that end. Will steal crew/fauna/other factions' people **whenever they judge they can get away with it, even when weak** → model as *perceived impunity*. A Collector boarding captures crew instead of killing them (→ rescue contracts). *Regime if dominant:* populations quietly vanish. [DECIDED]
+
+**The Crabs** — *drive: breed.* Giant evolved crabs; a silly-but-earnest tyranid analogue. Take over water worlds and repopulate; **convert worlds to water worlds** — a staged, nearly irreversible process; reversing needs a conversion-undo device (delivery contracts). Don't get politically involved, but fight anyone in their way. Water worlds have particular resource types of varying use to other factions. *Regime if dominant:* a galaxy of water worlds. [DECIDED]
+
+**The Cyborg Cult** — *drive: convert and absorb.* Best tech in the galaxy. Know they're disliked; not purely aggressive; use trickery. **Kill and repurpose crew.** Can be reasoned with when weak. Pacts with Cromdar (bodies for the war ↔ bigger harvest). *Regime if dominant:* quietly homogenised, high-tech galaxy. [DECIDED]
+
+### 7.3 Wildcards
+
+**Scientists' Coalition** — *chaotic neutral; explore the fringes of science.* Form and break relationships quickly. Others are wary but know there's a lot to gain. Source of anomalies, tech leaks, experiments. **Their experiments produce the Furreedom Fighters** (more experiments → more fighters). [DECIDED]
+
+**Furreedom Fighters** — mutated animal-human hybrids; cast-offs of scientists' experiments who formed their own society. **Suicidally opposed to the Scientists.** No real hope of domination, and they know it. Useful tools for factions who oppose the Scientists. [DECIDED]
+
+**The Transcended** — sentient goo that "saw into the heavens". Effectively neutral; reach out only when necessary. Spiritually driven but hold **WMD-class** capability and would rather destroy themselves than let someone else do it. Function as a deterrent: rarely triggered, galaxy-altering if pushed. [DECIDED]
+
+**Isolationist worlds** — *not a faction*: individual planets that closed themselves off. Fortress worlds packed with armaments, **holding strategically significant locations (chokepoints)**. Occasionally reach out for supplies, then close again. Offer a unique opportunity to gain something very cool. Likely the last holdouts in any total-domination scenario → natural brake on runaway wins. [DECIDED]
+
+### 7.4 Neutral pool
+
+**Independent worlds** — neutral ground and the main source of contracts. A no-man's land that gets fought over. A dominant faction of bad disposition will eventually absorb them; a benign one integrates them softly. Factions can push past them. [DECIDED]
+
+## 7b. Faction simulation framework [DECIDED unless tagged]
+
+### Fleets & the observer rule
+- A faction's military is **abstract named fleets**: strength, composition, supplies, location on the lane graph. They materialise as real ships only when they enter the player's bubble.
+- **No observer effect (hard requirement):** abstract and full-fidelity resolution must give statistically equivalent outcomes; event rates are identical in and out of the bubble; materialising/dematerialising conserves state (damage, supplies, composition) with no re-rolls.
+- [PROPOSED mechanism] Abstract engagements run as **continuous attrition over time**, not instant results, so a fleet can materialise mid-battle with consistent state. **Parity tests** run the same engagements in both modes and compare outcome distributions (a build requirement).
+
+### Decision-making
+All factions choose from the **same action set** (expand, build, trade, raid, declare war, form a pact, reinforce, …), scored by drives and temperament, modified by leader and desperation. Unique mechanics (Crab conversion, Collector impunity, Cult infiltration, etc.) are extra actions on top.
+
+### Territory
+Worlds hold a per-faction **influence** value (not binary ownership). Influence moves with fleets, trade, diplomacy, subversion and conversion; control comes from passing a threshold. This models no-man's land, slow absorption of independents, and fortress holdouts naturally.
+
+### War
+Fleets fight at nodes; outcomes depend on strength, **supply** (physical lines through lanes, so blockades matter) and chokepoints. Ground invasions are abstracted into arms consumed plus orbital control.
+
+### Fates
+- Factions can be **defeated**: give up and join another faction, collapse into remnants, or be destroyed. The Transcended and Isolationist worlds can't be absorbed. **Splintering is on the later pile.**
+- **Piracy is an idea, not (only) a faction.** A sufficiently crushed faction may turn to it; remnants become **pirate cells that remember who they were** (origin faction, grudges, affinities). Some pirates are innate. Each faction has a **piracy inclination**. [PROPOSED values] **High:** Cromdar, Furreedom, Collectors (go underground as raiders/slavers). **Medium:** Merchants (breaks into smuggler trading houses). **Low:** Federation (deserters only), Scientists, Cult (hidden sleeper cells rather than raiders). **None:** Crabs (survive as dormant eggs and return later), Transcended, Isolationists.
+- Pirates, Collectors, Crabs and the Cult are deliberately hard to eliminate so the sim doesn't empty out.
+
+### Pirates (mechanics) [DECIDED]
+- **Entry:** fleets cut off from supply, lost hubs, or an extremely dwindled faction with high piracy inclination turn raider. Cells **remember their origin** (grudges, affinities).
+- **Exit:** a cell can **rejoin** the origin faction if it recovers, be hired, or — if the pirate faction does well enough — **rebuild into a legitimate faction**.
+- **Structure:** a **cell** is a few fleets plus a haven; cells merge into **clans** by absorbing others. About **3 innate clans** at start with different temperaments: grab-everything raiders, privateers for hire, smuggler-fences who avoid fights. Clans fight on contact; winners absorb losers.
+- **Economy:** pirates obey the same rules as everyone: they need **prey (traffic)**, a **haven/fence** to sell loot, and supply. Too many pirates starve their own prey; cutting havens cripples them — a natural balancing loop and a target for factions and the player.
+- **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience).
+- **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
+
+### Information & beliefs [DECIDED]
+- Information is **hidden and guessed at**. Every faction decides from its **beliefs**, not ground truth: strength estimates carry age and uncertainty.
+- Information moves along **physical routes** (ships, couriers, lane travel) and can be **stale before it reaches a hub** for wider distribution.
+- **Maps:** exploration reveals things to the *faction*, which can share it: automatically under pacts/alliances, otherwise as a tradeable **charts** good. How much each faction knows at the start is set in step 5 (information model).
+
+### Federation of Sol (mechanics) [DECIDED]
+- **Restraint:** a provocation score builds from attacks on Federation ships, worlds and allies; offensive action needs a threshold plus **mobilisation delay** — slow, but heavy.
+- **Deterrence:** its reserve fleet counts in other factions' decisions. Because others act on *beliefs* that lag reality, a weakening Federation is dangerous before anyone sees it; when it cracks, everyone recalculates at once (opportunistic attacks, credit-confidence crash, worlds go independent, patrols vanish, pirate surge). No scripted event.
+- **Diplomacy:** two-sided and consensual. Factions **may break deals**; weakened factions get betrayed more often. Breaking a deal is a tagged deed: principled factions rarely break deals, mercenary ones do when gain exceeds cost. This gives pact-level **churn** while macro equilibrium holds. **Exception to same-rules:** NPC factions break deals with the *player* only in response to the player's actions.
+- **Exploration:** it explores and shares what it finds.
+- **Credit confidence:** falls with Federation losses, war and instability; drives prices, tariffs and swings in Marks/Scrip exchange rates. The player's wealth is exposed (hedge with goods or other currencies).
+- **Law:** sets the contraband list in its space and runs customs; scan frequency depends on standing, notoriety and system security. Safe but strict.
+
+### Merchants of the Glacier (mechanics) [DECIDED]
+- **Expansion by dependence:** trade ties, debt and market share, not fleets; little navy, hired security.
+- **They trade with everyone,** and try to supply **both sides** of any conflict, prolonging wars unless blockaded. Under the same reputation rules this is a tagged deed (mercenary), costing standing with principled factions, which the Merchants accept.
+- **Monopoly:** market share per good per region gives pricing power and Marks leverage; backlash feeds coalitions under the same hegemony rules.
+- **Fur vs. the Furreedom:** built-in friction, played earnestly.
+- **Growth compulsion:** stalled growth pushes them toward riskier moves (debt, aggressive expansion).
+- **Environmental hardening** (ships weather any climate) is **theming only**: no access gating.
+
+### Cromdar (mechanics) [DECIDED unless tagged]
+- **War need:** a **war-dependence** value. The economy is geared to arms, so prolonged peace erodes stability and pushes Cromdar to find a war. Targets are chosen by **plunder value and weakness**, lightly weighted by ideological hatred; war must be a profitable calculation, not a suicidal reflex.
+- **War Scrip:** inflated by wartime printing, collapses with defeat, trusted mainly in Cromdar space and black markets.
+- **Manpower:** population converts into fleet strength; it can sustain attrition others can't (bigger, cheaper, lower-quality fleets). Quantity over quality.
+- **Occupation has real costs:** conquered worlds are stripped for goods and produce unrest → resistance → eventually pirate or independent cells.
+- **Succession by challenge:** leaders who lose wars or look weak are replaced, usually by someone fiercer. This is **flavour** (everything to Cromdar is war and strength); **leader tilt stays clamped or rotated** so it doesn't ratchet to extremes. [DECIDED]
+- **Merchants and the war** [DECIDED; mechanism PROPOSED]: Merchants invest harder in a war Cromdar looks like winning (credit, supply — speeding victory) and **sell off when it looks shaky** (calling debts, dumping Scrip), which can hasten defeat. They act on *beliefs* about the war, not truth, so **news is a lever** (a carried defeat report can trigger a sell-off). Cromdar knows this and acts accordingly. The feedback loop must be **bounded** so cascades are occasional, not constant.
+- **Cromdar's responses** [PROPOSED]: suppress or intercept bad news, court/bribe Merchants, launch showy offensives to look strong, embargo or seize Merchant assets in desperation.
+
+### Cyborg Cult (mechanics) [DECIDED unless tagged]
+- **Hidden influence:** expands by trickery; influence on worlds is **hidden until it crosses a threshold**. Others only see it through beliefs and intel; the Federation and Scientists act as counter-intelligence.
+- **Parasitic pacts:** a long pact raises the Cult's hidden influence inside its partner (a deal with Cromdar quietly turns Cromdar into a host).
+- **Kill and repurpose:** boardings convert crews into cyborg units.
+- **Tech:** the best in the galaxy; available through **sale and mission rewards, only at high standing**.
+- **Temperament:** reasonable and negotiable when weak; **drops the mask** and becomes predatory when strong.
+- **Stealth dominance** is a real path: others only form a coalition once the influence becomes visible. Identifying it needs **tells** [PROPOSED]: unexplained disappearances, converging trade patterns, oddly behaving crews, tech drift, plus scans and intel assets.
+
+### Collectors (mechanics) [DECIDED unless tagged]
+- **Sneaky actors, not subverters.** Each possible abduction is scored on **detection chance × consequence** (surviving witnesses, patrol density, the target's backing). They abduct from ships and from worlds; quiet disappearances leave tells similar to the Cult's, but the Collectors aren't trying to take over.
+- **Completionists:** a catalogue, not a mass harvest. They want one of each rare thing and prize rare fauna and unusual people. Premium buyers for fauna-capture contracts; the Transcended are a dangerous temptation.
+- **Trade:** rare lifeforms, information, rare goods. They may use an **important person as leverage** (hostage).
+- **Captured crew** are kept alive at a collection site. Rescue is always possible but gets harder with time; eventually they are catalogued.
+- **The captain can be captured** — close to a lose condition. Consequences are in §10 (jailbreak → crew rescue on a timer → restart).
+
+### Crabs (mechanics) [DECIDED unless tagged]
+- **Growth is dictated by their ability to conquer** water worlds; brood strength scales with worlds held. [DECIDED dampers: conversion consumes brood and needs a staging force; overextension thins defences; coalitions under the normal hegemony rules.]
+- **Conversion stages:** seeding → flooding → brood → established. Early reversal is cheap; late reversal is nearly impossible. The **reversal device** (bio-tech + machinery) displaces the colony, so the Crabs fight to defend.
+- **Boarders:** organic ships; their boarding raids send **crab swarms** into your ship in the top-down mode (earnest-silly encounter type).
+- **Pests:** no pacts, no diplomacy, no negotiation. Everyone has to deal with them; they fight anyone in their way. [PROPOSED] Pest pressure acts as a drag on every faction's resources; contracts include pest control, reversal-device deliveries and nest surveys; water-world resources (aquatic harvest etc.) become available when worlds are cleared or reversed.
+
+### Scientists' Coalition (mechanics) [DECIDED]
+- **No territory:** a network of labs and research stations hosted on other factions' worlds by agreement, plus a few fringe sites. Influence is research access, not land: embedded and vulnerable.
+- **Accidents:** experiments sometimes go wrong (anomaly zones, escaped fauna, contamination on worlds), with the rate tied to experiment intensity. These are sim events that become hazards and contracts, and they **feed the Furreedom**.
+- **Breakthroughs:** they leak or sell tech breakthroughs to whoever interests them most, giving an unpredictable edge. Bounded so no single breakthrough decides a run.
+- **Volatile deals:** they form and break pacts quickly. Others expect it, so a breach costs them less reputation; their pacts are cheap, short and low-value. A **deliberate exception** to the usual deal-breaking cost.
+
+### Furreedom Fighters (mechanics) [DECIDED]
+- **Where they live:** a small refuge world or station plus hidden enclaves (fringe worlds, derelicts, independent worlds). Hard to hunt.
+- **Fighting:** risk tolerance toward the Scientists is effectively unlimited — they hit labs at terrible odds, and their attacks can trigger accidents and releases. Cautious toward everyone else.
+- **Patrons:** factions opposed to the Scientists can arm and shelter them as proxies. The Furreedom don't care how they're used as long as it harms the Scientists (no trust or resentment mechanic); spillover and alignment costs still fall on the patron.
+- **Origin:** more experiments produce more refugees and fighters; Scientist extermination thins them.
+- **If the Scientists are destroyed,** they turn to **piracy**. If they ever grow big enough they try to take over, which should be **extremely unlikely**.
+
+### The Transcended (mechanics) [DECIDED unless tagged]
+- **Tolerant of harassment**; too much pushes them over the edge. They trigger the weapon when they feel **sufficiently threatened and see total collapse as the inevitable outcome**. Self-destruction is preferred to capture.
+- **System-scale devastation:** the system becomes a permanent dead zone (economy gone, lanes unsafe, anomalies). Regional catastrophe, not galaxy-wide.
+- **Capability is opaque:** other factions only hold beliefs about it, so a reckless faction (e.g., Cromdar) might misjudge and attack.
+- **Contact is rare:** they only reach out when absolutely necessary, for delicate contract work or something they can't do themselves, paid in knowledge or unique rewards, and only at high standing.
+- [PROPOSED] Their trigger runs on *their own* beliefs about their prospects and is **skeptical**: it needs sustained evidence, so a single report (even a stale or misleading one) can't bait them.
+
+### Isolationist worlds (mechanics) [DECIDED unless tagged]
+- **About 6–8 worlds** out of roughly 200, at chokepoints. Each gets a **generated archetype** (paranoid, religious, post-plague, faction exiles) and **one unique reward** from a hand-authored set of ~10, so each is memorable.
+- **Reaching out:** when supplies run low they open a **trading window** as an event. Factions and traders race to deal with them; it's a chance for the player to earn access.
+- **Two routes to the reward:** a dominant faction can **besiege and crack** them at heavy cost (the conqueror takes the prize), or the player can **earn trust at high standing** — extremely hard. [PROPOSED reading of "the planet cracked before we did"] Sieges are **endurance races**: besiegers' supply and morale against the fortress's internal cohesion and supplies. Blockades, sabotage and demoralising news are levers.
+- **Lanes:** their guns cover only their own system; traffic can pass. Any faction that wants secure routes must eventually reduce them. Under total domination, they are the **last holdouts**.
+
+### Leaders
+- Every faction has **leaders**: named, slightly shift the faction's values in a direction, exist and are killable but usually **heavily fortified**.
+- A **weak nation may collapse with its leader**; a strong one has a **succession plan**. [DECIDED] On **death by age, succession always happens**; a **desperate faction might not choose the strongest leader.**
+- Leader change can lift a blacklist (§5c). Assassination contracts, if included, are rare and hard, with spillover/alignment costs. [PROPOSED]
+
+## 8. Dominance, balance, relationships
+
+### 8.1 Hegemony and coalitions [DECIDED, mechanics PROPOSED]
+- It is *possible* for one faction to rule the galaxy; dominance has large, visible effects (§7 regimes).
+- Each faction has a **hegemony score** (size, economy, military). Other factions' willingness to form coalitions **rises with it**. The sim therefore drifts back toward balance.
+- Holding dominance takes **upkeep** (favours, deliveries, sabotage of rivals, suppressing coalitions).
+- Guard against **thrashing** (coalitions forming/dissolving every few ticks) via stickiness, and against **permanent oscillation** via headless testing.
+- Dominant factions need a **slow decay** (overextension, internal strife) so a run never ends in stasis.
+- **Hegemony score** [PROPOSED structure]: weighted share of economy, fleet strength, influence over worlds, chokepoints held, and currency strength.
+- **Coalition willingness** rises with hegemony, threat proximity, affinity and desperation, with stickiness. Coalitions coordinate war, embargoes, shared intel and market closures, and dissolve when the threat falls. [PROPOSED]
+- **Membership:** Crabs, Transcended and Isolationists never join coalitions (Crabs are handled as pests). **Furreedom are proxies until they're large enough, then they can join coalitions** [DECIDED]. Coalitions are visible to the player as named events. [PROPOSED]
+- **Independent worlds** [PROPOSED]: some agency — they can petition a faction for protection and choose a patron by influence, safety and prices, not only be absorbed by force.
+
+### 8.2 Two relationship layers [DECIDED]
+1. **Affinity** — thematic, stable (Federation likes diplomacy, distrusts the Cult, etc.).
+2. **Pacts / lines of convenience** — explicit, time-limited deals with terms and mutual benefit. When the benefit ends, relations revert to affinity.
+
+Examples: Pirates hire out to anyone with coin; Cromdar ↔ Cult (forces ↔ harvest); factions hire Furreedom against the Scientists.
+
+### 8.3 Draft affinity sketch [PROPOSED — to be tuned]
+- **Federation**: + Merchants, ± Scientists, + respect for Isolationists; − Cromdar, Pirates, Collectors; distrusts Cult.
+- **Merchants**: pragmatic with all; − Pirates; compete with Crabs over water/ice.
+- **Cromdar**: − Federation; buys from Merchants; hires Pirates; pact with Cult.
+- **Pirates**: neutral to anyone who pays; hunted by Federation.
+- **Collectors**: transactional with everyone; opportunistic when others are weak.
+- **Cult**: − almost everyone; pact with Cromdar; negotiable when weak.
+- **Scientists**: volatile; most are wary-but-interested.
+- **Furreedom**: hostile to Scientists only.
+- **Transcended / Isolationists**: effectively neutral; defend themselves.
+
+## 9. Boarding [DECIDED unless noted]
+
+- **Top-down tactical**, effectively a shooter; **galaxy time is stopped** but the **local ship sim keeps running** (fires spread, hulls vent, gas leaks). Consequences persist afterwards.
+- You control **one Security Officer** — a toned-down Halo Spartan: tough, recharging shield, but scarce ammo/shield cells. Other ships have **combat crews**: mostly groups of weaker units; rare elite champions.
+- **Defending:** kill attackers before they kill crew or damage systems. Crew at stations are AI; losing them leaves stations unmanned and the ship degrades. Doors/chokepoints/sealing are tools.
+- **Attacking:** you choose what to kill — bridge, engines, reactor, crew (or spare crew for ransom/rep). Wrecking systems reduces loot.
+- **Stray fire** can puncture hulls and hit live systems on either ship.
+- **Raids on you are tuned as attrition**, not wipeouts — enough to push you into repair/recoup. Enemy party size scales with ship class. [DECIDED]
+- Collector boardings capture crew (rescue contracts); Cult boardings kill and repurpose.
+
+### 9b. Boarding spec [DECIDED]
+- **Officer kit:** fairly lethal; a primary weapon, a sidearm, and a few consumables (grenades, medkits). Upgrades come from ship tech and faction standing, like everything else.
+- **Enemy types:** (1) standard crew: weak, many; (2) faction elites: a few per ship, tougher; (3) specialists (medic, engineer): easier to kill but they matter; (4) faction-specific units: Cromdar heavy troopers, Cult cyborg-augmented units, Crab swarmers.
+- **Environment as a weapon:** boarding uses real room state: vent a compartment, cut power to a door, start a fire, shoot a conduit. **Start contained with 3–4 interactions** and add more later (each multiplies content and testing).
+- **Your crew:** they **stay at their stations** and do not follow you. You give **time-limited orders** (e.g. "engineering, hold the door", "gunnery, cover bay 2").
+- **Defending:** you play the officer. Enemies target systems and crew as they go, so the fight is about attrition and what gets saved. **You can lose** by playing poorly or letting it go wrong; a lost defence is still tuned to cost a system or two, not end the run (§10).
+- **Pace:** a typical boarding runs **2–5 minutes**. The galaxy bubble is time-stopped while the local ship sim keeps running (fires and decompression advance).
+
+## 10. Death & recovery [DECIDED in outline]
+
+- Officer dies → you **lose that raid** (and its loot), not the game.
+- **Replacement body** (clone or robotic) at a **bay** costs a resource and takes time; the fight continues without you meanwhile.
+- The bay is a **ship system** — can be destroyed. No bay / no stock → the boarding is lost for real.
+- **Crew injury is graded:** a medbay allows *wounded* as well as *dead*. [PROPOSED]
+- Losing crew/systems is meant to be devastating enough that raids needn't be hard.
+- **Captain capture** [DECIDED]: deliberately **hard** for the Collectors. It requires disabling the ship, winning the boarding defence, taking the bridge and choosing to take the captain alive. Consequence chain: **jailbreak mission** (play the Security Officer, top-down, at a collection site) → **crew rescue on a timer** (your crew or hired NPC crews) → if time runs out, you **hire a new captain and restart in the same galaxy** with a rinky-dink ship; **reputation, alignment and the outfit carry over** (§3). The captured captain (a skilled, experienced character) is lost. Time pressure grows the longer you wait (§7b Collectors).
+
+### 10b. Ship destroyed, insurance & progression [DECIDED]
+- **Ship destroyed:** you escape in a pod and wake at the **hub where you insured the ship** (or the nearest friendly hub if uninsured; **if no faction will have you, you fall back to the nearest independent hub**, which never refuses a respawn) with a newly hired captain in the same galaxy. **Reputation and alignment carry over** (they belong to you); ship, cargo and crew are lost. You restart with the starter skiff plus whatever you can afford.
+- **Insurance:** optional, **costs money**, priced per faction. **Cheaper with better-aligned factions**; premiums rise with your loss history; payouts cover only a fraction of the ship's value. The insuring hub is your respawn point. It must not be free or universal.
+- **Money sinks:** ships and side-grades, hiring and wages, faction-gated tech and standing, ongoing upkeep (fuel, repair parts, insurance).
+- **Pacing of the economy:** early game is **scrappy**; midgame forces **choices** about how to spend what you have; late game you can **afford bigger risks**. Tune sinks so earnings never outrun spending too early.
+- **No win state.** On retirement or reroll you get a **legacy summary**: wealth, faction shifts you caused, and notable deeds from the chronicle.
+- **Soft floor against death spirals:** a broke player can always take a **cheap local hauling contract with no reputation requirement**. It is a way back, not a rescue.
+
+## 11. Ship systems & ship-to-ship combat
+
+**Ship layer** [PROPOSED list]: reactor/power grid, life support (O₂ electrolysis, CO₂ scrubbing, water), hull compartments with bulkheads/doors, thrusters, weapons, shields, medbay, clone/robot bay, cargo (with condition requirements), crew stations, repair/damage control.
+
+**Ship-to-ship combat** [DECIDED]:
+- Not twitch. **Pirate-ship-style volleys**: weapons charge, volleys land on a cadence, pause available. Battles last minutes, not tens of minutes.
+- **Energy allocation** among **guns / thrusters / shields** is the core decision; must be quick to change.
+- **Hits land on compartments**, knocking out specific systems.
+- **Ship class matters** (arcs, power budget, crew capacity).
+- **Positioning is simple:** thrusters set range/angle; angle decides which guns bear.
+- **Boarding window:** weakening a ship (shields down, engines crippled) opens a chance to board — a decision between closing in or continuing to shoot.
+
+### Ship structure & presentation [DECIDED unless tagged]
+- **Views:** one top-down **deck plan** of the ship serves both command and boarding (same rooms, same layout). Captain's-chair command is **FTL-like** (pause, give crew orders). Ship-to-ship combat is **Starsector-like** (top-down 2D space, real-time with pause, arcs, shields, positioning). Boarding has **Hotline Miami-style presentation** (fast, punchy, readable top-down shooter). [PROPOSED: the ship is controlled by orders, not manual piloting, to keep it non-twitch.]
+- **Sim fidelity:** each room is a single volume for gas, water and heat; large rooms are split into zones; fire and venting spread through doors and between zones. Boarding tracks positions at tile level and uses room state as the environment. Tile-level fidelity only for ships in the player's bubble. This is the hardest part to envision, so revisit it early (see §16).
+- **MVP ship building:** ship classes have **default layouts across all factions** with **fixed hardpoints** for adding rooms; a few extra weapon hardpoints and swappable weapons. Facilities need **corresponding crew**; hire extras in case one dies; **overflow crew live in crew quarters**. Faction-specific ships and freer ship building come later; set rules make the first spike easier.
+- **Power model:** a real grid with breakers, priority-based load shedding, batteries, and conduits that damage can cut. **No manual wiring by the player** (complexity without the fiddly).
+
+### Combat & boarding balance [DECIDED unless tagged]
+- **Ship-to-ship:** Starsector *look and tactics* with **naval-style volleys**, controlled by **orders** (move, face, target, energy split) which crew carry out.
+- **Heat:** weapons generate heat that the ship must vent through radiators; unmanaged heat causes **onboard fires** that crew must put out. Ties combat into the same ship sim.
+- **Boarding lethality:** the Security Officer is **fairly lethal** and enemies are **weak**: a battle of attrition. A bad raid on you typically knocks out a system or two rather than causing total defeat. On the offence, you **win more often than not**, or at least **render their ship useless**. [DECIDED] The best outcome is capturing **cargo, crew and ship intact**; killing everyone is lethal but **unprofitable** (a damaged ship scraps for less, dead crew yield nothing). Tension comes from that collateral constraint, plus time pressure and scarce ammo/shield cells, not enemy lethality.
+- **Surrender** [DECIDED]: enemies give up when their **captain is killed**, or when you put their ship into a **failing state** (e.g., about to self-destruct) and they lack the **manpower or the right skills** to fix it. This makes target choice matter (kill the engineers, not just the gunners). [PROPOSED] Thresholds vary by faction (Cromdar fanatics fight to the death; mercenary pirates break sooner), and the crisis you caused becomes a **clock**: you must save the ship and prisoners before it fails.
+- **Captured ships are not kept.** Captured crew are **hauled and sold or freed**; the ship is **sold for scrap**. Profitable, not a free upgrade.
+- **Prisoners go into cryo pods** [DECIDED] (no food/air/unrest to manage). You can **give them back to their faction** (freeing prisoners of war) or **sell them** to the Cult, Scientists or other nasties **for a moral cost**. Disposition is a **tagged deed** (ruthless/merciful); factions react by their values. [PROPOSED] Pods need a **cryo bay** (a room with capacity) and **power**: a grid failure risks losing the cargo.
+- **Scrapping a captured ship** [DECIDED]: attach an **autopilot** and it flies itself to the **nearest trade hub that will accept it**. [PROPOSED] The autopilot is a consumable; the ship travels as a real sim entity along lanes and can be **intercepted**; payout comes on arrival and depends on its condition; hubs differ in what they accept (the **stolen** tag lowers the price or gets it refused).
+- **Buying ships** [DECIDED]: bigger classes are bought from shipyards (old ship traded in), with class availability gated by faction standing.
+
+### Ship simulation layers [DECIDED]
+- **Layers:** power (reactor, grid with breakers/conduits, batteries, priority shedding); heat (systems produce it, radiators vent it, overheating → shutdowns then fires); life support (per-room O₂, CO₂, pressure, temperature; electrolyzers, scrubbers, tanks, vents); compartments (room graph, doors open/closed/sealed, airlocks, breaches venting to space); damage (hits land on rooms, breaches, electrical shorts, cut conduits); fire (per-room, consumes O₂, spreads through doors, put out by crew, venting or suppression); consumables (fuel, water for O₂, repair parts, ammunition); cargo (mass, holds, environmental conditions, cryo bay); sensors and signatures; crew.
+- **Crew needs:** breathable air, safe pressure and temperature, treatment for injury. **No crew food or drink.** Morale is light and driven by conditions (crowded quarters, deaths, pay).
+- **Hit model (MVP):** a shot hits the **outermost room on the side facing the attacker**; heavy weapons **penetrate inward** to rooms behind it, so layout matters. Known side effect: it favours putting the least useful rooms on the outer edge. Possible later: hits landing from above.
+- **Smuggling:** **hidden/shielded compartments** hide cargo from scans at the cost of power and cargo space; the ship's heat or power signature can give it away.
+
+### Crew (4c) [DECIDED unless tagged]
+- **Roles:** helm, gunnery, engineering (power and heat), damage control and life support, medical, security (defence squads). Every facility needs a corresponding crew member; an **empty post runs at reduced efficiency (~half)** rather than off, except weapons, which need a gunner. Spares live in crew quarters and can fill a post.
+- **Skills:** three tiers (**rookie, veteran, elite**) per crew member, improving with use. Same for NPC crews.
+- **Wages and morale:** crew cost **wages** (a recurring drain). Unpaid or badly treated crew lose morale and eventually **desert**. **Mutiny is later.** Keep it **not overbearing**; revisit after play.
+- **Crew origins (Firefly feel):** you can have crew from factions. They grew up there and hold a **softened version** of that faction's view compared to those still in. **Your crew composition matters before running certain tasks**; the UI should show a pre-job composition check.
+- **Origin effects are soft** [DECIDED]: small upsides (contacts, discounts at origin worlds, knowledge of the faction, easier diplomacy) and small friction (morale loss, a chance to leave when you repeatedly act against their origin). The **straw that breaks the camel's back, never the winning play**; refusals only in extreme cases. Tension between crew of rival origins is **skipped for MVP**.
+- **Hiring pools** [DECIDED]: faction-specific locations lean heavily on that faction; **no-man's land blends nearby factions**; standing affects who will sign. NPC crews follow the same rules; **faction-locked crews are always of their faction**.
+- **Free agents** [DECIDED]: crews like the player's form a loose class, not a faction. They carry a **gossip/news network** and a reputation channel among themselves, but no fleets and no hegemony. [DECIDED]
+
+### Ship classes & progression (4d) [DECIDED unless tagged]
+- **Ladder:** **Skiff** (starter; ~6 rooms, 1 small weapon, small hold, 1 extra room slot) → **Courier** (~9 rooms, fast, 2 small weapons, moderate hold) → **Corvette** (~10 rooms, combat-oriented, 3 weapons incl. 1 medium, small hold) → **Hauler** (~14 rooms, big cargo, weak weapons, slow) → **Frigate** (~20 rooms, medium and large weapons, crew 15+). **Capital ships** (battleships, carriers) are NPC-only.
+- **Boarding class:** a ship class geared towards boarding exists; NPCs can have them. [PROPOSED] **Assault Cutter**: ~9 rooms, 2 pod bays, reinforced bays, weak guns; relies on disabling a target first.
+- **Side-grades:** roles come from room choices rather than separate classes, so you can specialise in combat, hauling or boarding (a smuggler is a Courier with a hidden hold). More classes later; faction-specific ships later.
+- **Hardpoints:** weapons come in small / medium / large with an arc (forward, broadside, turret); room slots are typed (cargo, utility, engineering, crew).
+- **Boarding method:** **boarding pods** launched from a **pod bay** (a room slot) with **consumable pods**. Gives boarding a cost and a hardware requirement and ties into the boarding window.
+- **Upgrades:** rooms and weapons come in **tiers (Mk 1–3)**; faction tech and standing gate the higher tiers (e.g., the Cult's best tech needs high standing).
+- [PROPOSED] **Weapon families (MVP):** kinetic (ammo), energy (power + heat), missiles (ammo, no heat), point defence.
+
+## 12. Water as a strategic resource [PROPOSED]
+
+Water is oxygen (electrolysis), crew supply, and a Crab target. Crab expansion and Glacier ice trade tie the galaxy's water to your ship's life support: more Crab-converted worlds, scarcer/pricier "dry" water; Merchants control ice. **Crabs flood worlds and deprive them of their other resources**, so a decent share of space under Crab control is a **supply-chain risk** (the world's previous output is lost until reversed). Whether a Crab-held water world exports water is **left open**, to discuss later. Reversal devices and water-world resource types are contract hooks.
+
+## 13. Tone [DECIDED]
+
+Earnest absurdism. Crabs, fur-loving glacier merchants, and sentient goo are treated with sincerity. Factions never wink. Humour comes from situation and character, not irony.
+
+## 14. Sandbox & history [DECIDED]
+
+- **Sandbox.** The player may declare a galaxy "done" and **reroll** at any time. Later: end objectives purely as flavour; the sim never terminates; the player can tip the balance again.
+- **History is a sim output.** Define factions (this doc) → seed a start → run the headless sim for 50–200 simulated years → the generated **chronicle** is the history the player steps into. We tune starting conditions until the history is interesting; authored lore layers on top.
+- The galaxy keeps a **chronicle** (wars, coalitions, collapses) the player can read.
+
+### 14b. Galaxy generation [DECIDED]
+- **Layout:** ~60 systems in **5–6 regions**. Each major power has a **home region with a clear border**; **independent worlds sit between** as no-man's-land. The **starter region** is a quiet, mixed border zone where a few factions are in contact.
+- **World types:** a small set: industrial, agricultural, mining, water, hub/station, wasteland. Type decides what a world produces and needs. **Water worlds are rare** and seeded as Crab targets.
+- **Chokepoints:** route topology is generated with **a few deliberate chokepoint systems** (where the sim is most fragile). **Isolationist worlds sit on chokepoints.**
+- **History seeding:** starting conditions are hand-written (size, territory, leader); grudges are generated from circumstances plus one or two hand-written scars (§14c); the sim runs headless for 50–200 years to produce the chronicle; we **select starts from runs that meet "interesting" criteria** (no total hegemony yet, at least one live war, a few fallen or remnant factions). **Keep deliberately weird seeds** to avoid biasing toward one galaxy shape. Run many seeds and tweak until the feel is right.
+- **Starting strengths:** Federation, Merchants and Cromdar start **roughly balanced** (the triangle); Pirates, Collectors and Cult start **small but active**; Crabs and Scientists start **in the background**.
+- **Authored vs generated:** **authored** = factions, leader archetypes, Isolationist reward archetypes. **Generated** = names, world details, minor characters.
+
+### 14c. Faction starting conditions [DECIDED]
+- **Positions below are typical defaults, not fixed:** the map is random per seed within rules, so "central", "cold edge" and "opposite edge" describe the usual shape, not a requirement.
+- **Map shape:** **random per seed within rules** (balanced majors, at least one border in contact), not one fixed map.
+- **Grudges:** **generated from circumstances** (shared borders, rival interests), **weighted by morality/alignment** differences, plus one or two hand-written "scars" per run as a spine.
+- **Leaders:** authored archetypes; names and tilt values drawn per seed.
+- **Federation:** central, best exploration coverage and diplomacy, slow to mobilise, heavy firepower; wary of Cromdar. Leader: cautious diplomat, **a bit on their high horse**.
+- **Merchants:** cold edge, densest trade links and hubs; commercial rivalry with the Federation over exploration contracts. Leader: **almost Trumpian**; willing to deceive or sow confusion to get what he wants.
+- **Cromdar:** opposite edge to the Merchants, strongest military, strained economy, border dispute with the Federation. **Succession is by battle** (flavour: a new leader is usually fiercer), with leader tilt still clamped mechanically (§7b).
+- **Pirates:** two or three innate clans in the gaps between regions, each with a grudge against a different major power; they remember their origins. **Some seeds should let a pirate clan rise to decent power.** Remnant pirates from fallen factions appear later in history.
+- **Roster:** **all factions present by default**; as the roster grows we set a **min/max faction count** per run.
+
+#### Smaller factions [DECIDED]
+- **Collectors:** one region; small but active single-drive expander; a few **hidden collection sites**; no grudges (work with anyone useful). Leader: patient, obsessive curator.
+- **Cyborg Cult:** small home region; **hidden influence already seeded** in a few other factions' worlds (parasitic pacts); starts disliked but tolerated. Leader: smooth, persuasive, hidden agenda.
+- **Crabs:** one or two water worlds, expanding outward. A **hive ("brood" state), not a person**, leads them.
+- **Scientists:** no territory; a few research stations and ships across regions; **two or three deals open** at the start. Leader: lead researcher with high risk appetite.
+- **Furreedom:** a refuge world plus a few enclaves near a Scientist station; unlimited risk tolerance against the Scientists; patron if one exists. Leader: charismatic, short expected lifespan.
+- **Transcended:** one or two quiet worlds; opaque capability, never shown; neutral and not interacting. No visible leader.
+- **Isolationists:** ~6–8 fortress worlds on chokepoints; generated archetypes with authored rewards; a few start in a "window open" trade state.
+- **Relative size:** tiering per §7 (majors large, single-drive expanders small-to-medium, wildcards tiny or untouchable); **tweakable later**.
+- **Pre-existing relationships:** **light seeding**: one or two starting pacts and one live war, so early history isn't spent on setup.
+- **Water worlds:** generation guarantees **at least three**, **well distributed** so the Crabs have somewhere to go and don't sit in one corner.
+- **Hidden starting state:** the Cult's infiltrated worlds and Collectors' sites start hidden from the player and most factions, per the belief rules.
+
+## 15. Open questions
+
+Resolved: ship destruction/capture (§10, §10b), goods (§5b-2), progression (§10b, §11 4d), fleets (§7b), contract generation (§6b), pacing (§5e), information model (§5d), name (internal: **Frontiers**).
+
+Still open:
+1. Additional factions beyond the current roster (the roster will grow; a min/max faction count per run is set then).
+2. Public title.
+3. Whether a Crab-held water world exports water (§12).
+
+## 15b. Later pile
+
+- Faction **splintering** into rebel/splinter factions.
+- **Player-posted contracts** and hiring NPC crews for jobs (the player isn't part of a faction yet).
+- **Per-faction reputation labels** (flavour overrides over the same tiers).
+- **Deliberate misinformation** (false reports, rumours that turn out wrong, faked reports to move markets): "maybe shelf", may be too hard to communicate.
+
+## 16. Technology [DECIDED unless tagged]
+
+**Stack:** **Rust** (cargo workspace) for the deterministic, headless simulation core; **Godot 4.7** (2D, GDScript for thin UI) as the front end; **godot-rust (GDExtension)** as the bridge, confirmed in the Stage 0 spike. Key requirements: headless fast-forward, deterministic seeds, simulation LOD, save/load of full world state, a boarding mode that runs the ship sim at high fidelity inside a frozen galaxy. Build order: `docs/build-order.md`.
+
+### Platform & input [DECIDED]
+- **Released on Steam** (PC): **Windows x86-64 and Linux x86-64 (including Steam Deck)**. **Keyboard and mouse** first, with **room to add controller support later**: a clean input abstraction from the start, and no interactions that depend on hover or precise-mouse-only control. Steam Cloud saves favour compact save files (ties to history compaction).
+
+### Hard-to-change decisions [DECIDED unless tagged]
+
+**Hardest (decided before any code is written):**
+1. **Determinism and the time model.** Game time is an **integer tick count**. **Strategic tick = 1 game hour** (movement, news, fleets); the **economy steps daily**; the **ship sim runs at a fixed 20 Hz** and only inside the player's bubble or a parity test. Time compression changes how many ticks run per real second, never the step size, so numerics stay stable at any speed. The sim step is separate from rendering. **Seeded RNG streams** (one per subsystem/entity, never global); **money and stock are integers**; the ship sim uses `f64` with the pure-Rust `libm` for transcendental functions and no fast-math; ordered or index-based containers only; deterministic parallelism with ordered reductions. A **golden-hash test** compares state hashes on Windows and Linux in CI.
+2. **LOD / observer-parity data model.** Abstract fleets and full ships share one state schema so a fleet can materialise mid-battle and write its result back with nothing re-rolled. [PROPOSED: the exact schema is settled by the parity spike in Stage 3 of the build order, before fleets are built on it.]
+3. **Beliefs-only AI.** Every faction and crew decision reads from a belief store, never ground truth. **Enforced by module/crate visibility**: AI code receives only a `BeliefView` and cannot name ground-truth world types.
+4. **The player is just a crew with an input source.** No player special cases in sim logic; a scripted player bot uses the same input source.
+5. **The sim/UI boundary.** The sim runs **in-process via GDExtension on its own thread**. The UI sends **commands** into a queue and receives **immutable snapshots and an event stream**. No game rules in GDScript.
+6. **Event log and history compaction.** An **append-only truth log** of typed events with stable IDs, kept separate from belief state. Compaction by age: **full detail for about the last game year, per-decade summaries after that, headline chronicle entries kept forever**. [Thresholds tunable.]
+7. **Ship layout data format.** **Tiled JSON** maps with layers for the tile grid, rooms and zones, doors, hardpoints and conduits, validated by the lint command.
+8. **NPC individuality granularity.** Opinions of you held at crew/ship level plus named key characters, not every crew member. **[DECIDED: crew-level opinions plus named key characters.]**
+
+**Moderate:**
+- **Deed-tag vocabulary** (the backbone of alignment, values and morale): extensible, but changing existing tags ripples through faction weights.
+- **Scale numbers** (~60/200/400): benchmarked in the galaxy-scale stage; data-driven design keeps them adjustable.
+- **Seeds:** a seed is **one shareable string** encoding game version, content-data hash and generation config. **The same seed and version give the same galaxy on every supported platform** (Windows and Linux/Steam Deck are both x86-64 and the determinism rules above cover the OS difference). A seed from a different version or content hash is **refused with a clear message**; galaxies are not reproducible across versions. Save files can be shared as-is.
+- **Save-format versioning:** every save carries a format version and content hash. A save from a newer version is refused; saves from older *released* versions are migrated. No compatibility promise before the first public release. Goods, factions and ship classes are data-driven from day one.
+- **Generation-time budget** [PROPOSED; measured in the galaxy-scale stage]: a new galaxy with 100 years of pre-history in **≤60 s on the reference CPU** (stretch 30 s); a 100-seed × 100-year sweep in **≤10 min on the dev PC**.
+
+**Easy to change:** numbers and balance, faction names, tone and flavour, the goods list contents, UI layouts, contract templates.
+
+### Early risk spikes [DECIDED; scheduled in `docs/build-order.md`]
+Validated on their own before the full build:
+1. **Ship sim fidelity:** rooms/zones, gas, fluid, heat and fire at ship scale, with crew interaction.
+2. **LOD parity:** abstract vs full-fidelity engagements (the no-observer-effect rule).
+3. **Boarding feel:** Hotline-style top-down combat with a shielded officer.
+4. **Headless galaxy at target scale** (≈60 systems, ≈200 worlds, ≈400 ships) with test levers and a scripted player bot.
+
+## 17. Changelog
+
+- Draft 38 — Technology decided (§16): Rust sim, Godot 4.7 front end, in-process godot-rust bridge; time model (integer ticks, hourly strategic, daily economy, 20 Hz ship sim); beliefs-only AI enforced by visibility; append-only event log with age compaction; Tiled JSON ship layouts. Seeds are shareable within a version across Windows and Linux/Steam Deck (replaces "shareable galaxies are not a feature"). Save-format policy and provisional generation-time budget added. Build order moved to `docs/build-order.md`.
+- Draft 37 — Decisions from the consistency pass: outfit/account-level reputation (financier model), Cromdar succession as flavour, clients don't lie (illegal hauls visible), independent respawn fallback, Crab conversion deprives worlds (water export left open).
+- Draft 36 — Consistency pass: stale tags and open items cleaned; grudge wording, positions and §15 reconciled. Five questions raised (captain-capture reputation, Cromdar leader ratchet, lying contract clients, respawn fallback, Crab water exports).
+- Draft 35 — Internal project name: Frontiers.
+- Draft 34 — Goods production, scarcity, chains, perishables (§5b-2).
+- Draft 33 — Smaller faction starting conditions (§14c).
+- Draft 32 — Faction starting conditions for Federation, Merchants, Cromdar, Pirates (§14c).
+- Draft 31 — Contract generation (§6b).
+- Draft 30 — Headless success criteria locked (§4).
+- Draft 29 — Step 9: boarding spec (§9b).
+- Draft 28 — Step 8: galaxy generation (§14b).
+- Draft 27 — Step 7: ship destruction, insurance, money sinks, economy pacing, no win state + legacy summary, soft floor (§10b).
+- Draft 26 — Platform & input decided; NPC granularity decided; shareable galaxies dropped.
+- Draft 25 — Time & pacing (§5e); hard-to-change decisions list (§16).
+- Draft 24 — Player information model (§5d); misinformation to the later pile.
+- Draft 23 — Ship classes & progression (4d); free-agent news network confirmed.
+- Draft 22 — Crew origin effects soft, hiring pools, free agents as a loose class.
+- Draft 21 — Crew (4c): roles and posts, skill tiers, wages/morale/desertion, crew origins.
+- Draft 20 — Ship simulation layers (4b): list, crew needs (no food/drink), hit model, smuggling.
+- Draft 19 — Surrender conditions (captain death or unrecoverable ship failure).
+- Draft 18 — Prisoners (cryo pods), scrapping by autopilot, buying ships, best-outcome rule locked.
+- Draft 17 — Combat & boarding balance (heat → fires, boarding lethality, captured ships/crew rules).
+- Draft 16 — Ship structure & presentation (views, fidelity, MVP ship building, power model); early risk spikes.
+- Draft 15 — Furreedom coalition rule decided; hegemony/coalition structure and independent-world agency added as proposals (§8.1).
+- Draft 14 — Isolationist worlds mechanics (§7b). All faction special mechanics now drafted.
+- Draft 13 — Transcended mechanics (§7b).
+- Draft 12 — Furreedom mechanics (§7b).
+- Draft 11 — Scientists' Coalition mechanics; Crab dampers confirmed (§7b).
+- Draft 10 — Crabs mechanics; captain-capture chain decided (§7b, §10).
+- Draft 9 — Collectors mechanics (§7b).
+- Draft 8 — Cyborg Cult mechanics; Merchants-and-war momentum effect refined (§7b).
+- Draft 7 — Cromdar mechanics (§7b).
+- Draft 6 — added Information & beliefs, Federation and Merchants mechanics (§7b).
+- Draft 5 — Pirates mechanics locked (§7b), Pirates faction entry updated.
+- Draft 4 — added §7b Faction simulation framework (fleets, observer rule, influence, war, fates, piracy-as-idea, leaders), pillar 8, later pile.
+- Draft 3 — added §5c Reputation, alignment & news; economy goods/currencies confirmed (Glacier Marks kept).
+- Draft 2 — added pillars 6–7 (same rules for everyone; sim first, player later), §5b Economy (rules decided; goods/currencies proposed).
+- Draft 1 — consolidated from ideation discussion (concept, factions, ship/boarding/combat, balance model, size recommendation).

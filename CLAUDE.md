@@ -1,0 +1,102 @@
+# CLAUDE.md
+
+## Project
+Frontiers (internal name): a captain's-chair spaceship contracts and trading game set in a fully simulated, autonomous galaxy. Factions fight, trade and scheme without the player; the player is one outfit among many, taking contracts, building reputation and tipping the balance over time. Ship-to-ship combat and boarding are played; the galaxy is simulated.
+
+Design doc: `docs/DESIGN.md` is the one source of truth for the design. Before starting a feature, read the sections it touches, plus §1 (pillars) and §16 (technology and hard-to-change decisions). If a request conflicts with it, ask before building. When a design decision changes, update that file (and its changelog) in the same task. Tags: [DECIDED], [PROPOSED], [OPEN]. Do not build on an [OPEN] item without asking.
+
+Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/art-bible.md`, `docs/audio-bible.md` (briefs for human artists and audio specialists), `docs/performance.md`, `docs/changelog.md` (milestone history).
+
+## Tech
+- **Simulation:** Rust, in a cargo workspace. Headless and deterministic. This is the game; the front end only shows it.
+- **Front end:** Godot 4.7, 2D, GDScript for thin UI code. Godot 4 syntax only; no Godot 3 APIs. Static typing on all GDScript variables, parameters and return types.
+- **Bridge:** godot-rust (GDExtension). Confirm it supports Godot 4.7 in the first spike before relying on it.
+- **Platforms:** Windows x86-64 and Linux x86-64 (Steam Deck). Keyboard and mouse first, with room for a controller later.
+- **Targets:** reference PC = RTX 3060 class, 6-8 core CPU, 16 GB RAM (1440p60, 4K60 via render scaling). Steam Deck: 800p at 30fps on low tiers. The dev PC is faster than the reference, so performance is judged on the throttled profile (see `docs/performance.md`).
+
+## Project structure
+- `crates/sim-core/`: the simulation (galaxy, factions, economy, crews, ship, boarding). No Godot dependency.
+- `crates/sim-data/`: loading and validating content definitions.
+- `crates/godot-bridge/`: the only crate that knows about Godot. Exposes commands in, snapshots and events out.
+- `crates/headless-runner/`: batch runs and seed sweeps; writes results to `out/` (gitignored).
+- `data/`: content the user authors: TOML definitions, CSV tables, Tiled ship layouts. A lint command validates all of it with clear errors.
+- `godot/`: the Godot project (`scenes/`, `scripts/`, `assets/`, `resources/`, `autoloads/`), grouped by feature as in Conventions.
+- `tools/`: development tools (placeholder art and sound generators, analysis scripts).
+- `tests/`: Godot-side tests (`tests/unit/`, `tests/e2e/`, `tests/perf/`, `tests/helpers/`). Rust tests live in each crate.
+- `docs/`: see above. `assets/` and `conceptArt/` are not renamed or moved without asking.
+
+## Architecture rules (these protect hard-to-change decisions; see DESIGN.md §16)
+- **Sim/UI boundary:** the UI sends **commands** and receives **snapshots and events**. No game rules in GDScript. No UI code in sim crates.
+- **Determinism (hard rule):** the same seed and version give the same galaxy on Windows and Linux. So: fixed timestep; seeded RNG streams (never global randomness); no system time in the sim; use the pure-Rust `libm` crate for sin/cos/exp/pow/ln; no fast-math; no `HashMap`/`HashSet` iteration order in sim code (use ordered or index-based maps); deterministic thread partitioning and ordered reductions; no floats that feed the sim through platform-dependent paths.
+- **Beliefs only:** faction and crew AI read from the belief store, never ground truth. The API makes ground truth unreachable from AI code.
+- **Same rules for everyone:** the player is a crew with an input source. Never special-case the player in sim logic.
+- **No observer effect:** abstract and full-fidelity resolution share one state schema and give statistically equivalent results. Materialising a fleet conserves state; nothing is re-rolled.
+- **Seeds:** a seed is one shareable string that encodes game version, content-data hash and generation config. It works across Windows and Linux/Steam Deck on the same version; entering one from another version or content hash fails clearly.
+- **Data-driven:** goods, factions, ship classes, contracts and numbers live in `data/`, not in code. Balance numbers are easy-to-change data.
+- Anything on the "hardest to change" list in DESIGN.md §16: stop and bring the user the options before building.
+
+## Conventions
+- Rust: `rustfmt` default, `clippy` clean (warnings are errors). No `unsafe` without asking. Small modules; functions over ~40 lines get split. Prefer plain structs and pure functions so rules are testable without a scene or the bridge.
+- GDScript: one root script per scene, named after the scene (`ship_deck.tscn` -> `ship_deck.gd`). Composition over monoliths. Signals between scenes, not hardcoded paths. `@export` for tunables. `snake_case` for files, variables and functions; `PascalCase` for classes and nodes.
+- Keep every function short and every module single-purpose.
+
+## Scenes and the editor
+- For UI that follows an approved whiteboard design, I author the scenes, themes and scripts; the user reviews and adjusts them in the editor.
+- Make `.tscn` edits as small as possible and say which node or connection they affect.
+- Do not hand-edit `.import` files or anything under `.godot/`.
+- UI is designed first as a whiteboard or artifact and approved by the user before it is implemented.
+
+## Art and audio
+- Placeholders only: procedural art and synthesised audio, generated by scripts in `tools/`. Never claim placeholder assets are final.
+- Keep `docs/art-bible.md` and `docs/audio-bible.md` current as features add things the player sees or hears, so a human artist or audio specialist can work from them. All shipped assets are human-made.
+- Audio pass: when a feature adds something the player sees or does, in the same task add a cue (sim events map to cues in the UI layer), add a placeholder recipe in `tools/`, regenerate, add a test that the cue fires, and list the new cues in the summary.
+
+## Validation
+After any change, run the checks that apply:
+- Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+- Godot import (if `godot/` changed): `& $env:GODOT_BIN --headless --path godot --import`. Check output for `ERROR` or `SCRIPT ERROR` lines, not just the exit code.
+- Data (if `data/` changed): run the lint command.
+- Determinism and parity: the golden-hash test must pass on every build; run the parity tests when LOD or combat code changes.
+- Performance: run the probes if a change touches drawing, scenes or the per-tick sim cost.
+A task is not done until all of these pass.
+
+## Testing
+- **Rust unit tests** for every new or changed function with logic, in the same task. Bug fixes start with a failing test that reproduces the bug. One behaviour per test; cover normal, edge (zero, negative, max) and error cases. Name tests `<thing>_<behaviour>_<expected>`.
+- **Determinism tests:** a golden-hash test runs a fixed seed for N sim years and compares a state hash; CI compares the hash across Windows and Linux. A hash change must be deliberate and explained.
+- **Parity tests:** the same engagement in abstract and full-fidelity modes must give statistically equivalent outcome distributions. The same seed with and without a player bubble must match on territory, wealth and faction fates across many seeds.
+- **Headless success criteria:** the seed sweep checks DESIGN.md §4 (stability, variety, hegemony cycle, churn, parity, player-bot lever test). Results go to `out/` and are analysed with DuckDB/Python so we can look at them together.
+- **Godot tests:** gdUnit4 (`addons/gdUnit4/`, do not edit it). Unit tests mirror `scripts/`; e2e tests cover each player-facing flow using `TestInput`, input-map actions (not raw keys), signal/condition waits and `simulate_frames`; perf probes carry frame budgets. Keep Godot tests to UI behaviour; rules are tested in Rust.
+- Never delete, skip or weaken an existing test to make it pass. If a test looks wrong, say why and ask.
+- When reporting a task as done, say which tests you added and confirm they pass.
+
+## Running things (PowerShell, project root)
+The user works on two PCs with different user folders; Godot is in the home folder on both.
+- Set Godot once per session: `$env:GODOT_BIN = "$HOME\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"` (update the version here when upgrading).
+- Rust: `cargo build --workspace`, `cargo test --workspace`.
+- Seed sweep: `cargo run -p headless-runner --release -- sweep --seeds 100 --years 100` (flags are defined in the runner; keep this line current).
+- Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
+- When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
+
+## Formatting and linting
+A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged Rust, and GDScript Formatter on staged `.gd` files (`addons/` excluded), then re-stages. Set up once per clone: `git config core.hooksPath .githooks`, and put the formatter binary at `.tools/` (gitignored). Never turn the checks off or bypass the hook. A file with unstaged changes blocks the commit; stage or stash first.
+
+## Branches and commits
+- I break the work into **stages** and name them (for example `stage/01-sim-skeleton`). Each stage is a branch cut from `main`.
+- I commit in small, reviewable commits on the stage branch. I do not push or merge to `main` unless asked. **The user signs off on everything that goes into `main`; the end of each stage is a playtest point**, so I hand over a playable or inspectable build and the stage's test results first. When the user says a stage is done, it is merged to `main` with a merge commit (no squash, no rebase), the branch is **kept** (not deleted), and `main` is tagged. This lets the user diff any stage branch against `main` when something regresses.
+- Before merging, `main` is checked against the golden-hash and parity tests.
+- One stage touches one concern; keep stages small enough to review and compare.
+
+## Releases
+Pushing a `v*` tag runs the release workflow: it builds the Rust workspace for Windows and Linux, runs the Rust tests and the golden-hash test on both, imports the Godot project, exports the Windows and Linux presets, and attaches the builds to a GitHub Release. If any test fails, nothing is published. The export presets leave `tests/`, `tools/`, `docs/`, `data/` dev-only folders, `out/` and `addons/gdUnit4/` out of the game; keep that list current when adding dev-only folders. When upgrading Godot, update the version in the workflow too. Steam features (achievements, cloud saves) have hooks but are switched on later.
+
+## Workflow
+- For changes that affect the design, touch more than one crate, or touch a "hardest to change" item, propose a plan first and wait for approval. Small, contained changes: just do them.
+- One feature per task. Keep changes small and reviewable.
+- Do not add dependencies, crates, plugins or addons without asking.
+- When something is unclear, ask one focused question instead of guessing.
+- Build for good performance by default. If a change would significantly affect performance, or the fastest version would make the work much slower or harder, stop and bring the options and trade-offs before building.
+- Push back when a design or technical choice looks weak; explain why and offer alternatives.
+- After finishing, summarise what changed, which files were touched, and the tests added.
+
+## Status
+Design complete (DESIGN.md Draft 38: technology decided). Build order approved (`docs/build-order.md`). Current: Stage 0 (scaffold, tooling, godot-rust spike) on `stage/00-scaffolding`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
