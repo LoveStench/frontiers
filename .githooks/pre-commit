@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Pre-commit: rustfmt + clippy on staged Rust, GDScript Formatter on staged .gd
+# (godot/addons/ excluded), then re-stage. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Never bypass this hook.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+[ "${#staged[@]}" -eq 0 ] && exit 0
+
+rust_files=()
+gd_files=()
+for f in "${staged[@]}"; do
+    case "$f" in
+        *.rs) rust_files+=("$f") ;;
+        godot/addons/*) ;;
+        *.gd) gd_files+=("$f") ;;
+    esac
+done
+
+# Re-staging a file that also has unstaged edits would commit those edits.
+check_no_unstaged() {
+    local dirty
+    dirty="$(git diff --name-only -- "$@")"
+    if [ -n "$dirty" ]; then
+        echo "pre-commit: these staged files also have unstaged changes; stage or stash them first:" >&2
+        echo "$dirty" >&2
+        exit 1
+    fi
+}
+
+if [ "${#rust_files[@]}" -gt 0 ]; then
+    check_no_unstaged "${rust_files[@]}"
+    echo "pre-commit: rustfmt"
+    rustfmt --edition 2024 "${rust_files[@]}"
+    git add -- "${rust_files[@]}"
+    echo "pre-commit: clippy"
+    cargo clippy --workspace --all-targets --quiet -- -D warnings
+fi
+
+if [ "${#gd_files[@]}" -gt 0 ]; then
+    check_no_unstaged "${gd_files[@]}"
+    formatter=".tools/gdscript-formatter"
+    [ -x "$formatter.exe" ] && formatter="$formatter.exe"
+    if [ ! -x "$formatter" ]; then
+        echo "pre-commit: GDScript Formatter 0.28.0 not found at .tools/ (see CLAUDE.md)" >&2
+        exit 1
+    fi
+    echo "pre-commit: gdscript-formatter"
+    "$formatter" "${gd_files[@]}"
+    git add -- "${gd_files[@]}"
+fi
