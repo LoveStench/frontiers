@@ -101,15 +101,18 @@ jobs:
             exit 1
           fi
 
-      - name: Godot unit tests (gdUnit4)
+      - name: Godot unit tests (gdUnit4, Windows)
+        if: runner.os == 'Windows'
         working-directory: godot
+        shell: pwsh
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            cmd //c "addons\\gdUnit4\\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless"
-          else
-            chmod +x addons/gdUnit4/runtest.sh
-            ./addons/gdUnit4/runtest.sh -a res://tests/unit --ignoreHeadlessMode --headless
-          fi
+          .\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Godot unit tests (gdUnit4, Linux)
+        if: runner.os == 'Linux'
+        working-directory: godot
+        run: ./addons/gdUnit4/runtest.sh -a res://tests/unit --ignoreHeadlessMode --headless
 
       - name: Export ${{ matrix.preset }}
         run: |
