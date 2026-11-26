@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sim-core",
+    "crates/sim-data",
+    "crates/godot-bridge",
+    "crates/headless-runner",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[workspace.dependencies]
+sim-core = { path = "crates/sim-core" }
+godot = { version = "=0.5.6", default-features = false, features = ["api-4-7"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+too_many_lines = "warn"
+
+[profile.release]
+# No fast-math anywhere; keep floating-point behaviour identical across platforms.
+codegen-units = 1
+lto = "thin"

@@ -1,0 +1,141 @@
+name: CI
+
+# Runs after a merge into main (docs-only changes skipped), or by hand from
+# the Actions tab ("Run workflow"). Stage branches are checked locally.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+# A newer run on the same ref cancels an older one still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            godot_zip: Godot_v4.7.2-stable_win64.exe.zip
+            godot_bin: Godot_v4.7.2-stable_win64_console.exe
+            template: windows_release_x86_64.exe
+            preset: Windows
+            export: build/windows/Frontiers.exe
+          - name: Linux
+            os: ubuntu-latest
+            godot_zip: Godot_v4.7.2-stable_linux.x86_64.zip
+            godot_bin: Godot_v4.7.2-stable_linux.x86_64
+            template: linux_release.x86_64
+            preset: Linux
+            export: build/linux/Frontiers.x86_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: cargo fmt
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: Build GDExtension (release)
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -NoProfile -File tools/build-bridge.ps1 -Release
+          else
+            sh tools/build-bridge.sh --release
+          fi
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: .godot-ci
+          key: godot-${{ env.GODOT_VERSION }}-${{ runner.os }}-v1
+
+      - name: Download Godot and export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p .godot-ci/templates
+          curl -fsSL -o godot.zip "$base/${{ matrix.godot_zip }}"
+          unzip -q godot.zip -d .godot-ci
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j templates.tpz "templates/${{ matrix.template }}" "templates/version.txt" -d .godot-ci/templates
+          rm godot.zip templates.tpz
+
+      - name: Install Godot and export template
+        run: |
+          godot_bin="$PWD/.godot-ci/${{ matrix.godot_bin }}"
+          chmod +x "$godot_bin" || true
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # runtest.cmd reads GODOT_BIN, so it must be a Windows path.
+            godot_bin="$(cygpath -w "$godot_bin")"
+          fi
+          echo "GODOT_BIN=$godot_bin" >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            dest="$APPDATA/Godot/export_templates/${GODOT_VERSION}.stable"
+          else
+            dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          fi
+          mkdir -p "$dest"
+          cp .godot-ci/templates/* "$dest/"
+
+      - name: Godot import
+        run: |
+          "$GODOT_BIN" --headless --path godot --import > import.log 2>&1 || true
+          cat import.log
+          if grep -E "SCRIPT ERROR|^ERROR|Parse Error" import.log; then
+            echo "Godot import reported errors" >&2
+            exit 1
+          fi
+
+      - name: Godot unit tests (gdUnit4, Windows)
+        if: runner.os == 'Windows'
+        working-directory: godot
+        shell: pwsh
+        run: |
+          .\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Godot unit tests (gdUnit4, Linux)
+        if: runner.os == 'Linux'
+        working-directory: godot
+        run: ./addons/gdUnit4/runtest.sh -a res://tests/unit --ignoreHeadlessMode --headless
+
+      - name: Export ${{ matrix.preset }}
+        run: |
+          mkdir -p "$(dirname "${{ matrix.export }}")"
+          "$GODOT_BIN" --headless --path godot --export-release "${{ matrix.preset }}" "../${{ matrix.export }}"
+          test -f "${{ matrix.export }}"
+
+      - name: Smoke-test exported build
+        run: bash tools/smoke-export.sh "${{ matrix.export }}"
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontiers-${{ matrix.name }}
+          path: build/
+          retention-days: 14

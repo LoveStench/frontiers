@@ -1,0 +1,11 @@
+[package]
+name = "sim-data"
+description = "Loading and validating Frontiers content definitions from data/."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

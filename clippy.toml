@@ -1,0 +1,2 @@
+# CLAUDE.md: functions over ~40 lines get split.
+too-many-lines-threshold = 40

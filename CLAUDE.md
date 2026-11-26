@@ -20,9 +20,9 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 - `crates/godot-bridge/`: the only crate that knows about Godot. Exposes commands in, snapshots and events out.
 - `crates/headless-runner/`: batch runs and seed sweeps; writes results to `out/` (gitignored).
 - `data/`: content the user authors: TOML definitions, CSV tables, Tiled ship layouts. A lint command validates all of it with clear errors.
-- `godot/`: the Godot project (`scenes/`, `scripts/`, `assets/`, `resources/`, `autoloads/`), grouped by feature as in Conventions.
-- `tools/`: development tools (placeholder art and sound generators, analysis scripts).
-- `tests/`: Godot-side tests (`tests/unit/`, `tests/e2e/`, `tests/perf/`, `tests/helpers/`). Rust tests live in each crate.
+- `godot/`: the Godot project (`scenes/`, `scripts/`, `assets/`, `resources/`, `autoloads/`), grouped by feature as in Conventions. `godot/bin/` holds the built extension (gitignored; filled by `tools/build-bridge.*`).
+- `tools/`: development tools (bridge build scripts, export smoke test, placeholder art and sound generators, analysis scripts).
+- `godot/tests/`: Godot-side tests (`unit/`, `e2e/`, `perf/`, `helpers/`), inside the Godot project so gdUnit4 can load them as `res://tests/...`. Rust tests live in each crate.
 - `docs/`: see above. `assets/` and `conceptArt/` are not renamed or moved without asking.
 
 ## Architecture rules (these protect hard-to-change decisions; see DESIGN.md §16)
@@ -65,14 +65,16 @@ A task is not done until all of these pass.
 - **Determinism tests:** a golden-hash test runs a fixed seed for N sim years and compares a state hash; CI compares the hash across Windows and Linux. A hash change must be deliberate and explained.
 - **Parity tests:** the same engagement in abstract and full-fidelity modes must give statistically equivalent outcome distributions. The same seed with and without a player bubble must match on territory, wealth and faction fates across many seeds.
 - **Headless success criteria:** the seed sweep checks DESIGN.md §4 (stability, variety, hegemony cycle, churn, parity, player-bot lever test). Results go to `out/` and are analysed with DuckDB/Python so we can look at them together.
-- **Godot tests:** gdUnit4 (`addons/gdUnit4/`, do not edit it). Unit tests mirror `scripts/`; e2e tests cover each player-facing flow using `TestInput`, input-map actions (not raw keys), signal/condition waits and `simulate_frames`; perf probes carry frame budgets. Keep Godot tests to UI behaviour; rules are tested in Rust.
+- **Godot tests:** gdUnit4 (`godot/addons/gdUnit4/`, v6.2.3, do not edit it). Unit tests mirror `scripts/`; e2e tests cover each player-facing flow using `TestInput`, input-map actions (not raw keys), signal/condition waits and `simulate_frames`; perf probes carry frame budgets. Keep Godot tests to UI behaviour; rules are tested in Rust.
 - Never delete, skip or weaken an existing test to make it pass. If a test looks wrong, say why and ask.
 - When reporting a task as done, say which tests you added and confirm they pass.
 
 ## Running things (PowerShell, project root)
 The user works on two PCs with different user folders; Godot is in the home folder on both.
 - Set Godot once per session: `$env:GODOT_BIN = "$HOME\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"` (update the version here when upgrading).
-- Rust: `cargo build --workspace`, `cargo test --workspace`.
+- Rust: `cargo build --workspace`, `cargo test --workspace`. The toolchain is pinned in `rust-toolchain.toml`.
+- Build the extension into the Godot project before opening or testing it: `.\tools\build-bridge.ps1` (add `-Release` before exporting; Linux: `tools/build-bridge.sh [--release]`).
+- Export and smoke-test (Windows; needs the 4.7.2 export templates installed): `& $env:GODOT_BIN --headless --path godot --export-release Windows ../build/windows/Frontiers.exe`, then `bash tools/smoke-export.sh build/windows/Frontiers.exe`. Builds go to `build/` (gitignored).
 - Seed sweep: `cargo run -p headless-runner --release -- sweep --seeds 100 --years 100` (flags are defined in the runner; keep this line current).
 - Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
@@ -84,10 +86,12 @@ A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged
 - I break the work into **stages** and name them (for example `stage/01-sim-skeleton`). Each stage is a branch cut from `main`.
 - I commit in small, reviewable commits on the stage branch. I do not push or merge to `main` unless asked. **The user signs off on everything that goes into `main`; the end of each stage is a playtest point**, so I hand over a playable or inspectable build and the stage's test results first. When the user says a stage is done, it is merged to `main` with a merge commit (no squash, no rebase), the branch is **kept** (not deleted), and `main` is tagged. This lets the user diff any stage branch against `main` when something regresses.
 - Before merging, `main` is checked against the golden-hash and parity tests.
+- **Pushing:** I push the stage branch at checkpoints (a finished feature, or when asking for review), not after every commit; commits stay small and go up in batches.
+- **CI** runs only after a merge into `main` (docs-only changes skipped) or by hand from the Actions tab. After each merge I wait for the run; if it fails, I fix it on the stage branch, merge again and re-run until both platforms are green. `main` is tagged only once CI is green.
 - One stage touches one concern; keep stages small enough to review and compare.
 
 ## Releases
-Pushing a `v*` tag runs the release workflow: it builds the Rust workspace for Windows and Linux, runs the Rust tests and the golden-hash test on both, imports the Godot project, exports the Windows and Linux presets, and attaches the builds to a GitHub Release. If any test fails, nothing is published. The export presets leave `tests/`, `tools/`, `docs/`, `data/` dev-only folders, `out/` and `addons/gdUnit4/` out of the game; keep that list current when adding dev-only folders. When upgrading Godot, update the version in the workflow too. Steam features (achievements, cloud saves) have hooks but are switched on later.
+The whole build order is one version: the workspace stays `0.0.0` until Stages 0-17 are done, then `v0.1.0` is released. The release workflow is written in Stage 17; until then CI (`.github/workflows/ci.yml`) builds and uploads test builds on every push. Once it exists, pushing a `v*` tag runs the release workflow: it builds the Rust workspace for Windows and Linux, runs the Rust tests and the golden-hash test on both, imports the Godot project, exports the Windows and Linux presets, and attaches the builds to a GitHub Release. If any test fails, nothing is published. `tools/`, `docs/`, `data/` and `out/` sit outside `godot/`, so they never ship; the export presets exclude `tests/*`, `addons/gdUnit4/*` and `reports/*` (gdUnit4 output) inside `godot/`; keep that list current when adding dev-only folders. When upgrading Godot, update the version in the workflow too. Steam features (achievements, cloud saves) have hooks but are switched on later.
 
 ## Workflow
 - For changes that affect the design, touch more than one crate, or touch a "hardest to change" item, propose a plan first and wait for approval. Small, contained changes: just do them.
@@ -99,4 +103,4 @@ Pushing a `v*` tag runs the release workflow: it builds the Rust workspace for W
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 38: technology decided). Build order approved (`docs/build-order.md`). Current: Stage 0 (scaffold, tooling, godot-rust spike) on `stage/00-scaffolding`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 39). Build order approved (`docs/build-order.md`). Stage 0 merged (tag `stage-00`). Current: Stage 1 (determinism core and boundary) on `stage/01-determinism-core`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

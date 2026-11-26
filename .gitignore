@@ -32,3 +32,15 @@ mono_crash.*.json
 
 # Local tool binaries (formatter)
 /.tools/
+
+# Built GDExtension libraries (from tools/build-bridge.*)
+/godot/bin/
+
+# Godot exports
+/build/
+
+# CI Godot download cache
+/.godot-ci/
+
+# gdUnit4 test reports
+/godot/reports/
