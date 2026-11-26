@@ -1,0 +1,76 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_debug/ship_inspector.gd" id="1_inspector"]
+
+[node name="ShipInspector" type="VBoxContainer"]
+custom_minimum_size = Vector2(380, 0)
+theme_override_constants/separation = 8
+script = ExtResource("1_inspector")
+
+[node name="RoomCaption" type="Label" parent="."]
+layout_mode = 2
+text = "Selected room"
+
+[node name="RoomTitle" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "No room selected"
+
+[node name="Readings" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Click a room to inspect it."
+
+[node name="Separator" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="CrewCaption" type="Label" parent="."]
+layout_mode = 2
+text = "Crew"
+
+[node name="CrewList" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OrderHint" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "Select a crew member to give orders."
+
+[node name="OrderRow" type="HFlowContainer" parent="."]
+layout_mode = 2
+
+[node name="GoToButton" type="Button" parent="OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Go to"
+
+[node name="ManPostButton" type="Button" parent="OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Man post"
+
+[node name="FightFireButton" type="Button" parent="OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Fight fire"
+
+[node name="PatchBreachButton" type="Button" parent="OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Patch breach"
+
+[node name="Spacer" type="Control" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="HelpLabel" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 3
+text = "Click a room to select it. With a tool chosen, click a room, door or conduit to apply it. Dev-only view."

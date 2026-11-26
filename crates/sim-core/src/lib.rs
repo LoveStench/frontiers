@@ -12,6 +12,7 @@ pub mod host;
 pub mod rng;
 pub mod save;
 pub mod seed;
+pub mod ship;
 pub mod sim;
 pub mod time;
 pub mod toy;

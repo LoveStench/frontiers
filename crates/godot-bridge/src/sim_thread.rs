@@ -4,12 +4,14 @@
 //! over a channel; snapshots, events and errors come back over another.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use sim_core::event::Event;
 use sim_core::{BuildId, Command, GenConfig, Host, Snapshot};
+use sim_data::Content;
 
 /// How long the thread waits for a request while paused.
 const IDLE_WAIT: Duration = Duration::from_millis(50);
@@ -17,8 +19,6 @@ const IDLE_WAIT: Duration = Duration::from_millis(50);
 const FRAME: Duration = Duration::from_millis(8);
 /// Real time a fast-forward frame may spend stepping.
 const FAST_FORWARD_BUDGET: Duration = Duration::from_millis(12);
-/// Hours per fast-forward batch, between budget checks.
-const FAST_FORWARD_BATCH: u64 = 24;
 /// Newest events forwarded per publish; older ones in a burst are skipped for display.
 pub const MAX_EVENTS_PER_PUBLISH: usize = 50;
 
@@ -32,12 +32,42 @@ pub enum Request {
 }
 
 /// Something the sim thread reports back.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Output {
     Snapshot(Snapshot),
     Events(Vec<Event>),
     Saved(PathBuf),
     Error(String),
+}
+
+/// One frame's worth of outputs, merged.
+#[derive(Debug, Default, PartialEq)]
+pub struct Batch {
+    /// The newest snapshot, if any arrived.
+    pub snapshot: Option<Snapshot>,
+    /// Every event, oldest first, capped to the newest `MAX_EVENTS_PER_PUBLISH`.
+    pub events: Vec<Event>,
+    /// Saves and errors, in order.
+    pub rest: Vec<Output>,
+}
+
+/// Merges outputs so the UI updates once per frame however many arrived.
+#[must_use]
+pub fn coalesce(outputs: Vec<Output>) -> Batch {
+    let mut batch = Batch::default();
+    for output in outputs {
+        match output {
+            Output::Snapshot(s) => batch.snapshot = Some(s),
+            Output::Events(mut e) => batch.events.append(&mut e),
+            other => batch.rest.push(other),
+        }
+    }
+    if batch.events.len() > MAX_EVENTS_PER_PUBLISH {
+        batch
+            .events
+            .drain(..batch.events.len() - MAX_EVENTS_PER_PUBLISH);
+    }
+    batch
 }
 
 /// Handle to the running sim thread. Quits and joins on drop.
@@ -49,8 +79,8 @@ pub struct SimThread {
 
 impl SimThread {
     /// Starts a paused run from `config` on a new thread.
-    pub fn start(config: GenConfig, build: BuildId) -> Result<Self, String> {
-        let host = Host::new(config, build).map_err(|e| e.to_string())?;
+    pub fn start(config: GenConfig, build: BuildId, content: Arc<Content>) -> Result<Self, String> {
+        let host = Host::new(config, build, content).map_err(|e| e.to_string())?;
         let (request_tx, request_rx) = mpsc::channel();
         let (output_tx, output_rx) = mpsc::channel();
         let handle = std::thread::Builder::new()
@@ -110,19 +140,19 @@ fn run(mut host: Host, requests: &Receiver<Request>, outputs: &Sender<Output>) {
     }
 }
 
-/// Steps the host for one loop iteration. Returns hours run.
+/// Steps the host for one loop iteration. Returns steps (or batches) run.
 fn step(host: &mut Host, elapsed: Duration) -> u64 {
     if !host.is_fast_forward() {
         let micros = u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX);
         return host.advance(micros);
     }
     let start = Instant::now();
-    let mut hours = 0;
+    let mut batches = 0;
     while start.elapsed() < FAST_FORWARD_BUDGET {
-        host.run_hours(FAST_FORWARD_BATCH);
-        hours += FAST_FORWARD_BATCH;
+        host.run_batch();
+        batches += 1;
     }
-    hours
+    batches
 }
 
 /// Handles one request. Returns whether the run changed.

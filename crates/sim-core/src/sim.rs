@@ -1,11 +1,17 @@
-//! The simulation root: clock, world and truth log. Stepped only by the host.
+//! The simulation root: clock, world, truth log and the ship bubble.
+//! Stepped only by the host.
+//!
+//! One clock (DESIGN.md §16): with no bubble the sim jumps a whole hour per
+//! step; with a bubble open it steps one tick (1/20 s) at a time, and the
+//! hourly and daily steps still run when the clock crosses their boundaries.
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::{ConfigError, GenConfig};
-use crate::event::EventLog;
+use crate::event::{EventKind, EventLog};
 use crate::hash::StateHasher;
-use crate::time::Tick;
+use crate::ship::{Ship, ShipCommand, ShipCommandError};
+use crate::time::{TICKS_PER_HOUR, Tick};
 use crate::toy::ToyWorld;
 
 /// The whole simulated state of a run.
@@ -15,6 +21,8 @@ pub struct Sim {
     clock: Tick,
     world: ToyWorld,
     log: EventLog,
+    /// The ship running in full fidelity, if any (the player's bubble).
+    bubble: Option<Ship>,
 }
 
 impl Sim {
@@ -26,6 +34,7 @@ impl Sim {
             clock: Tick::ZERO,
             world: ToyWorld::generate(&config),
             log: EventLog::default(),
+            bubble: None,
         })
     }
 
@@ -53,9 +62,73 @@ impl Sim {
         &self.world
     }
 
-    /// Advances one strategic hour; runs the daily step on day boundaries.
+    /// The bubble ship, if one is open.
+    #[must_use]
+    pub fn bubble(&self) -> Option<&Ship> {
+        self.bubble.as_ref()
+    }
+
+    /// Opens a bubble around `ship`, replacing any open one.
+    pub fn open_bubble(&mut self, ship: Ship) {
+        self.bubble = Some(ship);
+        self.log.push(self.clock, EventKind::BubbleOpened);
+    }
+
+    /// Closes the bubble, if one is open.
+    pub fn close_bubble(&mut self) {
+        if self.bubble.take().is_some() {
+            self.log.push(self.clock, EventKind::BubbleClosed);
+        }
+    }
+
+    /// Applies a command to the bubble ship.
+    pub fn apply_ship(&mut self, command: &ShipCommand) -> Result<(), ShipCommandError> {
+        let ship = self
+            .bubble
+            .as_mut()
+            .ok_or(ShipCommandError::BadValue("No ship is open."))?;
+        let mut events = Vec::new();
+        let result = ship.apply(command, &mut events);
+        for kind in events {
+            self.log.push(self.clock, kind);
+        }
+        result
+    }
+
+    /// Advances one tick (1/20 game second).
+    pub fn step_tick(&mut self) {
+        self.clock = Tick(self.clock.0.saturating_add(1));
+        if let Some(ship) = &mut self.bubble {
+            let mut events = Vec::new();
+            ship.step(&mut events);
+            for kind in events {
+                self.log.push(self.clock, kind);
+            }
+        }
+        if self.clock.is_hour_boundary() {
+            self.strategic_step();
+        }
+    }
+
+    /// Advances `ticks` ticks.
+    pub fn step_ticks(&mut self, ticks: u64) {
+        for _ in 0..ticks {
+            self.step_tick();
+        }
+    }
+
+    /// Advances one strategic hour: a single jump with no bubble, otherwise
+    /// every tick of the hour.
     pub fn step_hour(&mut self) {
-        self.clock = self.clock.plus_hour();
+        if self.bubble.is_some() {
+            self.step_ticks(TICKS_PER_HOUR - self.clock.0 % TICKS_PER_HOUR);
+        } else {
+            self.clock = Tick((self.clock.0 / TICKS_PER_HOUR + 1).saturating_mul(TICKS_PER_HOUR));
+            self.strategic_step();
+        }
+    }
+
+    fn strategic_step(&mut self) {
         self.world.step_hour(self.clock, &mut self.log);
         if self.clock.is_day_boundary() {
             self.world.step_day();
@@ -69,7 +142,7 @@ impl Sim {
         }
     }
 
-    /// Portable hash of the full state (the golden-hash test compares this).
+    /// Portable hash of the full state (the golden-hash tests compare this).
     #[must_use]
     pub fn state_hash(&self) -> u64 {
         let mut h = StateHasher::new();
@@ -79,63 +152,14 @@ impl Sim {
         h.write_u64(self.clock.0);
         self.world.hash_into(&mut h);
         self.log.hash_into(&mut h);
+        // Written only when open, so runs without a bubble keep their hash.
+        if let Some(ship) = &self.bubble {
+            h.write_u64(0x5B1B);
+            ship.hash_into(&mut h);
+        }
         h.finish()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR};
-
-    fn sim(seed: u64) -> Sim {
-        Sim::new(GenConfig::with_seed(seed)).unwrap_or_else(|e| panic!("{e}"))
-    }
-
-    #[test]
-    fn sim_new_invalid_config_is_refused() {
-        let config = GenConfig {
-            drifters: 0,
-            ..GenConfig::with_seed(1)
-        };
-        assert!(Sim::new(config).is_err());
-    }
-
-    #[test]
-    fn sim_step_hour_advances_clock_one_hour() {
-        let mut s = sim(1);
-        s.step_hour();
-        assert_eq!(s.clock(), Tick(TICKS_PER_HOUR));
-    }
-
-    #[test]
-    fn sim_daily_step_runs_once_per_day() {
-        let mut s = sim(1);
-        s.step_hours(HOURS_PER_DAY * 2 + 5);
-        assert_eq!(s.world().days(), 2);
-    }
-
-    #[test]
-    fn sim_same_seed_same_hash_after_steps() {
-        let (mut a, mut b) = (sim(9), sim(9));
-        a.step_hours(500);
-        b.step_hours(500);
-        assert_eq!(a.state_hash(), b.state_hash());
-    }
-
-    #[test]
-    fn sim_different_seed_different_hash() {
-        let (mut a, mut b) = (sim(9), sim(10));
-        a.step_hours(10);
-        b.step_hours(10);
-        assert_ne!(a.state_hash(), b.state_hash());
-    }
-
-    #[test]
-    fn sim_zero_hours_changes_nothing() {
-        let mut s = sim(4);
-        let before = s.state_hash();
-        s.step_hours(0);
-        assert_eq!(s.state_hash(), before);
-    }
-}
+mod tests;

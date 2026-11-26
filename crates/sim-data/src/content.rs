@@ -1,0 +1,154 @@
+//! All content, loaded and cross-checked. Files are routed by path under `data/`:
+//! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::error::{ContentError, Errors};
+use crate::scenario::{self, ScenarioDef};
+use crate::systems::{self, SystemDef};
+use crate::tiled::{self, ShipLayoutDef};
+use crate::tuning::{self, ShipTuning};
+
+const SYSTEMS_FILE: &str = "ship/systems.toml";
+const TUNING_FILE: &str = "ship/sim.toml";
+
+/// Every content definition the sim uses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Content {
+    pub ships: BTreeMap<String, ShipLayoutDef>,
+    pub systems: BTreeMap<String, SystemDef>,
+    pub ship_tuning: ShipTuning,
+    pub scenarios: BTreeMap<String, ScenarioDef>,
+}
+
+mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/embedded_files.rs"));
+}
+
+impl Content {
+    /// The content baked into this binary at build time.
+    pub fn embedded() -> Result<Self, Vec<ContentError>> {
+        Self::from_files(embedded::FILES.iter().map(|(p, t)| (*p, *t)))
+    }
+
+    /// Loads content files from a directory on disk (the lint uses this).
+    pub fn from_dir(dir: &Path) -> Result<Self, Vec<ContentError>> {
+        let files = crate::files::read_content_files(dir).map_err(|e| {
+            vec![ContentError::new(
+                "",
+                format!("cannot read {}: {e}", dir.display()),
+            )]
+        })?;
+        Self::from_files(files.iter().map(|(p, t)| (p.as_str(), t.as_str())))
+    }
+
+    /// Loads content from `(path under data/, text)` pairs.
+    pub fn from_files<'a>(
+        files: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self, Vec<ContentError>> {
+        let mut errors = Errors::default();
+        let mut loaded = Loaded::default();
+        for (path, text) in files {
+            route(path, text, &mut loaded, &mut errors);
+        }
+        let Some(ship_tuning) = loaded.tuning.take() else {
+            errors.push(TUNING_FILE, "missing (ship-sim tuning is required)");
+            return Err(errors.into_vec());
+        };
+        if !loaded.saw_systems {
+            errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
+        }
+        let content = Self {
+            ships: loaded.ships,
+            systems: loaded.systems,
+            ship_tuning,
+            scenarios: loaded.scenarios,
+        };
+        content.cross_check(&mut errors);
+        errors.finish(content)
+    }
+
+    fn cross_check(&self, errors: &mut Errors) {
+        for (id, ship) in &self.ships {
+            for s in &ship.systems {
+                if !self.systems.contains_key(&s.kind) {
+                    let file = format!("ships/{id}.tmj");
+                    errors.push(
+                        &file,
+                        format!("system `{}` has unknown kind `{}`", s.id, s.kind),
+                    );
+                }
+            }
+        }
+        for (id, scenario) in &self.scenarios {
+            self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
+        }
+    }
+
+    fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
+        let Some(ship) = self.ships.get(&scenario.ship) else {
+            errors.push(file, format!("unknown ship `{}`", scenario.ship));
+            return;
+        };
+        for crew in &scenario.crew {
+            if !ship.rooms.iter().any(|r| r.id == crew.room) {
+                errors.push(
+                    file,
+                    format!(
+                        "crew `{}` starts in unknown room `{}`",
+                        crew.name, crew.room
+                    ),
+                );
+            }
+            if let Some(post) = &crew.post
+                && !ship.systems.iter().any(|s| &s.id == post)
+            {
+                errors.push(
+                    file,
+                    format!("crew `{}` mans unknown system `{post}`", crew.name),
+                );
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct Loaded {
+    ships: BTreeMap<String, ShipLayoutDef>,
+    systems: BTreeMap<String, SystemDef>,
+    saw_systems: bool,
+    tuning: Option<ShipTuning>,
+    scenarios: BTreeMap<String, ScenarioDef>,
+}
+
+fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
+    if path == SYSTEMS_FILE {
+        loaded.saw_systems = true;
+        loaded.systems = systems::parse(path, text, errors);
+    } else if path == TUNING_FILE {
+        loaded.tuning = tuning::parse(path, text, errors);
+    } else if let Some(id) = stem_in(path, "ships/", ".tmj") {
+        if let Some(layout) = tiled::parse(path, id, text, errors) {
+            loaded.ships.insert(id.to_owned(), layout);
+        }
+    } else if let Some(id) = stem_in(path, "scenarios/", ".toml") {
+        if let Some(def) = scenario::parse(path, text, errors) {
+            loaded.scenarios.insert(id.to_owned(), def);
+        }
+    } else {
+        errors.push(
+            path,
+            "not a known content file (see docs/ship-layout-format.md and data/)",
+        );
+    }
+}
+
+/// `ships/skiff.tmj` with prefix `ships/` and suffix `.tmj` gives `skiff`.
+fn stem_in<'a>(path: &'a str, prefix: &str, suffix: &str) -> Option<&'a str> {
+    let stem = path.strip_prefix(prefix)?.strip_suffix(suffix)?;
+    (!stem.is_empty() && !stem.contains('/')).then_some(stem)
+}
+
+#[cfg(test)]
+mod tests;

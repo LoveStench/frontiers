@@ -12,32 +12,91 @@ use crate::time::Tick;
 )]
 pub struct EventId(pub u64);
 
-/// What happened. Toy-sim events for Stage 1.
+/// What happened. Ship indices refer to the bubble ship's layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
-    /// Two drifters ended an hour on the same cell.
-    DriftersMet { a: u32, b: u32 },
-    /// A drifter crossed the border line in the middle of the grid.
-    BorderCrossed { drifter: u32, eastward: bool },
+    /// Two drifters ended an hour on the same cell (toy world).
+    DriftersMet {
+        a: u32,
+        b: u32,
+    },
+    /// A drifter crossed the border line in the middle of the grid (toy world).
+    BorderCrossed {
+        drifter: u32,
+        eastward: bool,
+    },
+    /// A ship bubble opened (scenario index in content order).
+    BubbleOpened,
+    BubbleClosed,
+    Breached {
+        zone: u16,
+        area_cm2: u32,
+    },
+    BreachSealed {
+        zone: u16,
+    },
+    FireStarted {
+        zone: u16,
+    },
+    FireOut {
+        zone: u16,
+    },
+    ConduitChanged {
+        conduit: u16,
+        intact: bool,
+    },
+    DoorChanged {
+        door: u16,
+        state: u8,
+    },
+    PowerChanged {
+        system: u16,
+        on: bool,
+    },
+    SystemOverheated {
+        system: u16,
+    },
+    SystemRecovered {
+        system: u16,
+    },
+    CrewDied {
+        crew: u16,
+    },
+    CrewBlocked {
+        crew: u16,
+    },
 }
 
 impl EventKind {
-    fn hash_into(&self, h: &mut StateHasher) {
-        match self {
-            EventKind::DriftersMet { a, b } => {
-                h.write_u64(1);
-                h.write_u64(u64::from(*a));
-                h.write_u64(u64::from(*b));
-            }
-            EventKind::BorderCrossed { drifter, eastward } => {
-                h.write_u64(2);
-                h.write_u64(u64::from(*drifter));
-                h.write_u64(u64::from(*eastward));
-            }
+    /// `(code, a, b)`: a fixed numbering for hashing. Never renumber a code.
+    fn fields(&self) -> (u64, u64, u64) {
+        use EventKind as E;
+        match *self {
+            E::DriftersMet { a, b } => (1, a.into(), b.into()),
+            E::BorderCrossed { drifter, eastward } => (2, drifter.into(), eastward.into()),
+            E::BubbleOpened => (3, 0, 0),
+            E::BubbleClosed => (4, 0, 0),
+            E::Breached { zone, area_cm2 } => (5, zone.into(), area_cm2.into()),
+            E::BreachSealed { zone } => (6, zone.into(), 0),
+            E::FireStarted { zone } => (7, zone.into(), 0),
+            E::FireOut { zone } => (8, zone.into(), 0),
+            E::ConduitChanged { conduit, intact } => (9, conduit.into(), intact.into()),
+            E::DoorChanged { door, state } => (10, door.into(), state.into()),
+            E::PowerChanged { system, on } => (11, system.into(), on.into()),
+            E::SystemOverheated { system } => (12, system.into(), 0),
+            E::SystemRecovered { system } => (13, system.into(), 0),
+            E::CrewDied { crew } => (14, crew.into(), 0),
+            E::CrewBlocked { crew } => (15, crew.into(), 0),
         }
     }
-}
 
+    fn hash_into(&self, h: &mut StateHasher) {
+        let (code, a, b) = self.fields();
+        h.write_u64(code);
+        h.write_u64(a);
+        h.write_u64(b);
+    }
+}
 /// One logged event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {

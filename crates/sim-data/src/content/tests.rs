@@ -1,0 +1,98 @@
+use super::*;
+
+const SKIFF: &str = include_str!("../../../../data/ships/skiff.tmj");
+const SYSTEMS: &str = include_str!("../../../../data/ship/systems.toml");
+const TUNING: &str = include_str!("../../../../data/ship/sim.toml");
+const SCENARIO: &str = include_str!("../../../../data/scenarios/skiff_debug.toml");
+
+fn real_files() -> Vec<(&'static str, String)> {
+    vec![
+        ("ships/skiff.tmj", SKIFF.to_owned()),
+        ("ship/systems.toml", SYSTEMS.to_owned()),
+        ("ship/sim.toml", TUNING.to_owned()),
+        ("scenarios/skiff_debug.toml", SCENARIO.to_owned()),
+    ]
+}
+
+fn load(files: &[(&str, String)]) -> Result<Content, Vec<ContentError>> {
+    Content::from_files(files.iter().map(|(p, t)| (*p, t.as_str())))
+}
+
+fn messages(result: Result<Content, Vec<ContentError>>) -> Vec<String> {
+    match result {
+        Ok(_) => Vec::new(),
+        Err(list) => list.into_iter().map(|e| e.to_string()).collect(),
+    }
+}
+
+#[test]
+fn content_embedded_loads_without_errors() {
+    let result = Content::embedded();
+    assert!(result.is_ok(), "{:?}", messages(result));
+}
+
+#[test]
+fn content_real_files_load() {
+    let content = load(&real_files()).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(content.ships.contains_key("skiff"));
+    assert!(content.scenarios.contains_key("skiff_debug"));
+}
+
+#[test]
+fn content_missing_tuning_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "ship/sim.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("ship/sim.toml"))
+    );
+}
+
+#[test]
+fn content_unknown_system_kind_is_error() {
+    let mut files = real_files();
+    files[0].1 = SKIFF.replacen("reactor_mk1", "reactor_mk9", 1);
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("reactor_mk9"))
+    );
+}
+
+#[test]
+fn content_scenario_unknown_post_is_error() {
+    let mut files = real_files();
+    files[3].1 = SCENARIO.replace("post = \"reactor\"", "post = \"toaster\"");
+    assert!(messages(load(&files)).iter().any(|m| m.contains("toaster")));
+}
+
+#[test]
+fn content_unknown_file_is_error() {
+    let mut files = real_files();
+    files.push(("goods.toml", String::new()));
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("not a known content file"))
+    );
+}
+
+#[test]
+fn content_errors_name_the_file() {
+    let mut files = real_files();
+    files[1].1 = "[broken".to_owned();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.starts_with("data/ship/systems.toml"))
+    );
+}
+
+#[test]
+fn stem_in_rejects_nested_paths() {
+    assert_eq!(stem_in("ships/a/b.tmj", "ships/", ".tmj"), None);
+    assert_eq!(stem_in("ships/skiff.tmj", "ships/", ".tmj"), Some("skiff"));
+}

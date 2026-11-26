@@ -10,11 +10,18 @@ The dev PC (Ryzen 7 5800X3D, 8 cores / 16 threads) is faster than the reference,
 - **Cores:** `tools/throttle.ps1` runs a program pinned from launch to **6 physical cores** (one logical CPU per core, no SMT siblings), the low end of the reference CPU. Works for the headless runner and for Godot (`.\tools\throttle.ps1 $env:GODOT_BIN --path godot`).
 - **Per-core speed:** affinity cannot slow a core. Until we measure on reference-class hardware, assume the dev PC is **~1.3× faster per core** (provisional), so throttled results must beat a budget by 1.3× to count as passing on the reference CPU.
 - **Sim budget:** the generation budget (100 years in 60 s) means the strategic sim must run **≥14,600 game hours per real second** at full galaxy scale. `headless-runner bench` prints `PERF` lines against that number.
-- **Frame budgets** (Godot perf probes, from Stage 2 when there is something to draw): 16.6 ms at 60fps on the reference PC; 33.3 ms at 30fps on the Steam Deck.
+- **Ship-sim budget:** **≤50 µs per ship tick** (one 20 Hz step) for a Skiff, so a fight with several ships plus the rest of the sim fits inside a Steam Deck frame. `headless-runner bench-ship` prints `PERF` lines against it. Larger classes get their own numbers when they exist.
+- **Frame budgets:** 16.6 ms at 60fps on the reference PC; 33.3 ms at 30fps on the Steam Deck. Probes (`godot/tests/perf/`) measure **wall-clock frame time with vsync and the FPS cap off**, and judge the 95th percentile. Do not use `Performance.TIME_PROCESS` inside gdUnit4's scene runner: it includes the test runner's own work (a paused, empty scene read 75 ms).
+- `$env:THROTTLE_CORES` changes the core count; every argument after the program is passed through untouched.
 
 ## Budgets and probe results
-Run: `cargo build -p headless-runner --release`, then `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20`.
+Run (project root, `$env:GODOT_BIN` set):
+- Strategic sim: `cargo build -p headless-runner --release`, then `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20`.
+- Ship sim: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
+- Frames: from `godot/`, `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf` (opens a window).
 
 | Date | Stage | What | Throttled result | Budget | Status |
 |---|---|---|---|---|---|
 | 2026-11-26 | 1 | Toy sim (48 drifters, 64×64 grid), 20 years | 212,000 hours/s (4.7 µs/hour) | 14,600 × 1.3 = 18,980 hours/s | OK (toy only; says nothing about galaxy scale) |
+| 2026-11-26 | 2 | Skiff ship sim under stress (fire, breach, crew working), 600 s | 0.95 µs mean, 1.3 µs worst sample per tick | 50 µs / 1.3 = 38 µs | OK |
+| 2026-11-26 | 2 | Ship tab at x10 with fire, breach, crew moving (debug build of the extension), 600 frames | 0.62 ms mean, 1.08 ms p95, 32.6 ms worst frame | 16.6 ms (p95) | OK |

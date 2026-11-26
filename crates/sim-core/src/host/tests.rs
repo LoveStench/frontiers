@@ -1,9 +1,14 @@
 use super::*;
 
+fn content() -> Arc<Content> {
+    Arc::new(Content::embedded().unwrap_or_else(|e| panic!("{e:?}")))
+}
+
 const MINUTE: u64 = 60_000_000;
 
 fn host() -> Host {
-    Host::new(GenConfig::with_seed(5), BuildId::current(9)).unwrap_or_else(|e| panic!("{e}"))
+    Host::new(GenConfig::with_seed(5), BuildId::current(9), content())
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn running(speed: Speed) -> Host {
@@ -38,7 +43,7 @@ fn host_x10_runs_ten_hours_per_real_minute() {
 fn host_partial_time_carries_over() {
     let mut h = running(Speed::X1);
     assert_eq!(h.advance(MINUTE / 2), 0);
-    assert_eq!(h.hour_progress_permille(), 500);
+    assert_eq!(h.step_progress_permille(), 500);
     assert_eq!(h.advance(MINUTE / 2), 1);
 }
 
@@ -119,10 +124,68 @@ fn host_take_new_events_returns_each_event_once() {
             grid: 4,
         },
         BuildId::current(0),
+        content(),
     )
     .unwrap_or_else(|e| panic!("{e}"));
     h.run_hours(5);
     let first = h.take_new_events();
     assert!(!first.is_empty());
     assert!(h.take_new_events().is_empty());
+}
+
+fn bubble_host() -> Host {
+    let mut h = running(Speed::X1);
+    h.apply(Command::OpenScenario("skiff_debug".to_owned()))
+        .unwrap_or_else(|e| panic!("{e}"));
+    h
+}
+
+#[test]
+fn host_bubble_x1_runs_real_time_ticks() {
+    let mut h = bubble_host();
+    assert_eq!(h.advance(1_000_000), 20);
+}
+
+#[test]
+fn host_bubble_snapshot_has_ship_view() {
+    let h = bubble_host();
+    let ship = h.snapshot().ship.unwrap_or_else(|| panic!("no ship view"));
+    assert_eq!(ship.crew.len(), 3);
+}
+
+#[test]
+fn host_unknown_scenario_is_refused() {
+    let mut h = host();
+    let result = h.apply(Command::OpenScenario("nope".to_owned()));
+    assert!(matches!(result, Err(HostError::Scenario(_))));
+}
+
+#[test]
+fn host_ship_command_out_of_range_is_refused() {
+    let mut h = bubble_host();
+    let result = h.apply(Command::Ship(ShipCommand::StartFire { zone: 999 }));
+    assert!(matches!(result, Err(HostError::Ship(_))));
+}
+
+#[test]
+fn host_close_bubble_returns_to_hourly_steps() {
+    let mut h = bubble_host();
+    h.apply(Command::CloseBubble)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(h.snapshot().ship.is_none());
+    assert_eq!(h.advance(MINUTE), 1);
+}
+
+#[test]
+fn host_bubble_save_load_restores_ship() {
+    let mut h = bubble_host();
+    h.apply(Command::Ship(ShipCommand::StartFire { zone: 0 }))
+        .unwrap_or_else(|e| panic!("{e}"));
+    h.advance(2_000_000);
+    let bytes = h.save().unwrap_or_else(|e| panic!("{e}"));
+    let saved = h.snapshot();
+    h.advance(2_000_000);
+    h.apply(Command::Load(bytes))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(h.snapshot().state_hash, saved.state_hash);
 }

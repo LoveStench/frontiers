@@ -1,0 +1,1260 @@
+{
+    "compressionlevel":  -1,
+    "height":  14,
+    "width":  24,
+    "infinite":  false,
+    "orientation":  "orthogonal",
+    "renderorder":  "right-down",
+    "tiledversion":  "1.11.0",
+    "version":  "1.10",
+    "type":  "map",
+    "tilewidth":  32,
+    "tileheight":  32,
+    "nextlayerid":  8,
+    "nextobjectid":  29,
+    "properties":  [
+                       {
+                           "name":  "class",
+                           "type":  "string",
+                           "value":  "skiff"
+                       },
+                       {
+                           "name":  "label",
+                           "type":  "string",
+                           "value":  "Skiff"
+                       }
+                   ],
+    "tilesets":  [
+                     {
+                         "firstgid":  1,
+                         "source":  "ship_tiles.tsj"
+                     }
+                 ],
+    "layers":  [
+                   {
+                       "id":  1,
+                       "name":  "tiles",
+                       "type":  "tilelayer",
+                       "width":  24,
+                       "height":  14,
+                       "x":  0,
+                       "y":  0,
+                       "opacity":  1,
+                       "visible":  true,
+                       "data":  [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    2,
+                                    2,
+                                    1,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    1,
+                                    2,
+                                    2,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    0,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    0,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    2,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ]
+                   },
+                   {
+                       "id":  2,
+                       "name":  "rooms",
+                       "type":  "objectgroup",
+                       "draworder":  "topdown",
+                       "opacity":  1,
+                       "visible":  true,
+                       "x":  0,
+                       "y":  0,
+                       "objects":  [
+                                       {
+                                           "id":  1,
+                                           "name":  "bridge",
+                                           "type":  "room",
+                                           "x":  64,
+                                           "y":  64,
+                                           "width":  160,
+                                           "height":  128,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  2,
+                                           "name":  "quarters",
+                                           "type":  "room",
+                                           "x":  256,
+                                           "y":  64,
+                                           "width":  160,
+                                           "height":  128,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Quarters"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  3,
+                                           "name":  "life_support",
+                                           "type":  "room",
+                                           "x":  448,
+                                           "y":  64,
+                                           "width":  160,
+                                           "height":  128,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Life support"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  4,
+                                           "name":  "engineering",
+                                           "type":  "room",
+                                           "x":  64,
+                                           "y":  224,
+                                           "width":  256,
+                                           "height":  160,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  5,
+                                           "name":  "cargo",
+                                           "type":  "room",
+                                           "x":  352,
+                                           "y":  224,
+                                           "width":  256,
+                                           "height":  160,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  6,
+                                           "name":  "airlock",
+                                           "type":  "room",
+                                           "x":  640,
+                                           "y":  256,
+                                           "width":  96,
+                                           "height":  96,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "airlock"
+                                                              },
+                                                              {
+                                                                  "name":  "label",
+                                                                  "type":  "string",
+                                                                  "value":  "Airlock"
+                                                              },
+                                                              {
+                                                                  "name":  "zones",
+                                                                  "type":  "int",
+                                                                  "value":  1
+                                                              }
+                                                          ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  3,
+                       "name":  "doors",
+                       "type":  "objectgroup",
+                       "draworder":  "topdown",
+                       "opacity":  1,
+                       "visible":  true,
+                       "x":  0,
+                       "y":  0,
+                       "objects":  [
+                                       {
+                                           "id":  7,
+                                           "name":  "door_bridge_quarters",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  240,
+                                           "y":  112,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "open"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  8,
+                                           "name":  "door_quarters_life",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  432,
+                                           "y":  112,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "open"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  9,
+                                           "name":  "door_bridge_eng",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  144,
+                                           "y":  208,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "closed"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  10,
+                                           "name":  "door_life_cargo",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  528,
+                                           "y":  208,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "closed"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  11,
+                                           "name":  "door_eng_cargo",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  336,
+                                           "y":  304,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "open"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  12,
+                                           "name":  "door_cargo_airlock",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  624,
+                                           "y":  304,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "airlock"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "door"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "closed"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  13,
+                                           "name":  "door_airlock_outer",
+                                           "type":  "door",
+                                           "point":  true,
+                                           "x":  752,
+                                           "y":  304,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "a",
+                                                                  "type":  "string",
+                                                                  "value":  "airlock"
+                                                              },
+                                                              {
+                                                                  "name":  "b",
+                                                                  "type":  "string",
+                                                                  "value":  "space"
+                                                              },
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "airlock"
+                                                              },
+                                                              {
+                                                                  "name":  "state",
+                                                                  "type":  "string",
+                                                                  "value":  "closed"
+                                                              }
+                                                          ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  4,
+                       "name":  "systems",
+                       "type":  "objectgroup",
+                       "draworder":  "topdown",
+                       "opacity":  1,
+                       "visible":  true,
+                       "x":  0,
+                       "y":  0,
+                       "objects":  [
+                                       {
+                                           "id":  14,
+                                           "name":  "reactor",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  112,
+                                           "y":  272,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "reactor_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  15,
+                                           "name":  "battery",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  176,
+                                           "y":  272,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "battery_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  16,
+                                           "name":  "radiator",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  240,
+                                           "y":  336,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "radiator_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  17,
+                                           "name":  "electrolyser",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  496,
+                                           "y":  112,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "electrolyser_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  18,
+                                           "name":  "scrubber",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  560,
+                                           "y":  112,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "scrubber_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  19,
+                                           "name":  "vents",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  528,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "vents_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  20,
+                                           "name":  "helm",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  112,
+                                           "y":  112,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "helm_console"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  21,
+                                           "name":  "quarters_sys",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  336,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters_systems"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  22,
+                                           "name":  "cargo_climate",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  560,
+                                           "y":  336,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo_climate"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              }
+                                                          ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  5,
+                       "name":  "conduits",
+                       "type":  "objectgroup",
+                       "draworder":  "topdown",
+                       "opacity":  1,
+                       "visible":  true,
+                       "x":  0,
+                       "y":  0,
+                       "objects":  [
+                                       {
+                                           "id":  23,
+                                           "name":  "conduit_eng_bridge",
+                                           "type":  "conduit",
+                                           "x":  144,
+                                           "y":  304,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "polyline":  [
+                                                            {
+                                                                "x":  0,
+                                                                "y":  0
+                                                            },
+                                                            {
+                                                                "x":  0,
+                                                                "y":  -160
+                                                            }
+                                                        ],
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "from",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "to",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  24,
+                                           "name":  "conduit_bridge_quarters",
+                                           "type":  "conduit",
+                                           "x":  144,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "polyline":  [
+                                                            {
+                                                                "x":  0,
+                                                                "y":  0
+                                                            },
+                                                            {
+                                                                "x":  192,
+                                                                "y":  0
+                                                            }
+                                                        ],
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "from",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "to",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  25,
+                                           "name":  "conduit_quarters_life",
+                                           "type":  "conduit",
+                                           "x":  336,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "polyline":  [
+                                                            {
+                                                                "x":  0,
+                                                                "y":  0
+                                                            },
+                                                            {
+                                                                "x":  192,
+                                                                "y":  0
+                                                            }
+                                                        ],
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "from",
+                                                                  "type":  "string",
+                                                                  "value":  "quarters"
+                                                              },
+                                                              {
+                                                                  "name":  "to",
+                                                                  "type":  "string",
+                                                                  "value":  "life_support"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  26,
+                                           "name":  "conduit_eng_cargo",
+                                           "type":  "conduit",
+                                           "x":  208,
+                                           "y":  368,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "polyline":  [
+                                                            {
+                                                                "x":  0,
+                                                                "y":  0
+                                                            },
+                                                            {
+                                                                "x":  288,
+                                                                "y":  0
+                                                            }
+                                                        ],
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "from",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              },
+                                                              {
+                                                                  "name":  "to",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  27,
+                                           "name":  "conduit_cargo_airlock",
+                                           "type":  "conduit",
+                                           "x":  496,
+                                           "y":  368,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "polyline":  [
+                                                            {
+                                                                "x":  0,
+                                                                "y":  0
+                                                            },
+                                                            {
+                                                                "x":  192,
+                                                                "y":  -64
+                                                            }
+                                                        ],
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "from",
+                                                                  "type":  "string",
+                                                                  "value":  "cargo"
+                                                              },
+                                                              {
+                                                                  "name":  "to",
+                                                                  "type":  "string",
+                                                                  "value":  "airlock"
+                                                              }
+                                                          ]
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  6,
+                       "name":  "hardpoints",
+                       "type":  "objectgroup",
+                       "draworder":  "topdown",
+                       "opacity":  1,
+                       "visible":  true,
+                       "x":  0,
+                       "y":  0,
+                       "objects":  [
+                                       {
+                                           "id":  28,
+                                           "name":  "hardpoint_fore",
+                                           "type":  "hardpoint",
+                                           "point":  true,
+                                           "x":  48,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "arc",
+                                                                  "type":  "string",
+                                                                  "value":  "forward"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "size",
+                                                                  "type":  "string",
+                                                                  "value":  "small"
+                                                              }
+                                                          ]
+                                       }
+                                   ]
+                   }
+               ]
+}

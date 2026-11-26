@@ -5,6 +5,7 @@ extends Control
 ## rule lives in Rust behind SimBridge.
 
 const SPEED_NAMES: Array[String] = ["x1", "x3", "x10", "FF"]
+const TOY_KINDS: Array[String] = ["met", "border"]
 const SPEED_ACTIONS: Array[StringName] = [
 	&"sim_speed_1",
 	&"sim_speed_2",
@@ -12,15 +13,17 @@ const SPEED_ACTIONS: Array[StringName] = [
 	&"sim_speed_4",
 ]
 
+## The sim to show. Left empty (the scene on its own, or in tests), the view
+## makes its own bridge.
+@export var bridge: SimBridge
 @export var save_path: String = "user://quicksave.frsave"
 @export var max_events: int = 100
 
-var _event_lines: Array[String] = []
 var _last_event_count: int = 0
 var _last_seed: String = ""
 var _first_snapshot_seen: bool = false
+var _bridge: SimBridge
 
-@onready var _bridge: SimBridge = $SimBridge
 @onready var _clock_label: Label = %ClockLabel
 @onready var _speed_label: Label = %SpeedLabel
 @onready var _hash_label: Label = %HashLabel
@@ -38,6 +41,7 @@ var _first_snapshot_seen: bool = false
 
 
 func _ready() -> void:
+	_bridge = bridge if bridge != null else _make_own_bridge()
 	_bridge.snapshot_changed.connect(_on_snapshot_changed)
 	_bridge.events_added.connect(_on_events_added)
 	_bridge.command_failed.connect(_on_command_failed)
@@ -50,7 +54,16 @@ func _ready() -> void:
 	%LoadButton.pressed.connect(_on_load_pressed)
 
 
+func _make_own_bridge() -> SimBridge:
+	var own: SimBridge = SimBridge.new()
+	own.name = "SimBridge"
+	add_child(own)
+	return own
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event.is_action_pressed(&"sim_pause_toggle"):
 		toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -93,7 +106,7 @@ static func format_event(event: Dictionary) -> String:
 				event.get("drifter", 0),
 				direction,
 			]
-	return prefix + str(event)
+	return prefix + str(event.get("kind", "?"))
 
 
 func _on_snapshot_changed() -> void:
@@ -114,26 +127,20 @@ func _sync_seed_and_feed() -> void:
 	var seed_string: String = _bridge.seed_string()
 	var count: int = _bridge.event_count()
 	if seed_string != _last_seed or count < _last_event_count:
-		_event_lines.clear()
-		_refresh_event_list()
+		_event_list.clear()
 	if seed_string != _last_seed and not _seed_edit.has_focus():
 		_seed_edit.text = seed_string
 	_last_seed = seed_string
 	_last_event_count = count
 
 
+## Toy-world events only; ship events belong to the Ship tab.
 func _on_events_added(events: Array) -> void:
+	var lines: Array[String] = []
 	for event: Dictionary in events:
-		_event_lines.push_front(format_event(event))
-	if _event_lines.size() > max_events:
-		_event_lines.resize(max_events)
-	_refresh_event_list()
-
-
-func _refresh_event_list() -> void:
-	_event_list.clear()
-	for line: String in _event_lines:
-		_event_list.add_item(line)
+		if event.get("kind", "") in TOY_KINDS:
+			lines.append(format_event(event))
+	ItemFeed.prepend(_event_list, lines, max_events)
 
 
 func _on_command_failed(message: String) -> void:

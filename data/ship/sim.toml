@@ -1,0 +1,61 @@
+# Ship-sim tuning (DESIGN.md §11, ship simulation layers). SI units.
+# Rates named *_per_s are relaxation rates: the fraction of a difference closed
+# per second is 1 - exp(-rate * dt), so they stay stable at any step size.
+
+[atmosphere]
+deck_height_m = 2.5
+tile_size_m = 1.0
+initial_temperature_k = 293.15
+initial_pressure_kpa = 101.3
+initial_o2_fraction = 0.21
+initial_co2_fraction = 0.0004
+# Pressure equalisation through an open door, and gas mixing at equal pressure.
+door_flow_rate_per_s = 4.0
+door_mix_rate_per_s = 0.3
+# Between zones of the same room (no door).
+zone_link_rate_per_s = 8.0
+# Venting: rate = breach_rate * hole area (m²) / zone volume (m³).
+breach_rate = 80.0
+# Vent dampers close on a zone whose pressure drops below this.
+damper_close_kpa = 60.0
+# Heat exchange through walls and closed doors between neighbouring zones.
+wall_heat_rate_per_s = 0.002
+# Hull and fittings: heat capacity per m³ of room, on top of the air's.
+structure_heat_capacity_j_per_k_m3 = 1500.0
+
+[fire]
+# Below this O2 partial pressure a fire dies.
+min_o2_kpa = 12.0
+growth_per_s = 0.05
+decay_per_s = 0.2
+# O2 burned per second at full intensity; turned 1:1 into CO2.
+burn_o2_mol_per_s = 0.05
+heat_per_mol_o2_j = 400_000.0
+# Chance per second (at full intensity) to spread through each open door.
+spread_per_s = 0.03
+# A zone this hot with enough O2 catches fire on its own.
+autoignite_k = 520.0
+ignite_intensity = 0.1
+out_below = 0.01
+
+[crew]
+walk_speed_m_s = 1.4
+o2_use_mol_per_s = 0.0003
+co2_out_mol_per_s = 0.00025
+safe_o2_kpa = 16.0
+harm_low_o2_per_s = 4.0
+max_co2_kpa = 5.0
+harm_co2_per_s = 1.0
+vacuum_kpa = 30.0
+harm_vacuum_per_s = 10.0
+max_temp_k = 330.0
+harm_heat_per_s = 2.0
+harm_fire_per_s = 8.0
+fight_fire_per_s = 0.12
+patch_m2_per_s = 0.002
+unmanned_efficiency = 0.5
+
+[systems]
+# A tripped system restarts once its room is this far below max_temp_k.
+overheat_reset_margin_k = 10.0
+overheat_fire_chance_per_s = 0.02

@@ -3,18 +3,32 @@
 //!
 //! Pure and single-threaded: the caller owns the thread and passes in elapsed
 //! real time, so no system time enters `sim-core`. Speed only changes how many
-//! hours run per real second, never the step size.
+//! steps run per real second, never the step size. With no bubble x1 is one
+//! game hour per real minute; with a bubble open x1 is real time (1:1,
+//! DESIGN.md §5e).
+
+use std::sync::Arc;
+
+use sim_data::Content;
 
 use crate::build_id::BuildId;
 use crate::config::GenConfig;
 use crate::event::{Event, EventId};
 use crate::save::{self, SaveError};
 use crate::seed::{self, SeedError};
+use crate::ship::view::ShipView;
+use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::sim::Sim;
-use crate::time::Tick;
+use crate::time::{TICKS_PER_SECOND, Tick};
 
-/// Real microseconds per game hour at x1 (1 game hour per real minute).
+/// Real microseconds per game hour at x1 with no bubble (1 hour per minute).
 pub const MICROS_PER_HOUR_AT_X1: u64 = 60_000_000;
+/// Real microseconds per tick at x1 with a bubble open (real time).
+pub const MICROS_PER_TICK_AT_X1: u64 = 1_000_000 / TICKS_PER_SECOND;
+/// Ticks per fast-forward batch with a bubble open (one game minute).
+const BUBBLE_BATCH_TICKS: u64 = TICKS_PER_SECOND * 60;
+/// Hours per fast-forward batch with no bubble.
+const GALAXY_BATCH_HOURS: u64 = 24;
 
 /// Time compression setting (DESIGN.md §5e).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +41,7 @@ pub enum Speed {
 }
 
 impl Speed {
-    /// Hours per real minute, or `None` for fast-forward.
+    /// Speed multiple, or `None` for fast-forward.
     #[must_use]
     pub fn multiplier(self) -> Option<u64> {
         match self {
@@ -40,7 +54,7 @@ impl Speed {
 }
 
 /// A request from the front end.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     SetPaused(bool),
     SetSpeed(Speed),
@@ -48,6 +62,10 @@ pub enum Command {
     NewGame(String),
     /// Replace the run with one loaded from save bytes.
     Load(Vec<u8>),
+    /// Open a bubble around a ship scenario from content.
+    OpenScenario(String),
+    CloseBubble,
+    Ship(ShipCommand),
 }
 
 /// Why a command failed. The message is shown to the player.
@@ -55,6 +73,8 @@ pub enum Command {
 pub enum HostError {
     Seed(SeedError),
     Save(SaveError),
+    Ship(ShipCommandError),
+    Scenario(String),
 }
 
 impl std::fmt::Display for HostError {
@@ -62,6 +82,8 @@ impl std::fmt::Display for HostError {
         match self {
             HostError::Seed(e) => e.fmt(f),
             HostError::Save(e) => e.fmt(f),
+            HostError::Ship(e) => e.fmt(f),
+            HostError::Scenario(message) => f.write_str(message),
         }
     }
 }
@@ -69,7 +91,7 @@ impl std::fmt::Display for HostError {
 impl std::error::Error for HostError {}
 
 /// Immutable view of the run for the front end.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     pub tick: Tick,
     pub day: u64,
@@ -79,6 +101,7 @@ pub struct Snapshot {
     pub paused: bool,
     pub speed: Speed,
     pub seed: String,
+    pub ship: Option<ShipView>,
 }
 
 /// Owns the sim and its run controls.
@@ -86,9 +109,10 @@ pub struct Snapshot {
 pub struct Host {
     sim: Sim,
     build: BuildId,
+    content: Arc<Content>,
     paused: bool,
     speed: Speed,
-    /// Real microseconds not yet spent on a whole hour.
+    /// Real microseconds not yet spent on a whole step.
     carry_micros: u64,
     /// First event the front end has not been sent.
     next_event: EventId,
@@ -96,15 +120,20 @@ pub struct Host {
 
 impl Host {
     /// A paused host running a new sim from `config`.
-    pub fn new(config: GenConfig, build: BuildId) -> Result<Self, HostError> {
+    pub fn new(
+        config: GenConfig,
+        build: BuildId,
+        content: Arc<Content>,
+    ) -> Result<Self, HostError> {
         let sim = Sim::new(config).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
-        Ok(Self::with_sim(sim, build))
+        Ok(Self::with_sim(sim, build, content))
     }
 
-    fn with_sim(sim: Sim, build: BuildId) -> Self {
+    fn with_sim(sim: Sim, build: BuildId, content: Arc<Content>) -> Self {
         Self {
             sim,
             build,
+            content,
             paused: true,
             speed: Speed::X1,
             carry_micros: 0,
@@ -124,7 +153,7 @@ impl Host {
         self.paused
     }
 
-    /// Whether a fast-forward frame should run as many hours as its budget allows.
+    /// Whether a fast-forward frame should run batches until its budget is spent.
     #[must_use]
     pub fn is_fast_forward(&self) -> bool {
         !self.paused && self.speed == Speed::FastForward
@@ -144,6 +173,9 @@ impl Host {
                 let sim = save::decode(&bytes, &self.build).map_err(HostError::Save)?;
                 self.replace_sim(sim);
             }
+            Command::OpenScenario(id) => self.open_scenario(&id)?,
+            Command::CloseBubble => self.sim.close_bubble(),
+            Command::Ship(c) => self.sim.apply_ship(&c).map_err(HostError::Ship)?,
         }
         if self.paused {
             self.carry_micros = 0;
@@ -151,9 +183,19 @@ impl Host {
         Ok(())
     }
 
+    fn open_scenario(&mut self, id: &str) -> Result<(), HostError> {
+        let seed = self.sim.config().seed;
+        let ship = Ship::from_scenario(&self.content, id, seed, self.sim.clock().0)
+            .map_err(|e| HostError::Scenario(e.to_string()))?;
+        self.sim.open_bubble(ship);
+        self.carry_micros = 0;
+        Ok(())
+    }
+
     fn replace_sim(&mut self, sim: Sim) {
         let build = self.build.clone();
-        *self = Self::with_sim(sim, build);
+        let content = Arc::clone(&self.content);
+        *self = Self::with_sim(sim, build, content);
     }
 
     /// Save-file bytes for the current run.
@@ -161,36 +203,54 @@ impl Host {
         save::encode(&self.sim, &self.build).map_err(HostError::Save)
     }
 
-    /// Runs the hours that `elapsed_micros` of real time buys at the current
-    /// fixed speed. Does nothing when paused or fast-forwarding. Returns hours run.
-    pub fn advance(&mut self, elapsed_micros: u64) -> u64 {
-        let Some(multiplier) = self.speed.multiplier() else {
-            return 0;
+    /// Real microseconds per step at the current speed (hours with no
+    /// bubble, ticks with one), or `None` when paused or fast-forwarding.
+    fn micros_per_step(&self) -> Option<u64> {
+        let multiplier = self.speed.multiplier().filter(|_| !self.paused)?;
+        let base = if self.sim.bubble().is_some() {
+            MICROS_PER_TICK_AT_X1
+        } else {
+            MICROS_PER_HOUR_AT_X1
         };
-        if self.paused {
-            return 0;
-        }
-        let per_hour = MICROS_PER_HOUR_AT_X1 / multiplier;
-        let total = self.carry_micros.saturating_add(elapsed_micros);
-        let hours = total / per_hour;
-        self.carry_micros = total % per_hour;
-        self.sim.step_hours(hours);
-        hours
+        Some(base / multiplier)
     }
 
-    /// Runs exactly `hours` hours (fast-forward batches and tools).
+    /// Runs the steps that `elapsed_micros` of real time buys at the current
+    /// fixed speed. Returns steps run (hours, or ticks in a bubble).
+    pub fn advance(&mut self, elapsed_micros: u64) -> u64 {
+        let Some(per_step) = self.micros_per_step() else {
+            return 0;
+        };
+        let total = self.carry_micros.saturating_add(elapsed_micros);
+        let steps = total / per_step;
+        self.carry_micros = total % per_step;
+        if self.sim.bubble().is_some() {
+            self.sim.step_ticks(steps);
+        } else {
+            self.sim.step_hours(steps);
+        }
+        steps
+    }
+
+    /// Runs exactly `hours` hours (tools and tests).
     pub fn run_hours(&mut self, hours: u64) {
         self.sim.step_hours(hours);
     }
 
-    /// Fraction of the next hour already elapsed at fixed speed, in `0..1000`,
-    /// for smooth clock display between steps.
-    #[must_use]
-    pub fn hour_progress_permille(&self) -> u64 {
-        match self.speed.multiplier() {
-            Some(m) if !self.paused => self.carry_micros * 1000 / (MICROS_PER_HOUR_AT_X1 / m),
-            _ => 0,
+    /// One fast-forward batch: a game minute in a bubble, a game day outside.
+    pub fn run_batch(&mut self) {
+        if self.sim.bubble().is_some() {
+            self.sim.step_ticks(BUBBLE_BATCH_TICKS);
+        } else {
+            self.sim.step_hours(GALAXY_BATCH_HOURS);
         }
+    }
+
+    /// Fraction of the next step already elapsed at fixed speed, in `0..1000`.
+    #[must_use]
+    pub fn step_progress_permille(&self) -> u64 {
+        self.micros_per_step()
+            .map_or(0, |per| self.carry_micros * 1000 / per)
     }
 
     /// An immutable snapshot of the run.
@@ -206,6 +266,7 @@ impl Host {
             paused: self.paused,
             speed: self.speed,
             seed: seed::encode(self.sim.config(), &self.build),
+            ship: self.sim.bubble().map(ShipView::of),
         }
     }
 

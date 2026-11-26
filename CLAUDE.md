@@ -5,7 +5,7 @@ Frontiers (internal name): a captain's-chair spaceship contracts and trading gam
 
 Design doc: `docs/DESIGN.md` is the one source of truth for the design. Before starting a feature, read the sections it touches, plus §1 (pillars) and §16 (technology and hard-to-change decisions). If a request conflicts with it, ask before building. When a design decision changes, update that file (and its changelog) in the same task. Tags: [DECIDED], [PROPOSED], [OPEN]. Do not build on an [OPEN] item without asking.
 
-Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/art-bible.md`, `docs/audio-bible.md` (briefs for human artists and audio specialists), `docs/performance.md`, `docs/changelog.md` (milestone history).
+Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/art-bible.md`, `docs/audio-bible.md` (briefs for human artists and audio specialists), `docs/performance.md`, `docs/changelog.md` (milestone history), `docs/ship-layout-format.md` (Tiled ship layout schema).
 
 ## Tech
 - **Simulation:** Rust, in a cargo workspace. Headless and deterministic. This is the game; the front end only shows it.
@@ -19,7 +19,7 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 - `crates/sim-data/`: loading and validating content definitions.
 - `crates/godot-bridge/`: the only crate that knows about Godot. Exposes commands in, snapshots and events out.
 - `crates/headless-runner/`: batch runs and seed sweeps; writes results to `out/` (gitignored).
-- `data/`: content the user authors: TOML definitions, CSV tables, Tiled ship layouts. A lint command validates all of it with clear errors.
+- `data/`: content the user authors: TOML definitions, CSV tables, Tiled ship layouts. A lint command validates all of it with clear errors. Content is baked into the build by `crates/sim-data/build.rs` (not read from disk at runtime), so rebuild after changing it.
 - `godot/`: the Godot project (`scenes/`, `scripts/`, `assets/`, `resources/`, `autoloads/`), grouped by feature as in Conventions. `godot/bin/` holds the built extension (gitignored; filled by `tools/build-bridge.*`).
 - `tools/`: development tools (bridge build scripts, export smoke test, placeholder art and sound generators, analysis scripts).
 - `godot/tests/`: Godot-side tests (`unit/`, `e2e/`, `perf/`, `helpers/`), inside the Godot project so gdUnit4 can load them as `res://tests/...`. Rust tests live in each crate.
@@ -55,7 +55,7 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 After any change, run the checks that apply:
 - Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - Godot import (if `godot/` changed): `& $env:GODOT_BIN --headless --path godot --import`. Check output for `ERROR` or `SCRIPT ERROR` lines, not just the exit code.
-- Data (if `data/` changed): run the lint command.
+- Data (if `data/` changed): `cargo run -p headless-runner -- lint`. A change to ship content or tuning also changes the golden ship hash; update it deliberately and say why in the commit.
 - Determinism and parity: the golden-hash test (`crates/sim-core/tests/golden_hash.rs`, part of `cargo test`) must pass on every build; run the parity tests when LOD or combat code changes.
 - Performance: run the probes if a change touches drawing, scenes or the per-tick sim cost.
 A task is not done until all of these pass.
@@ -78,7 +78,10 @@ The user works on two PCs with different user folders; Godot is in the home fold
 - Headless runner (flags are defined in `crates/headless-runner/src/args.rs`; keep these lines current):
   - One run: `cargo run -p headless-runner --release -- run [--seed <string> | --seed-number <n>] [--years <n>]` prints the seed string, event count and state hash.
   - Benchmark: `cargo run -p headless-runner --release -- bench --years 20` prints `PERF` lines; judge it under the throttled profile: `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20` (see `docs/performance.md`).
+  - Ship benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
+  - Content lint: `cargo run -p headless-runner -- lint [--data <dir>]`.
   - Seed sweep (`sweep --seeds 100 --years 100`) arrives with the galaxy sim.
+- Godot perf probes (window opens; leave the PC alone), from `godot/` with `$env:GODOT_BIN` set: `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf`, then read the `PERF` lines.
 - Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
 
@@ -106,4 +109,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 40). Build order approved (`docs/build-order.md`). Stages 0-1 merged (tags `stage-00`, `stage-01`). Next: Stage 2 (ship sim), not started. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 42). Build order approved (`docs/build-order.md`). Stages 0-2 merged (tags `stage-00` to `stage-02`). Current: Stage 3 (ship combat and LOD parity) on `stage/03-combat-parity`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
