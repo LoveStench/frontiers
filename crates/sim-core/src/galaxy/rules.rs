@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
+use sim_data::Content;
+use sim_data::economy::EconomyContent;
 use sim_data::galaxy::{Generation, WATER_TYPE};
 
 use super::routes;
@@ -14,7 +16,7 @@ use crate::config::GenConfig;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleCheck {
     /// Stable id (`size`, `connected`, `borders`, `starter`, `chokepoints`,
-    /// `water`, `lanes`, `trips`).
+    /// `water`, `gaps`, `supply`, `lanes`, `trips`).
     pub id: String,
     pub pass: bool,
     pub detail: String,
@@ -30,7 +32,8 @@ fn rule(id: &str, pass: bool, detail: String) -> RuleCheck {
 
 /// Runs every rule, in a fixed order.
 #[must_use]
-pub fn check(galaxy: &Galaxy, config: &GenConfig, tuning: &Generation) -> Vec<RuleCheck> {
+pub fn check(galaxy: &Galaxy, config: &GenConfig, content: &Content) -> Vec<RuleCheck> {
+    let tuning = &content.galaxy.generation;
     vec![
         size(galaxy, config, tuning),
         connected(galaxy),
@@ -38,6 +41,8 @@ pub fn check(galaxy: &Galaxy, config: &GenConfig, tuning: &Generation) -> Vec<Ru
         starter(galaxy),
         chokepoints(galaxy, tuning),
         water(galaxy, tuning),
+        gaps(galaxy, &content.economy),
+        supply(galaxy, &content.economy),
         lanes(galaxy, tuning),
         trips(galaxy, tuning),
     ]
@@ -147,6 +152,48 @@ fn water(galaxy: &Galaxy, tuning: &Generation) -> RuleCheck {
     let pass = (min..=max).contains(&count) && spread >= min;
     let detail = format!("{count} water worlds in {spread} regions (want {min}–{max}, apart)");
     rule("water", pass, detail)
+}
+
+/// Every region lacks at least one important good (§5b-2).
+fn gaps(galaxy: &Galaxy, economy: &EconomyContent) -> RuleCheck {
+    let full = super::gaps::region_gaps(galaxy, economy)
+        .iter()
+        .filter(|g| **g == 0)
+        .count();
+    let detail = if full == 0 {
+        "Every region lacks an important good".to_owned()
+    } else {
+        format!("{full} regions make every important good")
+    };
+    rule("gaps", full == 0, detail)
+}
+
+/// The galaxy makes enough of every needed good (at mid-range
+/// populations) for trade to cover the gaps.
+fn supply(galaxy: &Galaxy, economy: &EconomyContent) -> RuleCheck {
+    let rates = crate::economy::world::Rates::for_types(&galaxy.world_types, economy);
+    let goods = economy.goods.len();
+    let (mut make, mut need) = (vec![0u64; goods], vec![0u64; goods]);
+    for w in &galaxy.worlds {
+        let r = &rates[usize::from(w.kind)];
+        let people = u64::from(r.population[0] + r.population[1]) * 500;
+        for g in 0..goods {
+            make[g] += crate::economy::world::daily(r.makes[g], people);
+            need[g] += crate::economy::world::daily(r.needs[g], people);
+        }
+    }
+    let pct = u64::from(economy.tuning.gaps.supply_pct);
+    let names: Vec<&String> = economy.goods.keys().collect();
+    let short: Vec<&str> = (0..goods)
+        .filter(|&g| need[g] > 0 && make[g] * 100 < need[g] * pct)
+        .map(|g| names[g].as_str())
+        .collect();
+    let detail = if short.is_empty() {
+        format!("Galaxy makes {pct}%+ of every need")
+    } else {
+        format!("Galaxy makes too little {}", short.join(", "))
+    };
+    rule("supply", short.is_empty(), detail)
 }
 
 fn lanes(galaxy: &Galaxy, tuning: &Generation) -> RuleCheck {

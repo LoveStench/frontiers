@@ -8,19 +8,19 @@
 
 [types.industrial]
 population = [2000, 6000]
-makes = { alloys = 20, machinery = 18, electronics = 15, repair_parts = 15, ship_components = 4, munitions = 5, arms = 3 }
+makes = { alloys = 20, machinery = 30, electronics = 15, repair_parts = 30, ship_components = 4, munitions = 5, arms = 3 }
 needs = { ore = 40, ice = 25, chemicals = 10, fuel = 15 }
 wants = { luxuries = 3, furs = 2, medicine = 2, aquatic_harvest = 4 }
 
 [types.agricultural]
 population = [1000, 3000]
-makes = { food = 160, furs = 8, medicine = 6, livestock = 5, water = 20 }
+makes = { food = 160, furs = 8, medicine = 6, livestock = 5, water = 40 }
 needs = { machinery = 3, repair_parts = 3, fuel = 6 }
 wants = { electronics = 1, luxuries = 1 }
 
 [types.mining]
 population = [300, 1500]
-makes = { ore = 300, ice = 250, fuel = 80, chemicals = 40, water = 60 }
+makes = { ore = 300, ice = 250, fuel = 160, chemicals = 100, water = 100 }
 needs = { machinery = 6, repair_parts = 6 }
 wants = { medicine = 2, luxuries = 1, arms = 1 }
 

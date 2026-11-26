@@ -8,6 +8,7 @@ pub mod bubble;
 pub mod build_id;
 pub mod combat;
 pub mod config;
+pub mod economy;
 pub mod event;
 pub mod galaxy;
 pub mod hash;

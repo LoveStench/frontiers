@@ -66,6 +66,7 @@ pub struct MarketTuning {
     pub storage_days: u32,
     pub price_floor_pct: u32,
     pub price_ceiling_pct: u32,
+    pub need_ceiling_pct: u32,
     pub trend_pct: u32,
     pub shortage_days: u32,
 }
@@ -83,6 +84,7 @@ pub struct ProductionTuning {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GapsTuning {
+    pub supply_pct: u32,
     pub important: Vec<String>,
 }
 
@@ -91,13 +93,14 @@ pub struct GapsTuning {
 pub struct TraderTuning {
     pub per_ten_systems: u32,
     pub capacity: u32,
+    pub bulk_pct: u32,
+    pub bulk_capacity: u32,
     pub start_credits: u32,
     pub dock_hours: u32,
     pub memory: u32,
     pub stale_pct_per_day: u32,
     pub min_margin_pct: u32,
     pub explore_pct: u32,
-    pub reserve_days: u32,
 }
 
 #[derive(Deserialize)]
@@ -188,8 +191,14 @@ pub fn parse_tuning(file: &str, text: &str, errors: &mut Errors) -> Option<Econo
             errors.push(file, format!("{name} must be above 0"));
         }
     }
-    if t.market.price_floor_pct > 100 || t.market.price_ceiling_pct < 100 {
-        errors.push(file, "market prices need floor <= 100% <= ceiling");
+    if t.market.price_floor_pct > 100
+        || t.market.price_ceiling_pct < 100
+        || t.market.need_ceiling_pct < t.market.price_ceiling_pct
+    {
+        errors.push(
+            file,
+            "market prices need floor <= 100% <= ceiling <= need ceiling",
+        );
     }
     if t.production.min_output_pct > 100 || t.traders.explore_pct > 100 {
         errors.push(file, "percentages must be 100 or less");

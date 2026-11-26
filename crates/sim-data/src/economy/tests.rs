@@ -88,7 +88,7 @@ fn tuning_ceiling_below_base_is_error() {
     assert!(
         messages(errors)
             .iter()
-            .any(|m| m.contains("floor <= 100% <= ceiling"))
+            .any(|m| m.contains("floor <= 100% <= ceiling <= need ceiling"))
     );
 }
 

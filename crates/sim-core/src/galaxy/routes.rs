@@ -40,6 +40,36 @@ pub fn travel_hours(adj: &[Vec<(u16, u32)>], from: u16, skip: Option<u16>) -> Ve
     best
 }
 
+/// Like `travel_hours` from `from`, plus the first system after `from`
+/// on each shortest route (`u16::MAX` where there is none).
+#[must_use]
+pub fn travel_with_first_hop(adj: &[Vec<(u16, u32)>], from: u16) -> (Vec<Option<u32>>, Vec<u16>) {
+    let mut best: Vec<Option<u32>> = vec![None; adj.len()];
+    let mut first = vec![u16::MAX; adj.len()];
+    let mut queue = BinaryHeap::new();
+    best[usize::from(from)] = Some(0);
+    queue.push(Reverse((0u32, from)));
+    while let Some(Reverse((hours, at))) = queue.pop() {
+        if best[usize::from(at)].is_some_and(|b| b < hours) {
+            continue;
+        }
+        for &(next, step) in &adj[usize::from(at)] {
+            let total = hours.saturating_add(step);
+            if best[usize::from(next)].is_some_and(|b| b <= total) {
+                continue;
+            }
+            best[usize::from(next)] = Some(total);
+            first[usize::from(next)] = if at == from {
+                next
+            } else {
+                first[usize::from(at)]
+            };
+            queue.push(Reverse((total, next)));
+        }
+    }
+    (best, first)
+}
+
 /// Marks every unclaimed (no-man's-land) system whose loss makes a trip
 /// between the capitals of two bordering regions at least `detour` times
 /// longer, or impossible. Systems inside a region are not candidates: a
