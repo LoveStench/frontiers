@@ -1,14 +1,15 @@
 //! Headless runner: batch runs, galaxy generation sweeps and benchmarks of
-//! the sim. History sweeps (`sweep --seeds N --years N`) arrive with the
-//! economy (Stage 6).
+//! the sim, including history sweeps (`sweep --seeds N --years N`).
 
 mod args;
 mod bench;
 mod bench_boarding;
 mod bench_combat;
+mod bench_economy;
 mod bench_ship;
 mod galaxy_gen;
 mod lint;
+mod sweep;
 
 use std::process::ExitCode;
 
@@ -21,9 +22,11 @@ const USAGE: &str = "usage:
   headless-runner bench [--seed-number <n>] [--years <n>]
   headless-runner gen [--seed <string> | --seed-number <n>] [--systems <n>] [--regions <n>]
   headless-runner gen-sweep [--seeds <n>] [--systems <n>] [--regions <n>]
+  headless-runner sweep [--seeds <n>] [--years <n>]
   headless-runner bench-ship [--seconds <n>]
   headless-runner bench-combat [--fights <n>]
   headless-runner bench-boarding [--seconds <n>]
+  headless-runner bench-economy [--days <n>]
   headless-runner lint [--data <dir>]
   headless-runner help";
 
@@ -41,9 +44,11 @@ fn main() -> ExitCode {
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
         Cli::Gen(gen_args) => galaxy_gen::gen_one(&gen_args, &build()),
         Cli::GenSweep(sweep_args) => galaxy_gen::sweep(&sweep_args),
+        Cli::Sweep(history) => sweep::sweep(&history),
         Cli::BenchShip { seconds } => bench_ship::bench_ship(seconds),
         Cli::BenchCombat { fights } => bench_combat::bench_combat(fights),
         Cli::BenchBoarding { seconds } => bench_boarding::bench_boarding(seconds),
+        Cli::BenchEconomy { days } => bench_economy::bench_economy(days),
         Cli::Lint { dir } => lint::lint(&dir),
         Cli::Help => {
             println!("{USAGE}");

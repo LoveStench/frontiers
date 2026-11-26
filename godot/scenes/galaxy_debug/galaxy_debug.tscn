@@ -81,6 +81,11 @@ custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 text = "paused"
 
+[node name="TradeLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.77, 0.79, 0.83, 1)
+
 [node name="SeedTitle" type="Label" parent="Margin/Rows/TopBar"]
 layout_mode = 2
 text = "Seed"
@@ -151,6 +156,17 @@ layout_mode = 2
 button_pressed = true
 text = "Names"
 
+[node name="TradersCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Trade ships"
+
+[node name="ShortagesCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Shortages"
+
 [node name="Spacer" type="Control" parent="Margin/Rows/Body/MapColumn/MapBar"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -190,6 +206,56 @@ autowrap_mode = 3
 text = "Click a system on the map."
 
 [node name="SystemDetail" type="Label" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="WorldTabs" type="HFlowContainer" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MarketInfo" type="Label" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+autowrap_mode = 3
+
+[node name="MarketText" type="RichTextLabel" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+autowrap_mode = 3
+
+[node name="HealthPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/HealthPanel"]
+layout_mode = 2
+
+[node name="HealthTitle" type="Label" parent="Margin/Rows/Body/SideScroll/Side/HealthPanel/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+text = "Economy health"
+
+[node name="HealthText" type="Label" parent="Margin/Rows/Body/SideScroll/Side/HealthPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ShipPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/ShipPanel"]
+layout_mode = 2
+
+[node name="ShipTitle" type="Label" parent="Margin/Rows/Body/SideScroll/Side/ShipPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+text = "No ship selected"
+
+[node name="ShipText" type="Label" parent="Margin/Rows/Body/SideScroll/Side/ShipPanel/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3

@@ -2,7 +2,8 @@
 //!
 //! Generates the galaxy for a fixed seed, runs 10 game years and compares the
 //! state hash with a pinned value (the galaxy covers the integer geometry and
-//! the `libm` angles used to place regions). CI runs this on Windows and Linux, so both platforms must
+//! the `libm` angles used to place regions; the economy covers markets, worlds
+//! and 400 traders stepping hourly and daily). CI runs this on Windows and Linux, so both platforms must
 //! produce the same hash. A change to the pinned value must be deliberate
 //! and explained in the commit message.
 
@@ -12,7 +13,7 @@ use sim_data::Content;
 
 const GOLDEN_SEED: u64 = 0x00F0_57E1_2026_0001;
 const GOLDEN_YEARS: u64 = 10;
-const GOLDEN_HASH: u64 = 0x1473_2B77_69A7_30A2;
+const GOLDEN_HASH: u64 = 0xCF20_FEB9_FB59_635C;
 
 #[test]
 fn golden_hash_ten_years_matches_pinned_value() {

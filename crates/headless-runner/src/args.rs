@@ -73,6 +73,16 @@ pub struct SweepArgs {
     pub shape: Shape,
 }
 
+/// Options for `sweep` (history runs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HistoryArgs {
+    pub seeds: u64,
+    pub years: u64,
+}
+
+/// Years `sweep` simulates per seed when `--years` is not given.
+pub const DEFAULT_SWEEP_YEARS: u64 = 50;
+
 /// Seeds `gen-sweep` generates when `--seeds` is not given.
 pub const DEFAULT_SWEEP_SEEDS: u64 = 100;
 
@@ -83,6 +93,7 @@ pub enum Cli {
     Bench(RunArgs),
     Gen(GenArgs),
     GenSweep(SweepArgs),
+    Sweep(HistoryArgs),
     /// Benchmark the ship sim for this many game seconds.
     BenchShip {
         seconds: u64,
@@ -95,12 +106,19 @@ pub enum Cli {
     BenchBoarding {
         seconds: u64,
     },
+    /// Time the economy's hourly and daily steps over this many days.
+    BenchEconomy {
+        days: u64,
+    },
     /// Validate the content in this directory.
     Lint {
         dir: String,
     },
     Help,
 }
+
+/// Days `bench-economy` simulates when `--days` is not given.
+pub const DEFAULT_ECONOMY_DAYS: u64 = 365;
 
 /// Game seconds `bench-ship` simulates when `--seconds` is not given.
 pub const DEFAULT_SHIP_SECONDS: u64 = 600;
@@ -115,6 +133,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "bench" => parse_run_args(rest).map(Cli::Bench),
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
+        "sweep" => parse_sweep(rest),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
         "bench-boarding" => {
@@ -123,6 +142,13 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
                 seconds = number(flag, value)?;
             }
             Ok(Cli::BenchBoarding { seconds })
+        }
+        "bench-economy" => {
+            let mut days = DEFAULT_ECONOMY_DAYS;
+            for (flag, value) in pairs(rest, &["--days"])? {
+                days = number(flag, value)?;
+            }
+            Ok(Cli::BenchEconomy { days })
         }
         "lint" => parse_lint(rest),
         "help" | "--help" | "-h" => Ok(Cli::Help),
@@ -180,6 +206,22 @@ fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
         fights = number(flag, value)?;
     }
     Ok(Cli::BenchCombat { fights })
+}
+
+fn parse_sweep(args: &[String]) -> Result<Cli, String> {
+    let mut out = HistoryArgs {
+        seeds: DEFAULT_SWEEP_SEEDS,
+        years: DEFAULT_SWEEP_YEARS,
+    };
+    for (flag, value) in pairs(args, &["--seeds", "--years"])? {
+        let n = number(flag, value)?;
+        if flag == "--seeds" {
+            out.seeds = n;
+        } else {
+            out.years = n;
+        }
+    }
+    Ok(Cli::Sweep(out))
 }
 
 fn parse_gen(args: &[String]) -> Result<Cli, String> {
@@ -373,7 +415,21 @@ mod tests {
 
     #[test]
     fn parse_unknown_command_is_error() {
-        assert!(parse(&args(&["sweep"])).is_err());
+        assert!(parse(&args(&["sweeep"])).is_err());
+    }
+
+    #[test]
+    fn parse_sweep_defaults_and_flags() {
+        let defaults = HistoryArgs {
+            seeds: 100,
+            years: 50,
+        };
+        assert_eq!(parse(&args(&["sweep"])), Ok(Cli::Sweep(defaults)));
+        let set = HistoryArgs { seeds: 4, years: 2 };
+        assert_eq!(
+            parse(&args(&["sweep", "--seeds", "4", "--years", "2"])),
+            Ok(Cli::Sweep(set))
+        );
     }
 
     #[test]

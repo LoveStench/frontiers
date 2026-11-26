@@ -1,0 +1,385 @@
+use sim_data::Content;
+
+use super::trader::Sighting;
+use super::world::daily;
+use super::*;
+use crate::config::GenConfig;
+use crate::time::HOURS_PER_DAY;
+
+fn content() -> Content {
+    Content::embedded().unwrap_or_else(|e| panic!("{e:?}"))
+}
+
+fn setup(seed: u64) -> (Galaxy, Economy) {
+    let c = content();
+    let galaxy = Galaxy::generate(&GenConfig::with_seed(seed), &c);
+    let economy = Economy::new(&galaxy, &c, seed);
+    (galaxy, economy)
+}
+
+fn run_days(e: &mut Economy, days: u64) {
+    for d in 0..days {
+        for h in 0..HOURS_PER_DAY {
+            e.step_hour(d * HOURS_PER_DAY + h);
+        }
+        e.step_day();
+    }
+}
+
+fn good(name: &str) -> usize {
+    content()
+        .economy
+        .goods
+        .keys()
+        .position(|g| g == name)
+        .unwrap_or_else(|| panic!("no good {name}"))
+}
+
+#[test]
+fn economy_new_places_about_400_traders_for_60_systems() {
+    let (_, e) = setup(1);
+    assert_eq!(e.traders.len(), 402);
+    assert!(e.traders.iter().all(|t| !t.memory.is_empty()));
+}
+
+#[test]
+fn economy_new_populations_are_in_range() {
+    let (_, e) = setup(2);
+    for w in &e.worlds {
+        let [min, max] = e.rates[usize::from(w.kind)].population;
+        assert!((u64::from(min) * 1000..=u64::from(max) * 1000).contains(&w.people));
+    }
+}
+
+#[test]
+fn economy_same_seed_same_economy_after_a_month() {
+    let (_, mut a) = setup(3);
+    let (_, mut b) = setup(3);
+    run_days(&mut a, 30);
+    run_days(&mut b, 30);
+    assert_eq!(a, b);
+}
+
+#[test]
+fn economy_traders_trade_within_a_month() {
+    let (_, mut e) = setup(4);
+    run_days(&mut e, 30);
+    assert!(e.stats.peak_daily > 0);
+    assert!(e.traders.iter().any(|t| t.credits != 20_000));
+}
+
+#[test]
+fn economy_traders_stay_on_known_systems() {
+    let (g, mut e) = setup(5);
+    run_days(&mut e, 40);
+    let n = u16::try_from(g.systems.len()).unwrap_or(0);
+    for t in &e.traders {
+        match &t.place {
+            Place::Docked { system, .. } => assert!(*system < n),
+            Place::Travelling { from, to, rest, .. } => {
+                assert!(*from < n && *to < n && rest.iter().all(|s| *s < n));
+            }
+        }
+    }
+}
+
+#[test]
+fn world_with_needs_met_makes_its_goods() {
+    let (_, e) = setup(6);
+    let food = good("food");
+    let c = content();
+    let farm = e
+        .worlds
+        .iter()
+        .position(|w| e.rates[usize::from(w.kind)].makes[food] > 0)
+        .unwrap_or_else(|| panic!("no farm"));
+    let mut w = e.worlds[farm].clone();
+    let r = &e.rates[usize::from(w.kind)];
+    let before = w.stock[food];
+    w.step_day(r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.stock[food] > before.saturating_sub(daily(r.needs[food], w.people)));
+    assert_eq!(w.met_pct, 100);
+}
+
+#[test]
+fn world_without_inputs_makes_less_and_shrinks() {
+    let (_, e) = setup(7);
+    let c = content();
+    let t = &c.economy.tuning;
+    let i = e
+        .worlds
+        .iter()
+        .position(|w| e.rates[usize::from(w.kind)].inputs.iter().any(|x| *x > 0))
+        .unwrap_or_else(|| panic!("no world with inputs"));
+    let mut starved = e.worlds[i].clone();
+    let r = e.rates[usize::from(starved.kind)].clone();
+    for (g, s) in starved.stock.iter_mut().enumerate() {
+        if r.needs[g] > 0 {
+            *s = 0;
+        }
+    }
+    let people = starved.people;
+    starved.step_day(&r, &t.market, &t.production);
+    assert_eq!(starved.met_pct, 0);
+    assert!(starved.people < people);
+}
+
+#[test]
+fn shortages_are_counted_when_they_start() {
+    let (_, mut e) = setup(8);
+    let food = good("food");
+    let hungry = e
+        .worlds
+        .iter()
+        .position(|w| e.rates[usize::from(w.kind)].makes[food] == 0)
+        .unwrap_or(0);
+    e.worlds[hungry].stock[food] = 0;
+    let before = e.stats.shortages_started;
+    e.step_day();
+    assert!(e.shortages(hungry) & 1 << food != 0);
+    assert!(e.stats.shortages_started > before);
+}
+
+/// A two-good market's data, to borrow `LocalMarket` views from.
+struct Owned {
+    prices: Vec<u32>,
+    target: Vec<u64>,
+    stock: Vec<u64>,
+    usage: Vec<u64>,
+}
+
+impl Owned {
+    fn view(&self, world: u16) -> LocalMarket<'_> {
+        LocalMarket {
+            world,
+            prices: &self.prices,
+            target: &self.target,
+            stock: &self.stock,
+            use_per_day: &self.usage,
+            needed: 0,
+        }
+    }
+}
+
+/// Good 0 at `price` with `for_sale` units; good 1 at 50, none for sale.
+fn market(price: u32, for_sale: u64) -> Owned {
+    Owned {
+        prices: vec![price, 50],
+        target: vec![0, 1],
+        stock: vec![for_sale, 0],
+        usage: vec![0, 0],
+    }
+}
+
+/// A market seen on `day` paying `price` for good 0 (base 10, wanting
+/// 1000 units, so its stock was 10 * 1000 / price), and not buying good 1.
+fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
+    Sighting {
+        world,
+        system,
+        day,
+        stock: vec![10 * 1000 / price, 0],
+        target: vec![1000, 0],
+        needed: 0,
+    }
+}
+
+const BASES: [u32; 2] = [10, 50];
+
+/// Market rules with a fixed 20-day cover, so these tests do not move when
+/// the data is retuned.
+fn market_tuning() -> sim_data::economy::MarketTuning {
+    sim_data::economy::MarketTuning {
+        cover_days: 20,
+        ..content().economy.tuning.market
+    }
+}
+
+fn trader(memory: Vec<Sighting>) -> Trader {
+    Trader {
+        bulk: false,
+        place: Place::Docked {
+            system: 0,
+            until: 0,
+        },
+        cargo: None,
+        credits: 100_000,
+        memory,
+        rng: RngStream::derive(1, key(99, 0)),
+    }
+}
+
+fn tuning() -> TraderTuning {
+    TraderTuning {
+        explore_pct: 0,
+        ..content().economy.tuning.traders
+    }
+}
+
+/// A line of systems 0 - 1 - 2, 10 hours per lane.
+fn line_routes() -> Routes {
+    let c = content();
+    let mut g = Galaxy::generate(&GenConfig::with_seed(1), &c);
+    g.systems.truncate(3);
+    g.lanes = vec![
+        crate::galaxy::Lane {
+            a: 0,
+            b: 1,
+            hours: 10,
+        },
+        crate::galaxy::Lane {
+            a: 1,
+            b: 2,
+            hours: 10,
+        },
+    ];
+    Routes::of(&g)
+}
+
+fn outlook<'a>(
+    local: &'a [LocalMarket<'a>],
+    routes: &'a Routes,
+    t: &'a TraderTuning,
+    m: &'a sim_data::economy::MarketTuning,
+) -> Outlook<'a> {
+    Outlook {
+        here: 0,
+        day: 10,
+        local,
+        neighbours: &[1],
+        routes,
+        tuning: t,
+        bulk_goods: 0b1,
+        bases: &BASES,
+        market: m,
+    }
+}
+
+#[test]
+fn plan_buys_where_remembered_margin_per_hour_is_best() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    // Near market pays 30; far market pays 34 but is twice the trip.
+    let mut tr = trader(vec![sighting(5, 1, 10, 30), sighting(6, 2, 10, 34)]);
+    let plan = tr.plan(&outlook(&here, &routes, &t, &mt));
+    assert!(
+        matches!(
+            plan,
+            Plan::Buy {
+                good: 0,
+                sell_at: 5,
+                system: 1,
+                ..
+            }
+        ),
+        "{plan:?}"
+    );
+}
+
+#[test]
+fn plan_without_memory_explores_a_neighbour() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(plan, Plan::Explore { system: 1 });
+}
+
+#[test]
+fn plan_ignores_thin_margins() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let plan = trader(vec![sighting(5, 1, 10, 11)]).plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(plan, Plan::Explore { system: 1 });
+}
+
+#[test]
+fn plan_distrusts_old_memories() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(18, 1000);
+    let here = [m.view(0)];
+    let mut o = outlook(&here, &routes, &t, &mt);
+    o.day = 25;
+    // Seen today paying 40 (its ceiling): worth buying at 18.
+    let mut fresh = trader(vec![sighting(5, 1, 25, 40)]);
+    assert!(matches!(fresh.plan(&o), Plan::Buy { .. }));
+    // Seen 25 days ago it is trusted at 50%: 20, under 18 plus the margin.
+    let mut old = trader(vec![sighting(5, 1, 0, 40)]);
+    assert_eq!(old.plan(&o), Plan::Explore { system: 1 });
+}
+
+#[test]
+fn plan_expects_a_full_market_to_have_used_its_stock() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(14, 1000);
+    let here = [m.view(0)];
+    let mut o = outlook(&here, &routes, &t, &mt);
+    o.day = 25;
+    // Seen today at its wanted stock it pays base (10): not worth it.
+    let mut today = trader(vec![sighting(5, 1, 25, 10)]);
+    assert_eq!(today.plan(&o), Plan::Explore { system: 1 });
+    // Seen full 15 days ago, it has used 750 of its 1000 since: price 40,
+    // trusted at 70% = 28, worth buying at 14.
+    let mut earlier = trader(vec![sighting(5, 1, 10, 10)]);
+    assert!(matches!(earlier.plan(&o), Plan::Buy { .. }));
+}
+
+#[test]
+fn plan_with_unsold_cargo_carries_it_to_a_buyer() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let mut tr = trader(vec![sighting(6, 2, 10, 40)]);
+    tr.cargo = Some(Cargo {
+        good: 0,
+        qty: 100,
+        paid: 10,
+        sell_at: 0,
+    });
+    let plan = tr.plan(&outlook(&[], &routes, &t, &mt));
+    assert_eq!(
+        plan,
+        Plan::Carry {
+            sell_at: 6,
+            system: 2
+        }
+    );
+}
+
+#[test]
+fn observe_keeps_the_newest_sightings() {
+    let mut tr = trader(vec![sighting(1, 1, 1, 5), sighting(2, 2, 2, 5)]);
+    let m = market(10, 0);
+    tr.observe(0, 9, &[m.view(7)], 2);
+    let worlds: Vec<u16> = tr.memory.iter().map(|s| s.world).collect();
+    assert_eq!(worlds, vec![2, 7]);
+}
+
+#[test]
+fn observe_records_goods_not_bought_as_wanting_none() {
+    let mut tr = trader(Vec::new());
+    let mut m = market(10, 0);
+    m.target[0] = 0;
+    tr.observe(0, 1, &[m.view(3)], 4);
+    assert_eq!(tr.memory[0].target, vec![0, 1]);
+}
+
+#[test]
+fn routes_path_follows_the_line() {
+    let r = line_routes();
+    assert_eq!(r.path(0, 2), vec![1, 2]);
+    assert_eq!(r.hours(0, 2), 20);
+    assert!(r.path(1, 1).is_empty());
+}

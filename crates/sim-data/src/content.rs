@@ -1,11 +1,15 @@
 //! All content, loaded and cross-checked. Files are routed by path under `data/`:
 //! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`,
-//! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`.
+//! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`,
+//! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`.
+
+mod economy_files;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::boarding::{self, BoardingTuning};
+use crate::economy::EconomyContent;
 use crate::error::{ContentError, Errors};
 use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
 use crate::scenario::{self, ScenarioDef};
@@ -29,6 +33,7 @@ pub struct Content {
     pub boarding: BoardingTuning,
     pub scenarios: BTreeMap<String, ScenarioDef>,
     pub galaxy: GalaxyContent,
+    pub economy: EconomyContent,
 }
 
 mod embedded {
@@ -72,6 +77,9 @@ impl Content {
         let Some(galaxy) = loaded.galaxy(&mut errors) else {
             return Err(errors.into_vec());
         };
+        let Some(economy) = std::mem::take(&mut loaded.economy).finish(&mut errors) else {
+            return Err(errors.into_vec());
+        };
         if !loaded.saw_systems {
             errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
         }
@@ -82,6 +90,7 @@ impl Content {
             boarding,
             scenarios: loaded.scenarios,
             galaxy,
+            economy,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -102,6 +111,7 @@ impl Content {
         for (id, scenario) in &self.scenarios {
             self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
         }
+        economy_files::check(&self.economy, &self.galaxy, errors);
     }
 
     fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
@@ -218,6 +228,7 @@ struct Loaded {
     generation: Option<Generation>,
     world_types: Option<BTreeMap<String, WorldTypeDef>>,
     names: Option<NameTables>,
+    economy: economy_files::EconomyParts,
 }
 
 impl Loaded {
@@ -244,6 +255,9 @@ impl Loaded {
 }
 
 fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
+    if loaded.economy.route(path, text, errors) {
+        return;
+    }
     if path == SYSTEMS_FILE {
         loaded.saw_systems = true;
         loaded.systems = systems::parse(path, text, errors);

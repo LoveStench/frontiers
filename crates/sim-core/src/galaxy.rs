@@ -9,6 +9,7 @@
 //! regions are joined only through short chains of unclaimed corridor systems
 //! (no-man's-land), which is where the chokepoints are measured. A try that breaks a §14b rule is rerolled from the same seed.
 
+pub mod gaps;
 mod geom;
 mod lanes;
 mod layout;
@@ -18,13 +19,14 @@ pub mod rules;
 mod worlds;
 
 use serde::{Deserialize, Serialize};
-use sim_data::galaxy::GalaxyContent;
+use sim_data::Content;
 
 use crate::config::GenConfig;
 use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 
-pub use geom::Point;
+pub use geom::{Point, index, range};
+pub use routes::{adjacency, travel_with_first_hop};
 pub use rules::RuleCheck;
 
 /// Stream subsystem tag for galaxy generation. Never reuse or renumber.
@@ -115,8 +117,8 @@ impl Galaxy {
     /// rerolled from the same seed; after `max_attempts` the last try is kept
     /// (and its broken rules show in `check`).
     #[must_use]
-    pub fn generate(config: &GenConfig, content: &GalaxyContent) -> Self {
-        let max = content.generation.max_attempts.max(1);
+    pub fn generate(config: &GenConfig, content: &Content) -> Self {
+        let max = content.galaxy.generation.max_attempts.max(1);
         let mut attempt = 0;
         loop {
             let mut galaxy = Self::generate_once(config, content, attempt);
@@ -130,7 +132,7 @@ impl Galaxy {
 
     /// One try, without rerolls (the sweep uses it to tune first-try pass rates).
     #[must_use]
-    pub fn generate_once(config: &GenConfig, content: &GalaxyContent, attempt: u32) -> Self {
+    pub fn generate_once(config: &GenConfig, content: &Content, attempt: u32) -> Self {
         let stream = |step: u64| {
             RngStream::derive(
                 config.seed,
@@ -140,22 +142,23 @@ impl Galaxy {
                 },
             )
         };
-        let tuning = &content.generation;
+        let tuning = &content.galaxy.generation;
         let mut galaxy = layout::place(config, tuning, &mut stream(0));
         lanes::connect(&mut galaxy, tuning, &mut stream(1));
         routes::mark_chokepoints(&mut galaxy, tuning.rules.chokepoint_detour);
-        worlds::populate(&mut galaxy, content, &mut stream(2));
-        names::name_all(&mut galaxy, &content.names, &mut stream(3));
+        worlds::populate(&mut galaxy, &content.galaxy, &mut stream(2));
+        gaps::make_gaps(&mut galaxy, content, &mut stream(4));
+        names::name_all(&mut galaxy, &content.galaxy.names, &mut stream(3));
         galaxy
     }
 
     /// The §14b rule checks for this galaxy.
     #[must_use]
-    pub fn check(&self, config: &GenConfig, content: &GalaxyContent) -> Vec<RuleCheck> {
-        rules::check(self, config, &content.generation)
+    pub fn check(&self, config: &GenConfig, content: &Content) -> Vec<RuleCheck> {
+        rules::check(self, config, content)
     }
 
-    fn passes(&self, config: &GenConfig, content: &GalaxyContent) -> bool {
+    fn passes(&self, config: &GenConfig, content: &Content) -> bool {
         self.check(config, content).iter().all(|r| r.pass)
     }
 

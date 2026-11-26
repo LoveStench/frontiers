@@ -1,0 +1,98 @@
+# Goods (DESIGN.md §5b): the Stage 6 core set. Exotic and illicit goods
+# arrive with the factions that make them. `base_price` is credits per unit
+# when a market holds exactly the stock it wants; `tier` is §5b-2's scarcity.
+
+[goods.water]
+name = "Water"
+base_price = 8
+tier = "common"
+
+[goods.food]
+name = "Food"
+base_price = 12
+tier = "common"
+
+[goods.fuel]
+name = "Reactor Fuel"
+base_price = 20
+tier = "common"
+
+[goods.repair_parts]
+name = "Repair Parts"
+base_price = 45
+tier = "mid"
+
+[goods.ore]
+name = "Ore"
+base_price = 10
+tier = "common"
+
+[goods.ice]
+name = "Ice/Volatiles"
+base_price = 12
+tier = "common"
+
+[goods.alloys]
+name = "Alloys"
+base_price = 40
+tier = "mid"
+
+[goods.chemicals]
+name = "Chemicals"
+base_price = 35
+tier = "mid"
+
+[goods.machinery]
+name = "Machinery"
+base_price = 70
+tier = "mid"
+
+[goods.electronics]
+name = "Electronics"
+base_price = 80
+tier = "mid"
+
+[goods.ship_components]
+name = "Ship Components"
+base_price = 150
+tier = "rare"
+
+[goods.munitions]
+name = "Munitions"
+base_price = 90
+tier = "rare"
+
+[goods.arms]
+name = "Arms"
+base_price = 120
+tier = "rare"
+
+[goods.furs]
+name = "Furs"
+base_price = 60
+tier = "mid"
+
+[goods.luxuries]
+name = "Luxuries"
+base_price = 110
+tier = "mid"
+
+[goods.medicine]
+name = "Medicine"
+base_price = 65
+tier = "mid"
+
+[goods.livestock]
+name = "Livestock/Fauna"
+base_price = 55
+tier = "mid"
+
+[goods.specimens]
+name = "Specimens"
+base_price = 95
+tier = "rare"
+
+[goods.aquatic_harvest]
+name = "Aquatic Harvest"
+base_price = 30
+tier = "common"

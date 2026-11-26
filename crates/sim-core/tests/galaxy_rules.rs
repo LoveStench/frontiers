@@ -15,8 +15,8 @@ fn broken_seeds(seeds: std::ops::RangeInclusive<u64>, systems: u16, regions: u8)
             systems,
             regions,
         };
-        let galaxy = Galaxy::generate(&config, &content.galaxy);
-        for check in galaxy.check(&config, &content.galaxy) {
+        let galaxy = Galaxy::generate(&config, &content);
+        for check in galaxy.check(&config, &content) {
             if !check.pass {
                 broken.push(format!("seed {seed}: {}", check.detail));
             }

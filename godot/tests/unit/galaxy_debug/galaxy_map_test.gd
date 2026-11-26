@@ -75,3 +75,41 @@ func test_region_colour_unclaimed_is_grey() -> void:
 	var map: GalaxyMap = _make_map()
 	assert_object(map.region_colour(-1)).is_equal(map.unclaimed_colour)
 	assert_object(map.region_colour(6)).is_equal(GalaxyMap.REGION_COLOURS[0])
+
+
+func _economy() -> Dictionary:
+	return {
+		"markets": [{ "short": 0 }],
+		"traders": [
+			{ "from": 0, "to": 1, "progress": 500, "bulk": false },
+			{ "from": 1, "to": 1, "progress": 0, "bulk": true },
+		],
+	}
+
+
+func test_trader_pos_is_along_its_lane() -> void:
+	var map: GalaxyMap = _make_map()
+	var t: Dictionary = _economy()["traders"][0]
+	assert_vector(map.trader_pos(t)).is_equal_approx(Vector2(0, 10), Vector2(0.01, 0.01))
+
+
+func test_trader_at_finds_moving_ships_only() -> void:
+	var map: GalaxyMap = _make_map()
+	map.set_economy(_economy())
+	assert_int(map.trader_at(map.to_px(Vector2(0, 10)))).is_equal(0)
+	assert_int(map.trader_at(map.to_px(Vector2(50, 20)) + Vector2(30, 30))).is_equal(-1)
+
+
+func test_hidden_ships_cannot_be_picked() -> void:
+	var map: GalaxyMap = _make_map()
+	map.set_economy(_economy())
+	map.show_traders = false
+	assert_int(map.trader_at(map.to_px(Vector2(0, 10)))).is_equal(-1)
+
+
+func test_select_trader_emits() -> void:
+	var map: GalaxyMap = _make_map()
+	monitor_signals(map)
+	map.select_trader(0)
+	assert_int(map.selected_trader).is_equal(0)
+	await assert_signal(map).is_emitted("trader_selected", [0])

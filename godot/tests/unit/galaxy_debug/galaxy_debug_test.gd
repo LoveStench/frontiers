@@ -31,7 +31,7 @@ func test_first_snapshot_fills_hash_and_seed() -> void:
 
 func test_first_snapshot_shows_rules_and_regions() -> void:
 	var view: GalaxyDebug = await _ready_view()
-	assert_str((view.get_node("%RulesSummary") as Label).text).is_equal("8 / 8 pass")
+	assert_str((view.get_node("%RulesSummary") as Label).text).is_equal("10 / 10 pass")
 	assert_str((view.get_node("%RegionsText") as Label).text).contains("home, central")
 	assert_str((view.get_node("%StatsLabel") as Label).text).starts_with("60 systems")
 
@@ -104,3 +104,19 @@ func test_view_fits_a_small_window_once_a_galaxy_is_shown() -> void:
 	assert_bool(needed.x <= 1280.0 and needed.y <= 720.0) \
 			.override_failure_message("view needs %s, more than 1280x720" % needed) \
 			.is_true()
+
+
+func test_economy_panels_fill_from_the_first_snapshot() -> void:
+	var view: GalaxyDebug = await _ready_view()
+	assert_str((view.get_node("%TradeLabel") as Label).text).starts_with("Galaxy trade today")
+	assert_str((view.get_node("%HealthText") as Label).text).contains("Worlds in shortage")
+	assert_str((view.get_node("%ShipTitle") as Label).text).is_equal("No ship selected")
+
+
+func test_selecting_a_system_shows_its_worlds_and_market() -> void:
+	var view: GalaxyDebug = await _ready_view()
+	(view.get_node("%GalaxyMap") as GalaxyMap).select(0)
+	await await_idle_frame()
+	assert_int((view.get_node("%WorldTabs") as Container).get_child_count()).is_greater(0)
+	assert_str((view.get_node("%MarketInfo") as Label).text).starts_with("Population")
+	assert_str((view.get_node("%MarketText") as RichTextLabel).text).contains("[table=4]")

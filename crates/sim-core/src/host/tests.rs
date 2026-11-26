@@ -197,7 +197,7 @@ fn host_bubble_save_load_restores_ship() {
 fn host_snapshot_carries_the_galaxy_and_its_checks() {
     let s = host().snapshot();
     assert_eq!(s.galaxy.systems.len(), 60);
-    assert_eq!(s.galaxy_checks.len(), 8);
+    assert_eq!(s.galaxy_checks.len(), 10);
     assert!(s.galaxy_checks.iter().all(|c| c.pass));
 }
 
@@ -210,4 +210,26 @@ fn host_snapshots_share_one_galaxy_until_a_new_game() {
     h.apply(Command::NewGame(seed))
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(!Arc::ptr_eq(&a.galaxy, &h.snapshot().galaxy));
+}
+
+#[test]
+fn host_snapshot_carries_markets_and_traders() {
+    let s = host().snapshot();
+    assert_eq!(s.economy.markets.len(), s.galaxy.worlds.len());
+    assert!(s.economy.traders.len() > 300);
+}
+
+#[test]
+fn host_economy_view_is_shared_within_an_hour() {
+    let h = host();
+    let (a, b) = (h.snapshot(), h.snapshot());
+    assert!(Arc::ptr_eq(&a.economy, &b.economy));
+}
+
+#[test]
+fn host_economy_view_changes_after_an_hour() {
+    let mut h = host();
+    let before = h.snapshot();
+    h.run_hours(1);
+    assert!(!Arc::ptr_eq(&before.economy, &h.snapshot().economy));
 }

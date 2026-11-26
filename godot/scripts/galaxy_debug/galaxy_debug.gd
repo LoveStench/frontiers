@@ -1,8 +1,8 @@
 class_name GalaxyDebug
 extends Control
-## Dev-only galaxy god view (Stage 5): the generated galaxy with its regions,
-## lanes, chokepoints and water worlds; a system inspector; the §14b rule
-## checks; and the run controls (clock, pause and speeds, seed, reroll,
+## Dev-only galaxy god view (Stages 5-6): the generated galaxy with its regions,
+## lanes, chokepoints, water worlds and trade ships; a system inspector with
+## each world's market; economy health; the §14b rule checks; and the run controls (clock, pause and speeds, seed, reroll,
 ## save/load, state hash). Shows sim output only; every rule lives in Rust
 ## behind SimBridge.
 
@@ -22,6 +22,12 @@ const SPEED_ACTIONS: Array[StringName] = [
 var _last_seed: String = ""
 var _galaxy_serial: int = -1
 var _galaxy: Dictionary = { }
+var _economy_serial: int = -1
+var _economy: Dictionary = { }
+var _goods: Array = []
+var _system: int = -1
+var _world: int = -1
+var _trader: int = -1
 var _first_snapshot_seen: bool = false
 var _bridge: SimBridge
 
@@ -54,6 +60,15 @@ func _ready() -> void:
 	%SaveButton.pressed.connect(_on_save_pressed)
 	%LoadButton.pressed.connect(_on_load_pressed)
 	_map.system_selected.connect(_show_system)
+	_map.trader_selected.connect(_show_trader)
+	%TradersCheck.toggled.connect(
+		func(on: bool) -> void:
+			_map.show_traders = on,
+	)
+	%ShortagesCheck.toggled.connect(
+		func(on: bool) -> void:
+			_map.show_shortages = on,
+	)
 	%RegionsCheck.toggled.connect(
 		func(on: bool) -> void:
 			_map.show_regions = on,
@@ -121,6 +136,9 @@ func _on_snapshot_changed() -> void:
 	if _bridge.galaxy_serial() != _galaxy_serial:
 		_galaxy_serial = _bridge.galaxy_serial()
 		_show_galaxy(_bridge.galaxy_state(), _bridge.galaxy_rules())
+	if _bridge.economy_serial() != _economy_serial:
+		_economy_serial = _bridge.economy_serial()
+		_show_economy(_bridge.economy_state())
 	if not _first_snapshot_seen:
 		_first_snapshot_seen = true
 		# The export smoke test runs with --verbose and looks for this line.
@@ -145,11 +163,28 @@ func _show_galaxy(galaxy: Dictionary, rules: Array) -> void:
 		lines.append("[color=%s]%s[/color]" % [colour, GalaxyDebugFormat.rule_line(rule)])
 	(%RulesText as RichTextLabel).text = "\n".join(lines)
 	%RegionsText.text = "\n".join(GalaxyDebugFormat.region_lines(galaxy))
+	_goods = _bridge.goods()
+	_economy_serial = -1
 	_show_system(-1)
+	_show_trader(-1)
+
+
+## Refreshes everything that shows markets or traders.
+func _show_economy(economy: Dictionary) -> void:
+	_economy = economy
+	_map.set_economy(economy)
+	%TradeLabel.text = GalaxyDebugFormat.trade_summary(economy)
+	%HealthText.text = "\n".join(GalaxyDebugFormat.health_lines(economy))
+	_show_market()
+	_show_trader(_trader)
 
 
 ## Fills the inspector for a system, or a hint when nothing is selected.
 func _show_system(system: int) -> void:
+	_system = system
+	_world = _first_world(system)
+	_fill_world_tabs()
+	_show_market()
 	if system < 0 or system >= _galaxy.get("systems", []).size():
 		%SystemName.text = "No system selected"
 		%SystemInfo.text = "Click a system on the map."
@@ -164,6 +199,76 @@ func _show_system(system: int) -> void:
 	var worlds: Array[String] = GalaxyDebugFormat.world_lines(system, _galaxy)
 	var lanes: Array[String] = GalaxyDebugFormat.lane_lines(system, _galaxy)
 	%SystemDetail.text = "Worlds\n%s\n\nLanes\n%s" % ["\n".join(worlds), "\n".join(lanes)]
+
+
+func _first_world(system: int) -> int:
+	var worlds: Array = _galaxy.get("worlds", [])
+	for w: int in worlds.size():
+		if worlds[w].get("system", -1) == system:
+			return w
+	return -1
+
+
+## One button per world in the selected system.
+func _fill_world_tabs() -> void:
+	var tabs: Container = %WorldTabs
+	for child: Node in tabs.get_children():
+		child.queue_free()
+	var worlds: Array = _galaxy.get("worlds", [])
+	for w: int in worlds.size():
+		if worlds[w].get("system", -1) != _system:
+			continue
+		var button: Button = Button.new()
+		button.text = GalaxyDebugFormat.world_label(w, _galaxy)
+		button.toggle_mode = true
+		button.button_pressed = w == _world
+		button.set_meta(&"world", w)
+		button.pressed.connect(_select_world.bind(w))
+		tabs.add_child(button)
+
+
+func _select_world(world: int) -> void:
+	_world = world
+	for child: Node in %WorldTabs.get_children():
+		var button: Button = child as Button
+		button.button_pressed = button.get_meta(&"world", -1) == world
+	_show_market()
+
+
+## The selected world's market table.
+func _show_market() -> void:
+	var markets: Array = _economy.get("markets", [])
+	if _world < 0 or _world >= markets.size():
+		%MarketInfo.text = ""
+		(%MarketText as RichTextLabel).text = ""
+		return
+	var market: Dictionary = markets[_world]
+	%MarketInfo.text = GalaxyDebugFormat.market_summary(market, _goods)
+	var cells: Array[String] = ["Good", "Stock", "Price", "Trend"]
+	for row: Dictionary in GalaxyDebugFormat.market_rows(market, _goods):
+		var name: String = row["name"] + (" · short" if row["short"] else "")
+		var colour: String = "#ff8a7a" if row["short"] else "#e6e8eb"
+		for cell: String in [name, str(row["stock"]), str(row["price"]), row["trend"]]:
+			cells.append("[color=%s]%s[/color]" % [colour, cell])
+	var body: String = "".join(
+		cells.map(
+			func(c: String) -> String:
+				return "[cell]%s[/cell]" % c,
+		)
+	)
+	(%MarketText as RichTextLabel).text = "[table=4]%s[/table]" % body
+
+
+## What the selected ship is doing, or a hint.
+func _show_trader(trader: int) -> void:
+	_trader = trader
+	var traders: Array = _economy.get("traders", [])
+	if trader < 0 or trader >= traders.size():
+		%ShipTitle.text = "No ship selected"
+		%ShipText.text = "Click a trade ship on the map."
+		return
+	%ShipTitle.text = GalaxyDebugFormat.trader_name(trader, traders[trader])
+	%ShipText.text = "\n".join(GalaxyDebugFormat.trader_lines(traders[trader], _galaxy, _goods))
 
 
 func _on_command_failed(message: String) -> void:

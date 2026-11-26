@@ -7,6 +7,7 @@
 //! game hour per real minute; with a bubble open x1 is real time (1:1,
 //! DESIGN.md §5e).
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use sim_data::Content;
@@ -16,6 +17,7 @@ use crate::bubble::Bubble;
 use crate::build_id::BuildId;
 use crate::combat::{self, Combat, CombatCommand};
 use crate::config::GenConfig;
+use crate::economy::view::EconomyView;
 use crate::event::{Event, EventId};
 use crate::galaxy::{Galaxy, RuleCheck};
 use crate::save::{self, SaveError};
@@ -123,6 +125,8 @@ pub struct Snapshot {
     pub galaxy: Arc<Galaxy>,
     /// The galaxy's §14b rule checks (for the dev god view).
     pub galaxy_checks: Arc<Vec<RuleCheck>>,
+    /// Markets and traders (shared; rebuilt at most once per game hour).
+    pub economy: Arc<EconomyView>,
     /// Every bubble ship, in bubble order (empty with no bubble).
     pub ships: Vec<ShipView>,
     pub combat: Option<CombatView>,
@@ -172,6 +176,8 @@ pub struct Host {
     next_event: EventId,
     /// The current galaxy's rule checks, worked out once per galaxy.
     galaxy_checks: Arc<Vec<RuleCheck>>,
+    /// The economy view and the game hour it was built at.
+    economy_view: RefCell<Option<(u64, Arc<EconomyView>)>>,
 }
 
 impl Host {
@@ -187,9 +193,10 @@ impl Host {
     }
 
     fn with_sim(sim: Sim, build: BuildId, content: Arc<Content>) -> Self {
-        let checks = sim.galaxy().check(sim.config(), &content.galaxy);
+        let checks = sim.galaxy().check(sim.config(), &content);
         Self {
             galaxy_checks: Arc::new(checks),
+            economy_view: RefCell::new(None),
             sim,
             build,
             content,
@@ -340,6 +347,7 @@ impl Host {
             seed: seed::encode(self.sim.config(), &self.build),
             galaxy: self.sim.galaxy_shared(),
             galaxy_checks: Arc::clone(&self.galaxy_checks),
+            economy: self.economy_view(),
             ships: self
                 .sim
                 .bubble()
@@ -351,6 +359,20 @@ impl Host {
             abstract_mode: self.sim.bubble().is_some_and(Bubble::is_abstract),
             boarding: self.sim.bubble().and_then(|b| b.boarding.clone()),
             ship_ticks: self.sim.bubble().map_or(0, Bubble::ship_ticks),
+        }
+    }
+
+    /// The economy view for the current game hour, building it if needed.
+    fn economy_view(&self) -> Arc<EconomyView> {
+        let hour = self.sim.clock().0 / crate::time::TICKS_PER_HOUR;
+        let mut cache = self.economy_view.borrow_mut();
+        match cache.as_ref() {
+            Some((h, view)) if *h == hour => Arc::clone(view),
+            _ => {
+                let view = Arc::new(EconomyView::of(self.sim.economy(), hour));
+                *cache = Some((hour, Arc::clone(&view)));
+                view
+            }
         }
     }
 

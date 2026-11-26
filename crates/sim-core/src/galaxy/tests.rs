@@ -4,10 +4,8 @@ use sim_data::Content;
 
 use super::*;
 
-fn content() -> GalaxyContent {
-    Content::embedded()
-        .unwrap_or_else(|e| panic!("{e:?}"))
-        .galaxy
+fn content() -> Content {
+    Content::embedded().unwrap_or_else(|e| panic!("{e:?}"))
 }
 
 fn galaxy(seed: u64) -> Galaxy {
@@ -217,6 +215,8 @@ fn rules_details_read_as_sentences() {
             "starter",
             "chokepoints",
             "water",
+            "gaps",
+            "supply",
             "lanes",
             "trips"
         ]

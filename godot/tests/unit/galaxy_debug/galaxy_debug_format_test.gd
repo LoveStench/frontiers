@@ -81,3 +81,103 @@ func test_galaxy_stats() -> void:
 	assert_str(GalaxyDebugFormat.galaxy_stats(_galaxy())).is_equal(
 		"3 systems · 3 worlds · 2 lanes · 3 tries"
 	)
+
+
+func _goods() -> Array:
+	return [
+		{ "id": "ore", "name": "Ore" },
+		{ "id": "food", "name": "Food" },
+		{ "id": "arms", "name": "Arms" },
+	]
+
+
+func _market() -> Dictionary:
+	return {
+		"people": 1_800_000,
+		"stock": [8420, 310, 0],
+		"prices": [11, 58, 90],
+		"trend": [-1, 1, 0],
+		"short": 0b010,
+		"makes": 0b001,
+		"uses": 0b010,
+	}
+
+
+func test_people_text_millions_and_thousands() -> void:
+	assert_str(GalaxyDebugFormat.people_text(1_800_000)).is_equal("1.8 M")
+	assert_str(GalaxyDebugFormat.people_text(350_000)).is_equal("350 k")
+
+
+func test_trend_text() -> void:
+	assert_str(GalaxyDebugFormat.trend_text(1)).is_equal("rising")
+	assert_str(GalaxyDebugFormat.trend_text(-1)).is_equal("falling")
+	assert_str(GalaxyDebugFormat.trend_text(0)).is_equal("steady")
+
+
+func test_market_rows_show_made_and_used_goods_only() -> void:
+	var rows: Array[Dictionary] = GalaxyDebugFormat.market_rows(_market(), _goods())
+	assert_int(rows.size()).is_equal(2)
+	assert_str(rows[0]["name"]).is_equal("Ore")
+	assert_str(rows[0]["trend"]).is_equal("falling")
+	assert_bool(rows[0]["short"]).is_false()
+	assert_bool(rows[1]["short"]).is_true()
+
+
+func test_market_summary_names_what_it_makes() -> void:
+	assert_str(GalaxyDebugFormat.market_summary(_market(), _goods())).is_equal(
+		"Population 1.8 M · makes ore"
+	)
+
+
+func test_health_lines() -> void:
+	var economy: Dictionary = {
+		"stats": {
+			"traded_yesterday": 82,
+			"peak_daily": 100,
+			"shortage_worlds": 23,
+			"worlds": 209,
+			"traders_idle": 12,
+			"traders": 400,
+		},
+	}
+	assert_array(GalaxyDebugFormat.health_lines(economy)).is_equal(
+		["Galaxy trade vs peak: 82%", "Worlds in shortage: 23 of 209", "Traders idle: 12 of 400"]
+	)
+
+
+func test_health_lines_before_any_trade() -> void:
+	assert_str(GalaxyDebugFormat.health_lines({ })[0]).is_equal("Galaxy trade vs peak: 0%")
+
+
+func test_trade_summary_counts_ships_under_way() -> void:
+	var economy: Dictionary = {
+		"stats": { "traded_yesterday": 41200 },
+		"traders": [{ "from": 1, "to": 2 }, { "from": 3, "to": 3 }],
+	}
+	assert_str(GalaxyDebugFormat.trade_summary(economy)).is_equal(
+		"Galaxy trade today: 41200 units · 1 ships under way"
+	)
+
+
+func test_trader_lines_carrying_with_a_remembered_price() -> void:
+	var trader: Dictionary = {
+		"from": 0,
+		"to": 2,
+		"dest": 2,
+		"cargo": { "good": 0, "qty": 400, "paid": 11, "seen_price": 27, "seen_day": 205 },
+	}
+	assert_array(GalaxyDebugFormat.trader_lines(trader, _galaxy(), _goods())).is_equal(
+		["Carrying 400 Ore to Brask", "Bought at 11, expects 27 (price seen day 205)"]
+	)
+
+
+func test_trader_lines_docked_and_empty() -> void:
+	var trader: Dictionary = { "from": 1, "to": 1, "dest": 1, "cargo": { } }
+	assert_array(GalaxyDebugFormat.trader_lines(trader, _galaxy(), _goods())).is_equal(
+		["Docked at Kessin"]
+	)
+
+
+func test_trader_name_bulk_is_a_freighter() -> void:
+	assert_str(GalaxyDebugFormat.trader_name(117, { "bulk": true })).is_equal("Freighter 117")
+	assert_str(GalaxyDebugFormat.trader_name(3, { })).is_equal("Trader 3")
