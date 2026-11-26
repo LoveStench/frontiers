@@ -90,7 +90,7 @@ A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged
 - I commit in small, reviewable commits on the stage branch. I do not push or merge to `main` unless asked. **The user signs off on everything that goes into `main`; the end of each stage is a playtest point**, so I hand over a playable or inspectable build and the stage's test results first. When the user says a stage is done, it is merged to `main` with a merge commit (no squash, no rebase), the branch is **kept** (not deleted), and `main` is tagged. This lets the user diff any stage branch against `main` when something regresses.
 - Before merging, `main` is checked against the golden-hash and parity tests.
 - **Pushing:** I push the stage branch at checkpoints (a finished feature, or when asking for review), not after every commit; commits stay small and go up in batches.
-- **CI** runs only after a merge into `main` (docs-only changes skipped) or by hand from the Actions tab. After each merge I wait for the run; if it fails, I fix it on the stage branch, merge again and re-run until both platforms are green. `main` is tagged only once CI is green.
+- **CI** runs automatically only after a merge into `main` (docs-only changes skipped), and by hand from the Actions tab. Before each merge I run it by hand on the stage branch (`gh workflow run CI --ref <branch>`), fix anything that fails and re-run until both platforms are green; then I merge, wait for the run on `main`, and fix and re-run the same way if it fails. `main` is tagged only once CI is green there.
 - One stage touches one concern; keep stages small enough to review and compare.
 
 ## Releases
@@ -106,4 +106,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 40). Build order approved (`docs/build-order.md`). Stage 0 merged (tag `stage-00`). Current: Stage 1 (determinism core and boundary) on `stage/01-determinism-core`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 40). Build order approved (`docs/build-order.md`). Stages 0-1 merged (tags `stage-00`, `stage-01`). Next: Stage 2 (ship sim), not started. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
