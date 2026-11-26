@@ -1,11 +1,13 @@
-//! Headless runner: batch runs and benchmarks of the sim. Seed sweeps
-//! (`sweep --seeds N --years N`) arrive with the galaxy sim.
+//! Headless runner: batch runs, galaxy generation sweeps and benchmarks of
+//! the sim. History sweeps (`sweep --seeds N --years N`) arrive with the
+//! economy (Stage 6).
 
 mod args;
 mod bench;
 mod bench_boarding;
 mod bench_combat;
 mod bench_ship;
+mod galaxy_gen;
 mod lint;
 
 use std::process::ExitCode;
@@ -17,6 +19,8 @@ use sim_core::{BuildId, Sim, seed};
 const USAGE: &str = "usage:
   headless-runner run   [--seed <string> | --seed-number <n>] [--years <n>]
   headless-runner bench [--seed-number <n>] [--years <n>]
+  headless-runner gen [--seed <string> | --seed-number <n>] [--systems <n>] [--regions <n>]
+  headless-runner gen-sweep [--seeds <n>] [--systems <n>] [--regions <n>]
   headless-runner bench-ship [--seconds <n>]
   headless-runner bench-combat [--fights <n>]
   headless-runner bench-boarding [--seconds <n>]
@@ -35,6 +39,8 @@ fn main() -> ExitCode {
     let result = match cli {
         Cli::Run(run_args) => run(&run_args),
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
+        Cli::Gen(gen_args) => galaxy_gen::gen_one(&gen_args, &build()),
+        Cli::GenSweep(sweep_args) => galaxy_gen::sweep(&sweep_args),
         Cli::BenchShip { seconds } => bench_ship::bench_ship(seconds),
         Cli::BenchCombat { fights } => bench_combat::bench_combat(fights),
         Cli::BenchBoarding { seconds } => bench_boarding::bench_boarding(seconds),
@@ -61,7 +67,8 @@ fn build() -> BuildId {
 fn run(run_args: &RunArgs) -> Result<(), String> {
     let build = build();
     let config = run_args.config(&build)?;
-    let mut sim = Sim::new(config).map_err(|e| e.to_string())?;
+    let content = sim_data::Content::embedded().map_err(|e| format!("{e:?}"))?;
+    let mut sim = Sim::new(config, &content).map_err(|e| e.to_string())?;
     sim.step_hours(run_args.years * HOURS_PER_YEAR);
     println!("seed   {}", seed::encode(&config, &build));
     println!("years  {}", run_args.years);

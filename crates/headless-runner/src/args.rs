@@ -40,11 +40,49 @@ impl RunArgs {
     }
 }
 
+/// Overrides for the galaxy's shape (`--systems`, `--regions`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Shape {
+    pub systems: Option<u16>,
+    pub regions: Option<u8>,
+}
+
+impl Shape {
+    /// `config` with any overrides applied.
+    #[must_use]
+    pub fn apply(self, config: GenConfig) -> GenConfig {
+        GenConfig {
+            systems: self.systems.unwrap_or(config.systems),
+            regions: self.regions.unwrap_or(config.regions),
+            ..config
+        }
+    }
+}
+
+/// Options for `gen`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GenArgs {
+    pub run: RunArgs,
+    pub shape: Shape,
+}
+
+/// Options for `gen-sweep`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SweepArgs {
+    pub seeds: u64,
+    pub shape: Shape,
+}
+
+/// Seeds `gen-sweep` generates when `--seeds` is not given.
+pub const DEFAULT_SWEEP_SEEDS: u64 = 100;
+
 /// A parsed command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cli {
     Run(RunArgs),
     Bench(RunArgs),
+    Gen(GenArgs),
+    GenSweep(SweepArgs),
     /// Benchmark the ship sim for this many game seconds.
     BenchShip {
         seconds: u64,
@@ -75,6 +113,8 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     match command.as_str() {
         "run" => parse_run_args(rest).map(Cli::Run),
         "bench" => parse_run_args(rest).map(Cli::Bench),
+        "gen" => parse_gen(rest),
+        "gen-sweep" => parse_gen_sweep(rest),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
         "bench-boarding" => {
@@ -140,6 +180,43 @@ fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
         fights = number(flag, value)?;
     }
     Ok(Cli::BenchCombat { fights })
+}
+
+fn parse_gen(args: &[String]) -> Result<Cli, String> {
+    let mut out = GenArgs::default();
+    for (flag, value) in pairs(args, &["--seed", "--seed-number", "--systems", "--regions"])? {
+        match flag {
+            "--seed" => out.run.seed = SeedSource::String(value.to_owned()),
+            "--seed-number" => out.run.seed = SeedSource::Number(number(flag, value)?),
+            _ => shape_flag(&mut out.shape, flag, value)?,
+        }
+    }
+    Ok(Cli::Gen(out))
+}
+
+fn parse_gen_sweep(args: &[String]) -> Result<Cli, String> {
+    let mut out = SweepArgs {
+        seeds: DEFAULT_SWEEP_SEEDS,
+        shape: Shape::default(),
+    };
+    for (flag, value) in pairs(args, &["--seeds", "--systems", "--regions"])? {
+        match flag {
+            "--seeds" => out.seeds = number(flag, value)?,
+            _ => shape_flag(&mut out.shape, flag, value)?,
+        }
+    }
+    Ok(Cli::GenSweep(out))
+}
+
+fn shape_flag(shape: &mut Shape, flag: &str, value: &str) -> Result<(), String> {
+    let n = number(flag, value)?;
+    let too_big = || format!("`{flag}` is too large: {n}");
+    if flag == "--systems" {
+        shape.systems = Some(u16::try_from(n).map_err(|_| too_big())?);
+    } else {
+        shape.regions = Some(u8::try_from(n).map_err(|_| too_big())?);
+    }
+    Ok(())
 }
 
 fn parse_lint(args: &[String]) -> Result<Cli, String> {
@@ -244,6 +321,54 @@ mod tests {
     #[test]
     fn parse_bench_ship_unknown_flag_is_error() {
         assert!(parse(&args(&["bench-ship", "--years", "1"])).is_err());
+    }
+
+    #[test]
+    fn parse_gen_with_shape() {
+        let expected = GenArgs {
+            run: RunArgs {
+                seed: SeedSource::Number(4),
+                ..RunArgs::default()
+            },
+            shape: Shape {
+                systems: Some(40),
+                regions: Some(5),
+            },
+        };
+        let parsed = parse(&args(&[
+            "gen",
+            "--seed-number",
+            "4",
+            "--systems",
+            "40",
+            "--regions",
+            "5",
+        ]));
+        assert_eq!(parsed, Ok(Cli::Gen(expected)));
+    }
+
+    #[test]
+    fn parse_gen_sweep_defaults_to_100_seeds() {
+        let expected = SweepArgs {
+            seeds: 100,
+            shape: Shape::default(),
+        };
+        assert_eq!(parse(&args(&["gen-sweep"])), Ok(Cli::GenSweep(expected)));
+    }
+
+    #[test]
+    fn parse_gen_huge_regions_is_error() {
+        assert!(parse(&args(&["gen", "--regions", "300"])).is_err());
+    }
+
+    #[test]
+    fn shape_apply_keeps_seed_and_overrides_counts() {
+        let shape = Shape {
+            systems: Some(90),
+            regions: None,
+        };
+        let c = shape.apply(GenConfig::with_seed(3));
+        assert_eq!((c.seed, c.systems, c.regions), (3, 90, 6));
     }
 
     #[test]

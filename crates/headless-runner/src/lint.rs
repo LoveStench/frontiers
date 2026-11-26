@@ -9,10 +9,11 @@ pub fn lint(dir: &str) -> Result<(), String> {
     match Content::from_dir(Path::new(dir)) {
         Ok(content) => {
             println!(
-                "lint: OK ({} ships, {} system kinds, {} scenarios)",
+                "lint: OK ({} ships, {} system kinds, {} scenarios, {} world types)",
                 content.ships.len(),
                 content.systems.len(),
-                content.scenarios.len()
+                content.scenarios.len(),
+                content.galaxy.world_types.len()
             );
             Ok(())
         }
