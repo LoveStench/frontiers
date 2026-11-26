@@ -118,6 +118,45 @@ Why this size:
 - **Depth:** **simple one- or two-step chains** between related goods. **Revisit later**; multi-step supply chains could be an interesting expansion.
 - **Perishables:** food, medicine, live fauna and specimens spoil or need special handling, plus hot, radioactive and pressurised cargo (§6). **Not absurdly punishing.**
 
+### 5b-3. Economy simulation (Stage 6) [DECIDED]
+All of it is integers and data in `data/economy/`; `headless-runner sweep` checks it over many seeds.
+
+**Goods:** the 19 core goods from the list above. Exotic and illicit goods arrive with the factions that make them.
+
+**Worlds**
+- **Population** is drawn from a range set by the world's type.
+- Per million people per day, each type **makes** outputs and **needs** inputs. It also **wants** some goods, which it consumes when it can get them but which hurt nothing when missing. Everyone eats and drinks.
+- **Effects of shortage:** a short industry input cuts output, but never below 60%. Only food and water decide whether the population grows or shrinks (slowly; about +1%/year when fed).
+
+**Markets**
+- A world wants 45 days of its own use in stock.
+- **Price** = base × wanted stock ÷ stock, between 25% and 400% of base. A good the world *needs* can climb to 1000% when short, so shortages of essentials pay traders to fix them.
+- A trade is priced at the stock halfway through it, so a big trade moves the price against the trader.
+- A world sells only stock **above** what it wants to hold, never what it needs.
+- These are the same rules the player will use (§16 item 4).
+
+**Traders**
+- There are about **400** (67 per 10 systems). Half are **bulk freighters** that carry only common goods, in a 1500-unit hold, so cheap essentials move even when dearer goods pay more per trip.
+- **What a trader knows** (beliefs only, §16 item 3): it plans from its own memory of the markets it has docked at, which is the first piece of the belief store. Each memory holds stock, wanted stock and which goods the market needs.
+- **Planning:** it assumes each remembered market has kept consuming since it was seen, and estimates the price on arrival with the public price rule. Old sightings are trusted less (2% a day, never below 50%).
+- **Options**, each scored as profit per hour of the whole trip:
+  - buy here and carry to the best remembered buyer;
+  - head empty to a remembered glut when nothing here is worth buying;
+  - explore a random neighbour (10% of the time, or when nothing is known).
+
+**Generation additions**
+- **Starting gaps:** each region loses the important good it has fewest producers of.
+- **Supply rule:** the galaxy must make at least 125% of every need at mid-range populations.
+- That makes 10 rules.
+
+**Sweep criteria** (§4 criterion 1), measured over 50 years:
+- no population collapse;
+- galaxy trade never below 30% of the highest **30-day** trade reached so far, after a month's warm-up (weekly totals are too lumpy with 1500-unit loads);
+- shortages still starting after year one.
+
+**Result:** 100 of 100 seeds pass.
+
+**Cost:** about 72 µs per game hour for the whole economy. On the throttled profile the sim reaches 14,869 hours/s against the 14,600 budget, which passes but without the 1.3× reference-CPU margin (see `docs/performance.md`).
 ## 5c. Reputation, alignment & news [DECIDED unless tagged]
 
 ### Pipeline
@@ -606,6 +645,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 48 — Stage 6 economy pinned (§5b-3): integer markets with a need ceiling, worlds sell only surplus, production and population rules, about 400 traders (half bulk freighters) planning from their own sightings with arrival estimates and fetch runs, starting gaps and the supply rule, sweep criteria.
 - Draft 47 — Stage 5 galaxy generator pinned (§14b): seed shape (60–120 systems, 5–6 regions), region roles, corridors through no-man's-land, measured chokepoints, world and water placement, the rule checks and rerolls.
 - Draft 46 — Stage 4 boarding rules pinned (§9b): officer kit and suit, hitscan shots that can cut conduits, doors locking without power, enemy behaviour and the engineer, surrender on the captain's death.
 - Draft 45 — Boarding runs in Rust at 60 Hz with per-frame inputs; Stage 4 covers attacking only (§9b).

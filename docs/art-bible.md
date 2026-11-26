@@ -52,3 +52,4 @@ What a final version needs:
 - **Lanes:** lines that show travel time at a glance (length plus a label or tick marks), with a highlighted state for a planned route.
 - **World type icons:** industrial, agricultural, mining, water, hub/station, wasteland, small enough to sit in a row under a system.
 - **Labels:** system and region names that stay legible when zoomed out and do not collide.
+- **Trade ships (Stage 6):** placeholder small triangles along lanes pointing the way they travel (general traders light, bulk freighters grey, selected yellow), and a red ring on systems with a shortage. A final version needs ship icons by role (freighter, trader, later warships), readable at map zoom, and a shortage marker that does not rely on red alone.
