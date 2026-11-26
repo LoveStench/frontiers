@@ -13,7 +13,7 @@ use sim_data::Content;
 
 const SEED: u64 = 0x00F0_57E1_2026_0002;
 const MINUTES: u64 = 10;
-const GOLDEN_SHIP_HASH: u64 = 0x757A_20D1_26FE_5763;
+const GOLDEN_SHIP_HASH: u64 = 0x584B_E52E_1250_C06D;
 
 fn zone_of(sim: &Sim, room: &str) -> usize {
     let layout = sim.ship(0).unwrap_or_else(|| panic!("no bubble")).layout();
@@ -24,7 +24,7 @@ fn zone_of(sim: &Sim, room: &str) -> usize {
 #[test]
 fn golden_ship_hash_ten_minutes_matches_pinned_value() {
     let content = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
-    let mut sim = Sim::new(GenConfig::with_seed(SEED)).unwrap_or_else(|e| panic!("{e}"));
+    let mut sim = Sim::new(GenConfig::with_seed(SEED), &content).unwrap_or_else(|e| panic!("{e}"));
     let ship =
         Ship::from_scenario(&content, "skiff_debug", SEED, 0).unwrap_or_else(|e| panic!("{e}"));
     sim.open_bubble(ship);

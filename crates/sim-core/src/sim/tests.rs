@@ -1,23 +1,27 @@
 use super::*;
 use crate::ship::Ship;
 use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR};
+use sim_data::Content;
+
+fn content() -> Content {
+    Content::embedded().unwrap_or_else(|e| panic!("{e:?}"))
+}
 
 fn sim(seed: u64) -> Sim {
-    Sim::new(GenConfig::with_seed(seed)).unwrap_or_else(|e| panic!("{e}"))
+    Sim::new(GenConfig::with_seed(seed), &content()).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn skiff() -> Ship {
-    let content = sim_data::Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
-    Ship::from_scenario(&content, "skiff_debug", 1, 0).unwrap_or_else(|e| panic!("{e}"))
+    Ship::from_scenario(&content(), "skiff_debug", 1, 0).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
 fn sim_new_invalid_config_is_refused() {
     let config = GenConfig {
-        drifters: 0,
+        systems: 0,
         ..GenConfig::with_seed(1)
     };
-    assert!(Sim::new(config).is_err());
+    assert!(Sim::new(config, &content()).is_err());
 }
 
 #[test]
@@ -28,10 +32,21 @@ fn sim_step_hour_advances_clock_one_hour() {
 }
 
 #[test]
-fn sim_daily_step_runs_once_per_day() {
+fn sim_new_generates_the_galaxy_and_logs_it() {
+    let s = sim(1);
+    assert_eq!(s.galaxy().systems.len(), 60);
+    assert!(matches!(
+        s.log().since(crate::event::EventId(0))[0].kind,
+        EventKind::GalaxyGenerated { systems: 60, .. }
+    ));
+}
+
+#[test]
+fn sim_step_days_leaves_galaxy_unchanged() {
     let mut s = sim(1);
+    let before = s.galaxy().clone();
     s.step_hours(HOURS_PER_DAY * 2 + 5);
-    assert_eq!(s.world().days(), 2);
+    assert_eq!(s.galaxy(), &before);
 }
 
 #[test]
@@ -59,7 +74,7 @@ fn sim_zero_hours_changes_nothing() {
 }
 
 #[test]
-fn sim_bubble_hour_by_ticks_matches_jump_for_world() {
+fn sim_bubble_hour_by_ticks_matches_jump_for_galaxy() {
     let mut jumped = sim(3);
     jumped.step_hours(2);
     let mut ticked = sim(3);
@@ -67,7 +82,7 @@ fn sim_bubble_hour_by_ticks_matches_jump_for_world() {
     ticked.step_hours(2);
     ticked.close_bubble();
     assert_eq!(ticked.clock(), jumped.clock());
-    assert_eq!(ticked.world(), jumped.world());
+    assert_eq!(ticked.galaxy(), jumped.galaxy());
 }
 
 #[test]

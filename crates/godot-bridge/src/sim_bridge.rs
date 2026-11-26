@@ -462,8 +462,8 @@ impl SimBridge {
     }
 }
 
-/// `{id, tick, day, hour, kind, ...}`. Toy kinds: `"met"` adds `a`, `b`;
-/// `"border"` adds `drifter`, `eastward`. Ship kinds add the index they name
+/// `{id, tick, day, hour, kind, ...}`. `"galaxy_generated"` adds `systems` and
+/// `attempts`. Ship kinds add the index they name
 /// (`zone`, `door`, `conduit`, `system` or `crew`) and, where one applies,
 /// `value`. Wording is left to the UI.
 fn event_to_dict(event: &Event) -> VarDictionary {
@@ -475,15 +475,10 @@ fn event_to_dict(event: &Event) -> VarDictionary {
         "hour" => to_i64(hours % HOURS_PER_DAY),
     };
     match event.kind {
-        EventKind::DriftersMet { a, b } => {
-            dict.set("kind", "met");
-            dict.set("a", i64::from(a));
-            dict.set("b", i64::from(b));
-        }
-        EventKind::BorderCrossed { drifter, eastward } => {
-            dict.set("kind", "border");
-            dict.set("drifter", i64::from(drifter));
-            dict.set("eastward", eastward);
+        EventKind::GalaxyGenerated { systems, attempts } => {
+            dict.set("kind", "galaxy_generated");
+            dict.set("systems", i64::from(systems));
+            dict.set("attempts", i64::from(attempts));
         }
         ref ship => {
             let (kind, ship, key, index, value) = ship_event_parts(ship);

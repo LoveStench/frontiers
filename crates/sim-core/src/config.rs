@@ -2,43 +2,46 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Smallest and largest allowed values, so a seed can never describe a broken galaxy.
-pub const DRIFTERS_RANGE: std::ops::RangeInclusive<u16> = 1..=1024;
-/// Grid side length range for the toy sim.
-pub const GRID_RANGE: std::ops::RangeInclusive<u16> = 4..=1024;
+/// Smallest and largest allowed values, so a seed can never describe a broken
+/// galaxy. Below 60 systems the galaxy is too small for §5e's 5-day trips
+/// between region capitals; `headless-runner gen-sweep` checks the range.
+pub const SYSTEMS_RANGE: std::ops::RangeInclusive<u16> = 60..=120;
+/// Region count range (§14b: 5–6 regions).
+pub const REGIONS_RANGE: std::ops::RangeInclusive<u8> = 5..=6;
 
-/// Generation config for a new run. Stage 1: the toy sim's parameters.
+/// Generation config for a new run (DESIGN.md §14b). Tuning lives in
+/// `data/galaxy/`; the seed carries only these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GenConfig {
     /// Root of every random stream in the run.
     pub seed: u64,
-    /// Number of toy drifters.
-    pub drifters: u16,
-    /// Side length of the toy grid.
-    pub grid: u16,
+    /// Star systems in the galaxy.
+    pub systems: u16,
+    /// Regions (three major-power homes, a starter region and independents).
+    pub regions: u8,
 }
 
 /// Why a config was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigError {
-    DriftersOutOfRange(u16),
-    GridOutOfRange(u16),
+    SystemsOutOfRange(u16),
+    RegionsOutOfRange(u8),
 }
 
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConfigError::DriftersOutOfRange(n) => write!(
+            ConfigError::SystemsOutOfRange(n) => write!(
                 f,
-                "drifter count {n} is outside {}..={}",
-                DRIFTERS_RANGE.start(),
-                DRIFTERS_RANGE.end()
+                "system count {n} is outside {}..={}",
+                SYSTEMS_RANGE.start(),
+                SYSTEMS_RANGE.end()
             ),
-            ConfigError::GridOutOfRange(n) => write!(
+            ConfigError::RegionsOutOfRange(n) => write!(
                 f,
-                "grid size {n} is outside {}..={}",
-                GRID_RANGE.start(),
-                GRID_RANGE.end()
+                "region count {n} is outside {}..={}",
+                REGIONS_RANGE.start(),
+                REGIONS_RANGE.end()
             ),
         }
     }
@@ -47,23 +50,23 @@ impl std::fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl GenConfig {
-    /// The default toy config for a given seed.
+    /// The default galaxy (§5: ~60 systems; §14b: 6 regions) for a seed.
     #[must_use]
     pub fn with_seed(seed: u64) -> Self {
         Self {
             seed,
-            drifters: 48,
-            grid: 64,
+            systems: 60,
+            regions: 6,
         }
     }
 
     /// Checks every field is in range.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        if !DRIFTERS_RANGE.contains(&self.drifters) {
-            return Err(ConfigError::DriftersOutOfRange(self.drifters));
+        if !SYSTEMS_RANGE.contains(&self.systems) {
+            return Err(ConfigError::SystemsOutOfRange(self.systems));
         }
-        if !GRID_RANGE.contains(&self.grid) {
-            return Err(ConfigError::GridOutOfRange(self.grid));
+        if !REGIONS_RANGE.contains(&self.regions) {
+            return Err(ConfigError::RegionsOutOfRange(self.regions));
         }
         Ok(())
     }
@@ -79,30 +82,41 @@ mod tests {
     }
 
     #[test]
-    fn gen_config_zero_drifters_is_refused() {
+    fn gen_config_59_systems_is_refused() {
         let c = GenConfig {
-            drifters: 0,
+            systems: 59,
             ..GenConfig::with_seed(1)
         };
-        assert_eq!(c.validate(), Err(ConfigError::DriftersOutOfRange(0)));
+        assert_eq!(c.validate(), Err(ConfigError::SystemsOutOfRange(59)));
     }
 
     #[test]
-    fn gen_config_huge_grid_is_refused() {
+    fn gen_config_huge_system_count_is_refused() {
         let c = GenConfig {
-            grid: u16::MAX,
+            systems: u16::MAX,
             ..GenConfig::with_seed(1)
         };
-        assert_eq!(c.validate(), Err(ConfigError::GridOutOfRange(u16::MAX)));
+        assert_eq!(c.validate(), Err(ConfigError::SystemsOutOfRange(u16::MAX)));
+    }
+
+    #[test]
+    fn gen_config_four_regions_is_refused() {
+        let c = GenConfig {
+            regions: 4,
+            ..GenConfig::with_seed(1)
+        };
+        assert_eq!(c.validate(), Err(ConfigError::RegionsOutOfRange(4)));
     }
 
     #[test]
     fn gen_config_edges_are_accepted() {
-        let c = GenConfig {
-            seed: u64::MAX,
-            drifters: *DRIFTERS_RANGE.end(),
-            grid: *GRID_RANGE.start(),
-        };
-        assert_eq!(c.validate(), Ok(()));
+        for (systems, regions) in [(60, 5), (120, 6)] {
+            let c = GenConfig {
+                seed: u64::MAX,
+                systems,
+                regions,
+            };
+            assert_eq!(c.validate(), Ok(()));
+        }
     }
 }

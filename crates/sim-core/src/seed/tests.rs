@@ -18,8 +18,8 @@ fn seed_round_trip_gives_same_config() {
 fn seed_round_trip_extreme_values() {
     let c = GenConfig {
         seed: u64::MAX,
-        drifters: 1024,
-        grid: 4,
+        systems: 120,
+        regions: 5,
     };
     assert_eq!(decode(&encode(&c, &build()), &build()), Ok(c));
 }
@@ -73,6 +73,37 @@ fn seed_other_content_is_refused() {
 }
 
 #[test]
+fn seed_old_format_is_refused_clearly() {
+    let s = encode(&config(), &build());
+    let body = s[..s.len() - 3].replacen("F2-", "F1-", 1);
+    let old = format!("{body}-{}", checksum(&body));
+    assert_eq!(
+        decode(&old, &build()),
+        Err(SeedError::UnknownFormat("F1".to_owned()))
+    );
+}
+
+#[test]
+fn seed_spare_byte_set_is_malformed() {
+    let mut bytes = config_bytes(&config());
+    bytes[11] = 1;
+    let groups: Vec<String> = to_base32(&bytes)
+        .as_bytes()
+        .chunks(GROUP)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect();
+    let b = build();
+    let body = format!(
+        "{SEED_FORMAT}-{}-{:08X}-{}",
+        b.version,
+        b.short_content_hash(),
+        groups.join("-")
+    );
+    let seed = format!("{body}-{}", checksum(&body));
+    assert_eq!(decode(&seed, &b), Err(SeedError::Malformed));
+}
+
+#[test]
 fn seed_garbage_is_malformed() {
     assert_eq!(decode("hello", &build()), Err(SeedError::Malformed));
 }
@@ -85,7 +116,7 @@ fn seed_empty_is_malformed() {
 #[test]
 fn seed_invalid_config_is_refused() {
     let c = GenConfig {
-        drifters: 0,
+        systems: 0,
         ..config()
     };
     assert!(matches!(

@@ -174,7 +174,8 @@ impl Host {
         build: BuildId,
         content: Arc<Content>,
     ) -> Result<Self, HostError> {
-        let sim = Sim::new(config).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
+        let sim =
+            Sim::new(config, &content).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
         Ok(Self::with_sim(sim, build, content))
     }
 
@@ -215,7 +216,8 @@ impl Host {
             Command::SetSpeed(speed) => self.speed = speed,
             Command::NewGame(seed_string) => {
                 let config = seed::decode(&seed_string, &self.build).map_err(HostError::Seed)?;
-                let sim = Sim::new(config).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
+                let sim = Sim::new(config, &self.content)
+                    .map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
                 self.replace_sim(sim);
             }
             Command::Load(bytes) => {

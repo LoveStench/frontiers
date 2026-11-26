@@ -117,16 +117,8 @@ fn host_bad_save_is_refused() {
 
 #[test]
 fn host_take_new_events_returns_each_event_once() {
-    let mut h = Host::new(
-        GenConfig {
-            seed: 1,
-            drifters: 64,
-            grid: 4,
-        },
-        BuildId::current(0),
-        content(),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
+    let mut h = Host::new(GenConfig::with_seed(1), BuildId::current(0), content())
+        .unwrap_or_else(|e| panic!("{e}"));
     h.run_hours(5);
     let first = h.take_new_events();
     assert!(!first.is_empty());

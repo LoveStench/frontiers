@@ -3,40 +3,51 @@
 //!
 //! One clock (DESIGN.md §16): with no bubble the sim jumps a whole hour per
 //! step; with a bubble open it steps one tick (1/20 s) at a time, and the
-//! hourly and daily steps still run when the clock crosses their boundaries.
+//! galaxy's hourly and daily steps (the economy from Stage 6) will run when the
+//! clock crosses their boundaries. Nothing in the galaxy moves yet.
 
 use serde::{Deserialize, Serialize};
+use sim_data::Content;
 
 use crate::boarding::OfficerInput;
 use crate::bubble::Bubble;
 use crate::combat::CombatCommand;
 use crate::config::{ConfigError, GenConfig};
 use crate::event::{EventKind, EventLog};
+use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{TICKS_PER_HOUR, Tick};
-use crate::toy::ToyWorld;
 
 /// The whole simulated state of a run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sim {
     config: GenConfig,
     clock: Tick,
-    world: ToyWorld,
+    galaxy: Galaxy,
     log: EventLog,
     /// The ship running in full fidelity, if any (the player's bubble).
     bubble: Option<Bubble>,
 }
 
 impl Sim {
-    /// Generates a new run from a config.
-    pub fn new(config: GenConfig) -> Result<Self, ConfigError> {
+    /// Generates a new run from a config and the content's galaxy data.
+    pub fn new(config: GenConfig, content: &Content) -> Result<Self, ConfigError> {
         config.validate()?;
+        let galaxy = Galaxy::generate(&config, &content.galaxy);
+        let mut log = EventLog::default();
+        log.push(
+            Tick::ZERO,
+            EventKind::GalaxyGenerated {
+                systems: config.systems,
+                attempts: galaxy.attempts,
+            },
+        );
         Ok(Self {
             config,
             clock: Tick::ZERO,
-            world: ToyWorld::generate(&config),
-            log: EventLog::default(),
+            galaxy,
+            log,
             bubble: None,
         })
     }
@@ -59,10 +70,10 @@ impl Sim {
         &self.log
     }
 
-    /// The toy world (read-only).
+    /// The galaxy (read-only).
     #[must_use]
-    pub fn world(&self) -> &ToyWorld {
-        &self.world
+    pub fn galaxy(&self) -> &Galaxy {
+        &self.galaxy
     }
 
     /// The bubble, if one is open.
@@ -169,10 +180,8 @@ impl Sim {
             bubble.tick(&mut events);
             self.log_all(events);
         }
-        if self.clock.is_hour_boundary() {
-            self.strategic_step();
-        }
     }
+
     /// Advances `ticks` ticks.
     pub fn step_ticks(&mut self, ticks: u64) {
         for _ in 0..ticks {
@@ -187,14 +196,6 @@ impl Sim {
             self.step_ticks(TICKS_PER_HOUR - self.clock.0 % TICKS_PER_HOUR);
         } else {
             self.clock = Tick((self.clock.0 / TICKS_PER_HOUR + 1).saturating_mul(TICKS_PER_HOUR));
-            self.strategic_step();
-        }
-    }
-
-    fn strategic_step(&mut self) {
-        self.world.step_hour(self.clock, &mut self.log);
-        if self.clock.is_day_boundary() {
-            self.world.step_day();
         }
     }
 
@@ -210,10 +211,10 @@ impl Sim {
     pub fn state_hash(&self) -> u64 {
         let mut h = StateHasher::new();
         h.write_u64(self.config.seed);
-        h.write_u64(u64::from(self.config.drifters));
-        h.write_u64(u64::from(self.config.grid));
+        h.write_u64(u64::from(self.config.systems));
+        h.write_u64(u64::from(self.config.regions));
         h.write_u64(self.clock.0);
-        self.world.hash_into(&mut h);
+        self.galaxy.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {

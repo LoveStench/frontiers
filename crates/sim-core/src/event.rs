@@ -16,15 +16,10 @@ pub struct EventId(pub u64);
 /// (0 is the first ship opened); their other indices refer to that ship's layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
-    /// Two drifters ended an hour on the same cell (toy world).
-    DriftersMet {
-        a: u32,
-        b: u32,
-    },
-    /// A drifter crossed the border line in the middle of the grid (toy world).
-    BorderCrossed {
-        drifter: u32,
-        eastward: bool,
+    /// A new galaxy was generated (the first event of every run).
+    GalaxyGenerated {
+        systems: u16,
+        attempts: u32,
     },
     BubbleOpened,
     BubbleClosed,
@@ -148,8 +143,8 @@ impl EventKind {
             return f;
         }
         let (code, ship, a, b): (u64, u8, u64, u64) = match *self {
-            E::DriftersMet { a, b } => (1, 0, a.into(), b.into()),
-            E::BorderCrossed { drifter, eastward } => (2, 0, drifter.into(), eastward.into()),
+            // Codes 1 and 2 were the Stage 1 toy world's events; retired.
+            E::GalaxyGenerated { systems, attempts } => (36, 0, systems.into(), attempts.into()),
             E::BubbleOpened => (3, 0, 0, 0),
             E::BubbleClosed => (4, 0, 0, 0),
             E::Breached {
@@ -296,7 +291,10 @@ mod tests {
     use super::*;
 
     fn met() -> EventKind {
-        EventKind::DriftersMet { a: 1, b: 2 }
+        EventKind::GalaxyGenerated {
+            systems: 60,
+            attempts: 1,
+        }
     }
 
     #[test]
@@ -329,7 +327,13 @@ mod tests {
         let mut a = EventLog::default();
         let mut b = EventLog::default();
         a.push(Tick::ZERO, met());
-        b.push(Tick::ZERO, EventKind::DriftersMet { a: 1, b: 3 });
+        b.push(
+            Tick::ZERO,
+            EventKind::GalaxyGenerated {
+                systems: 60,
+                attempts: 2,
+            },
+        );
         assert_ne!(a.digest, b.digest);
     }
 
