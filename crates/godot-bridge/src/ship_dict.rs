@@ -2,7 +2,7 @@
 //! Positions are in tiles; the UI scales them. Holds no game rules.
 
 use godot::prelude::*;
-use sim_core::ship::layout::Layout;
+use sim_core::ship::layout::{Layout, WeaponArc};
 use sim_core::ship::view::{CrewView, ShipView, ZoneView};
 use sim_core::ship::{DoorState, Order};
 use sim_data::systems::{Category, Role};
@@ -45,6 +45,7 @@ pub fn layout(layout: &Layout) -> VarDictionary {
         "rooms" => &list(&layout.rooms, |r| vdict! {
             "id" => r.id.as_str(), "label" => r.label.as_str(), "kind" => r.kind.as_str(),
             "rect" => rect(r.rect), "zones" => &r.zones.iter().map(|z| int(*z)).collect::<PackedInt64Array>().to_variant(),
+            "hp_max" => r.hp_max,
         }),
         "zones" => &list(&layout.zones, |z| vdict! { "room" => int(z.room), "rect" => rect(z.rect) }),
         "doors" => &list(&layout.doors, |d| vdict! {
@@ -59,6 +60,7 @@ pub fn layout(layout: &Layout) -> VarDictionary {
             "id" => s.id.as_str(), "kind" => s.kind.as_str(), "category" => category_name(s.def.category),
             "room" => int(s.room), "zone" => int(s.zone), "pos" => v2(s.pos),
             "priority" => i64::from(s.def.priority), "post" => s.def.post.map_or("", role_name),
+            "health" => s.def.health, "arc" => s.arc.map_or("", arc_name),
         }),
     }
 }
@@ -71,9 +73,11 @@ pub fn state(view: &ShipView) -> VarDictionary {
         "doors" => &view.doors.iter().map(|d| door_code(*d)).collect::<PackedInt64Array>().to_variant(),
         "conduits" => &list(&view.conduits, |c| vdict! { "intact" => c.intact, "breaker" => c.breaker_closed }),
         "systems" => &list(&view.systems, |s| vdict! {
-            "powered" => s.powered, "tripped" => s.tripped, "manned" => s.manned,
+            "powered" => s.powered, "tripped" => s.tripped, "manned" => s.manned, "health" => s.health,
         }),
         "crew" => &list(&view.crew, crew),
+        "room_hp" => &view.room_hp.iter().copied().collect::<PackedFloat64Array>().to_variant(),
+        "hull" => view.hull,
         "battery_j" => view.battery_j,
         "battery_capacity_j" => view.battery_capacity_j,
     }
@@ -124,6 +128,7 @@ pub fn order_parts(order: Order) -> (&'static str, i64) {
         Order::ManPost(s) => ("man_post", int(s)),
         Order::FightFire(z) => ("fight_fire", int(z)),
         Order::PatchBreach(z) => ("patch_breach", int(z)),
+        Order::Repair(s) => ("repair", int(s)),
     }
 }
 
@@ -137,6 +142,7 @@ pub fn order_from_parts(name: &str, target: i64) -> Option<Order> {
         "man_post" => t.map(Order::ManPost),
         "fight_fire" => t.map(Order::FightFire),
         "patch_breach" => t.map(Order::PatchBreach),
+        "repair" => t.map(Order::Repair),
         _ => None,
     }
 }
@@ -152,6 +158,16 @@ fn role_name(role: Role) -> &'static str {
     }
 }
 
+fn arc_name(arc: WeaponArc) -> &'static str {
+    match arc {
+        WeaponArc::Forward => "forward",
+        WeaponArc::Port => "port",
+        WeaponArc::Starboard => "starboard",
+        WeaponArc::Aft => "aft",
+        WeaponArc::Turret => "turret",
+    }
+}
+
 fn category_name(category: Category) -> &'static str {
     match category {
         Category::Reactor => "reactor",
@@ -161,6 +177,9 @@ fn category_name(category: Category) -> &'static str {
         Category::Scrubber => "scrubber",
         Category::Vents => "vents",
         Category::Consumer => "consumer",
+        Category::Weapon => "weapon",
+        Category::Shield => "shield",
+        Category::Engine => "engine",
     }
 }
 
@@ -188,6 +207,7 @@ mod tests {
             Order::ManPost(1),
             Order::FightFire(3),
             Order::PatchBreach(0),
+            Order::Repair(2),
         ] {
             let (name, target) = order_parts(order);
             assert_eq!(order_from_parts(name, target), Some(order));
