@@ -86,6 +86,8 @@ A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged
 - I break the work into **stages** and name them (for example `stage/01-sim-skeleton`). Each stage is a branch cut from `main`.
 - I commit in small, reviewable commits on the stage branch. I do not push or merge to `main` unless asked. **The user signs off on everything that goes into `main`; the end of each stage is a playtest point**, so I hand over a playable or inspectable build and the stage's test results first. When the user says a stage is done, it is merged to `main` with a merge commit (no squash, no rebase), the branch is **kept** (not deleted), and `main` is tagged. This lets the user diff any stage branch against `main` when something regresses.
 - Before merging, `main` is checked against the golden-hash and parity tests.
+- **Pushing:** I push the stage branch at checkpoints (a finished feature, or when asking for review), not after every commit; commits stay small and go up in batches.
+- **CI** runs only after a merge into `main` (docs-only changes skipped) or by hand from the Actions tab. After each merge I wait for the run; if it fails, I fix it on the stage branch, merge again and re-run until both platforms are green. `main` is tagged only once CI is green.
 - One stage touches one concern; keep stages small enough to review and compare.
 
 ## Releases

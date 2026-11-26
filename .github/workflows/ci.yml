@@ -1,9 +1,19 @@
 name: CI
 
+# Runs after a merge into main (docs-only changes skipped), or by hand from
+# the Actions tab ("Run workflow"). Stage branches are checked locally.
 on:
   push:
-    branches: [main, "stage/**"]
-  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+# A newer run on the same ref cancels an older one still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   GODOT_VERSION: "4.7.2"
