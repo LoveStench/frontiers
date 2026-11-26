@@ -261,7 +261,7 @@ fn breathe_and_suffer(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
 }
 
 /// Health lost per second from the conditions in a zone.
-fn harm_per_s(
+pub(crate) fn harm_per_s(
     t: &sim_data::tuning::CrewTuning,
     zone: &super::atmos::ZoneState,
     volume: f64,

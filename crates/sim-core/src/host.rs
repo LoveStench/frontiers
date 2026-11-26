@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use sim_data::Content;
 
+use crate::boarding::{Boarding, OfficerInput};
 use crate::bubble::Bubble;
 use crate::build_id::BuildId;
 use crate::combat::{self, Combat, CombatCommand};
@@ -79,6 +80,8 @@ pub enum Command {
     },
     /// Switch the bubble to abstract (true) or full-fidelity (false) stepping.
     SetAbstract(bool),
+    /// The boarding officer's input for this frame.
+    Boarding(OfficerInput),
 }
 
 /// Why a command failed. The message is shown to the player.
@@ -119,6 +122,10 @@ pub struct Snapshot {
     pub ships: Vec<ShipView>,
     pub combat: Option<CombatView>,
     pub abstract_mode: bool,
+    /// The boarding in progress, if any.
+    pub boarding: Option<Boarding>,
+    /// Ship time in the bubble, ticks (runs while galaxy time is stopped).
+    pub ship_ticks: u64,
 }
 
 /// The fight as the front end sees it.
@@ -226,6 +233,10 @@ impl Host {
                 .apply_combat(side, command)
                 .map_err(HostError::Combat)?,
             Command::SetAbstract(on) => self.sim.set_abstract(on).map_err(HostError::Ship)?,
+            Command::Boarding(input) => self
+                .sim
+                .set_boarding_input(input)
+                .map_err(HostError::Ship)?,
         }
         if self.paused {
             self.carry_micros = 0;
@@ -325,6 +336,8 @@ impl Host {
                 .bubble()
                 .and_then(|b| Some(CombatView::of(b.combat.as_ref()?, &b.ships))),
             abstract_mode: self.sim.bubble().is_some_and(Bubble::is_abstract),
+            boarding: self.sim.bubble().and_then(|b| b.boarding.clone()),
+            ship_ticks: self.sim.bubble().map_or(0, Bubble::ship_ticks),
         }
     }
 

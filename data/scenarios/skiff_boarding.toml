@@ -1,0 +1,33 @@
+# Boarding toy (Stage 4): your officer boards the raider's Skiff through its
+# airlock. Its crew fight as boarding units; nobody mans its stations.
+ship = "skiff"
+
+[systems]
+fore_gun = "laser_s"
+
+[boarding]
+entry = "airlock"
+
+[[boarding.enemies]]
+kind = "captain"
+room = "bridge"
+
+[[boarding.enemies]]
+kind = "elite"
+room = "cargo"
+
+[[boarding.enemies]]
+kind = "engineer"
+room = "engineering"
+
+[[boarding.enemies]]
+kind = "crew"
+room = "engineering"
+
+[[boarding.enemies]]
+kind = "crew"
+room = "quarters"
+
+[[boarding.enemies]]
+kind = "crew"
+room = "life_support"

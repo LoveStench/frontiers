@@ -24,6 +24,28 @@ pub struct ScenarioDef {
     /// Who gives this ship its combat orders (default: orders from the UI).
     #[serde(default)]
     pub controller: Controller,
+    /// Opening this scenario starts a boarding of this ship.
+    #[serde(default)]
+    pub boarding: Option<BoardingDef>,
+}
+
+/// A boarding: where the officer comes in and who defends the ship.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoardingDef {
+    /// Room the officer starts in.
+    pub entry: String,
+    #[serde(default)]
+    pub enemies: Vec<BoardingEnemyDef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoardingEnemyDef {
+    /// A kind in `[enemies]` of `boarding.toml`.
+    pub kind: String,
+    /// Room the enemy starts in.
+    pub room: String,
 }
 
 /// The other side of a duel.

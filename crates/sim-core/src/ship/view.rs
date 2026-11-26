@@ -98,7 +98,8 @@ fn crew_view(c: &super::Crew) -> CrewView {
 }
 
 /// Rooms on a grid that has an online reactor or a charged battery.
-fn live_rooms(ship: &Ship) -> Vec<bool> {
+#[must_use]
+pub fn live_rooms(ship: &Ship) -> Vec<bool> {
     let grids = power::grids(ship);
     let mut live_grid = vec![false; grids.len()];
     for (s, system) in ship.layout.systems.iter().enumerate() {

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::boarding::{self, BoardingTuning};
 use crate::error::{ContentError, Errors};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
@@ -12,6 +13,7 @@ use crate::tuning::{self, ShipTuning};
 
 const SYSTEMS_FILE: &str = "ship/systems.toml";
 const TUNING_FILE: &str = "ship/sim.toml";
+const BOARDING_FILE: &str = "ship/boarding.toml";
 
 /// Every content definition the sim uses.
 #[derive(Debug, Clone, PartialEq)]
@@ -19,6 +21,7 @@ pub struct Content {
     pub ships: BTreeMap<String, ShipLayoutDef>,
     pub systems: BTreeMap<String, SystemDef>,
     pub ship_tuning: ShipTuning,
+    pub boarding: BoardingTuning,
     pub scenarios: BTreeMap<String, ScenarioDef>,
 }
 
@@ -56,6 +59,10 @@ impl Content {
             errors.push(TUNING_FILE, "missing (ship-sim tuning is required)");
             return Err(errors.into_vec());
         };
+        let Some(boarding) = loaded.boarding.take() else {
+            errors.push(BOARDING_FILE, "missing (boarding tuning is required)");
+            return Err(errors.into_vec());
+        };
         if !loaded.saw_systems {
             errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
         }
@@ -63,6 +70,7 @@ impl Content {
             ships: loaded.ships,
             systems: loaded.systems,
             ship_tuning,
+            boarding,
             scenarios: loaded.scenarios,
         };
         content.cross_check(&mut errors);
@@ -112,6 +120,7 @@ impl Content {
         }
         self.check_swaps(file, scenario, ship, errors);
         self.check_opponent(file, scenario, errors);
+        check_boarding(file, scenario, ship, errors);
     }
 
     /// A swap must name a placed system and a known kind of the same category.
@@ -165,12 +174,36 @@ impl Content {
     }
 }
 
+/// A boarding's entry and enemy rooms must exist and its enemy kinds be known.
+fn check_boarding(file: &str, scenario: &ScenarioDef, ship: &ShipLayoutDef, errors: &mut Errors) {
+    let Some(b) = &scenario.boarding else { return };
+    let room_ok = |id: &str| ship.rooms.iter().any(|r| r.id == id);
+    if !room_ok(&b.entry) {
+        errors.push(
+            file,
+            format!("boarding entry room `{}` does not exist", b.entry),
+        );
+    }
+    for e in &b.enemies {
+        if !boarding::ENEMY_KINDS.contains(&e.kind.as_str()) {
+            errors.push(file, format!("unknown enemy kind `{}`", e.kind));
+        }
+        if !room_ok(&e.room) {
+            errors.push(
+                file,
+                format!("enemy `{}` starts in unknown room `{}`", e.kind, e.room),
+            );
+        }
+    }
+}
+
 #[derive(Default)]
 struct Loaded {
     ships: BTreeMap<String, ShipLayoutDef>,
     systems: BTreeMap<String, SystemDef>,
     saw_systems: bool,
     tuning: Option<ShipTuning>,
+    boarding: Option<BoardingTuning>,
     scenarios: BTreeMap<String, ScenarioDef>,
 }
 
@@ -180,6 +213,8 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
         loaded.systems = systems::parse(path, text, errors);
     } else if path == TUNING_FILE {
         loaded.tuning = tuning::parse(path, text, errors);
+    } else if path == BOARDING_FILE {
+        loaded.boarding = boarding::parse(path, text, errors);
     } else if let Some(id) = stem_in(path, "ships/", ".tmj") {
         if let Some(layout) = tiled::parse(path, id, text, errors) {
             loaded.ships.insert(id.to_owned(), layout);

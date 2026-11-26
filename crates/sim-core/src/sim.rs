@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::boarding::OfficerInput;
 use crate::bubble::Bubble;
 use crate::combat::CombatCommand;
 use crate::config::{ConfigError, GenConfig};
@@ -144,8 +145,24 @@ impl Sim {
         Ok(())
     }
 
-    /// Advances one tick (1/20 game second).
+    /// Hands the boarding officer the player's latest input.
+    pub fn set_boarding_input(&mut self, input: OfficerInput) -> Result<(), ShipCommandError> {
+        if self.bubble_mut()?.set_boarding_input(input) {
+            Ok(())
+        } else {
+            Err(ShipCommandError::BadValue("No boarding is in progress."))
+        }
+    }
+
+    /// Advances one tick (1/20 s). While a boarding is open galaxy time is
+    /// stopped: only the bubble's ship time moves.
     pub fn step_tick(&mut self) {
+        if let Some(bubble) = self.bubble.as_mut().filter(|b| b.stops_galaxy()) {
+            let mut events = Vec::new();
+            bubble.tick(&mut events);
+            self.log_all(events);
+            return;
+        }
         self.clock = Tick(self.clock.0.saturating_add(1));
         if let Some(bubble) = &mut self.bubble {
             let mut events = Vec::new();

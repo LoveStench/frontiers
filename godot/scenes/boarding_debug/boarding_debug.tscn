@@ -1,0 +1,153 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/boarding_debug/boarding_debug.gd" id="1_boarding"]
+[ext_resource type="PackedScene" path="res://scenes/boarding_debug/boarding_field.tscn" id="2_field"]
+[ext_resource type="Script" path="res://scripts/boarding_debug/boarding_audio.gd" id="3_audio"]
+
+[node name="BoardingDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_boarding")
+
+[node name="BoardingAudio" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_audio")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Rows" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Boarding the Raider"
+
+[node name="ShipTimeLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+text = "ship time 00:00:00.00"
+
+[node name="GalaxyLabel" type="Label" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+text = "galaxy paused"
+
+[node name="TopSpacer" type="Control" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ObjectiveLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Objective: kill the captain to force surrender"
+
+[node name="RestartBoardingButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Restart boarding"
+
+[node name="Body" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Margin/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BoardingField" parent="Margin/Rows/Body/Left" instance=ExtResource("2_field")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Hud" type="HBoxContainer" parent="Margin/Rows/Body/Left"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Bars" type="GridContainer" parent="Margin/Rows/Body/Left/Hud"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+columns = 2
+
+[node name="HealthCaption" type="Label" parent="Margin/Rows/Body/Left/Hud/Bars"]
+layout_mode = 2
+text = "Health"
+
+[node name="HealthBar" type="ProgressBar" parent="Margin/Rows/Body/Left/Hud/Bars"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="ShieldCaption" type="Label" parent="Margin/Rows/Body/Left/Hud/Bars"]
+layout_mode = 2
+text = "Shield"
+
+[node name="ShieldBar" type="ProgressBar" parent="Margin/Rows/Body/Left/Hud/Bars"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="WeaponLabel" type="Label" parent="Margin/Rows/Body/Left/Hud"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Rifle  30 · mags 3"
+
+[node name="KitLabel" type="Label" parent="Margin/Rows/Body/Left/Hud"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Incendiary (G) 2   ·   Medkit (Q) 1"
+
+[node name="PromptLabel" type="Label" parent="Margin/Rows/Body/Left/Hud"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.835, 0.29, 1)
+
+[node name="Right" type="VBoxContainer" parent="Margin/Rows/Body"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="RosterTitle" type="Label" parent="Margin/Rows/Body/Right"]
+layout_mode = 2
+text = "Raider crew"
+
+[node name="RosterLabel" type="Label" parent="Margin/Rows/Body/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EventsTitle" type="Label" parent="Margin/Rows/Body/Right"]
+layout_mode = 2
+text = "Events (newest first)"
+
+[node name="BoardingEventList" type="ItemList" parent="Margin/Rows/Body/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 0
+
+[node name="ControlsLabel" type="Label" parent="Margin/Rows/Body/Right"]
+layout_mode = 2
+autowrap_mode = 3
+text = "WASD move · mouse aim · left click fire · R reload · 1 / 2 weapon · G grenade · Q medkit · E use · Space pause"

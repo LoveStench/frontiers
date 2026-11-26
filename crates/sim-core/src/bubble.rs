@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sim_data::Content;
 use sim_data::scenario::Controller;
 
+use crate::boarding::{Boarding, OfficerInput, STEPS_PER_TICK};
 use crate::combat::{self, Combat};
 use crate::event::EventKind;
 use crate::hash::StateHasher;
@@ -20,9 +21,14 @@ use crate::time::TICKS_PER_SECOND;
 pub struct Bubble {
     pub ships: Vec<Ship>,
     pub combat: Option<Combat>,
+    /// A boarding of one bubble ship. While it exists, galaxy time is
+    /// stopped and only ship time (`ship_ticks`) runs.
+    pub boarding: Option<Boarding>,
     abstract_mode: bool,
     /// Ticks since the last abstract step.
     carry_ticks: u64,
+    /// Ticks of ship time since the bubble opened.
+    ship_ticks: u64,
 }
 
 impl Bubble {
@@ -35,9 +41,23 @@ impl Bubble {
         Self {
             ships,
             combat,
+            boarding: None,
             abstract_mode: false,
             carry_ticks: 0,
+            ship_ticks: 0,
         }
+    }
+
+    /// Ticks of ship time since the bubble opened.
+    #[must_use]
+    pub fn ship_ticks(&self) -> u64 {
+        self.ship_ticks
+    }
+
+    /// Whether galaxy time is stopped (a boarding is open).
+    #[must_use]
+    pub fn stops_galaxy(&self) -> bool {
+        self.boarding.is_some()
     }
 
     /// The bubble a content scenario describes: its ship, and if it names an
@@ -75,7 +95,18 @@ impl Bubble {
             }
             None => None,
         };
-        Ok(Self::new(ships, combat))
+        let mut bubble = Self::new(ships, combat);
+        if let Some(def) = &scenario.boarding {
+            let boarding =
+                Boarding::new(def, &content.boarding, &bubble.ships[0], 0, seed, stream)?;
+            bubble.boarding = Some(boarding);
+        }
+        Ok(bubble)
+    }
+
+    /// Hands the officer's latest input to the boarding, if one is open.
+    pub fn set_boarding_input(&mut self, input: OfficerInput) -> bool {
+        self.boarding.as_mut().map(|b| b.set_input(input)).is_some()
     }
 
     /// Sets who gives side `side` its combat orders (tests and tools).
@@ -107,6 +138,17 @@ impl Bubble {
 
     /// Advances one tick: a full step, or one tick toward the next abstract step.
     pub fn tick(&mut self, events: &mut Vec<EventKind>) {
+        self.ship_ticks += 1;
+        if let Some(b) = &mut self.boarding {
+            // Boarding is always full fidelity: the ship at 20 Hz, the fight at 60 Hz.
+            if let Some(ship) = self.ships.get_mut(b.ship) {
+                ship.step(DT, events);
+                for _ in 0..STEPS_PER_TICK {
+                    b.step(ship, DT / f64::from(STEPS_PER_TICK), events);
+                }
+            }
+            return;
+        }
         if !self.abstract_mode {
             self.step(DT, events);
             return;
@@ -162,6 +204,10 @@ impl Bubble {
         }
         if self.abstract_mode || self.carry_ticks > 0 {
             h.write_u64(1 + self.carry_ticks);
+        }
+        if let Some(b) = &self.boarding {
+            h.write_u64(self.ship_ticks);
+            b.hash_into(h);
         }
     }
 }

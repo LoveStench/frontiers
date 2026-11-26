@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/sim_debug/sim_debug.tscn" id="2_simdebug"]
 [ext_resource type="PackedScene" path="res://scenes/ship_debug/ship_debug.tscn" id="3_shipdebug"]
 [ext_resource type="PackedScene" path="res://scenes/combat_debug/combat_debug.tscn" id="4_combatdebug"]
+[ext_resource type="PackedScene" path="res://scenes/boarding_debug/boarding_debug.tscn" id="5_boarding"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -41,3 +42,9 @@ visible = false
 layout_mode = 2
 bridge = NodePath("../../SimBridge")
 metadata/_tab_index = 2
+
+[node name="BoardingDebug" parent="Tabs" node_paths=PackedStringArray("bridge") instance=ExtResource("5_boarding")]
+visible = false
+layout_mode = 2
+bridge = NodePath("../../SimBridge")
+metadata/_tab_index = 3
