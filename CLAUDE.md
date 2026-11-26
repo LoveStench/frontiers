@@ -103,4 +103,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 39). Build order approved (`docs/build-order.md`). Current: Stage 0 (scaffold, tooling, godot-rust spike) on `stage/00-scaffolding`, CI green, awaiting sign-off. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 39). Build order approved (`docs/build-order.md`). Stage 0 merged (tag `stage-00`). Current: Stage 1 (determinism core and boundary) on `stage/01-determinism-core`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
