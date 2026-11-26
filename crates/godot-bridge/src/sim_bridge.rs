@@ -12,7 +12,7 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::ship_dict;
-use crate::sim_thread::{Output, Request, SimThread};
+use crate::sim_thread::{Output, Request, SimThread, coalesce};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -46,13 +46,23 @@ impl INode for SimBridge {
         }
     }
 
+    /// Once per frame: the newest snapshot only, all new events in one batch,
+    /// then saves and errors. Several sim publishes in one frame cost the UI
+    /// one update.
     fn process(&mut self, _delta: f64) {
         let outputs = self
             .thread
             .as_ref()
             .map(SimThread::drain)
             .unwrap_or_default();
-        for output in outputs {
+        let batch = coalesce(outputs);
+        if let Some(snapshot) = batch.snapshot {
+            self.receive(Output::Snapshot(snapshot));
+        }
+        if !batch.events.is_empty() {
+            self.receive(Output::Events(batch.events));
+        }
+        for output in batch.rest {
             self.receive(output);
         }
     }

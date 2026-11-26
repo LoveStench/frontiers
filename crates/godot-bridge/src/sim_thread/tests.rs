@@ -86,3 +86,60 @@ fn sim_thread_bubble_publishes_ship_view() {
     )));
     assert!(snapshot_where(&thread, |s| s.ship.is_some()).is_some());
 }
+
+fn snapshot_at(tick: u64) -> Snapshot {
+    let thread = start();
+    let mut snap = snapshot_where(&thread, |_| true).unwrap_or_else(|| panic!("no snapshot"));
+    snap.tick = sim_core::time::Tick(tick);
+    snap
+}
+
+fn event(id: u64) -> Event {
+    Event {
+        id: sim_core::event::EventId(id),
+        tick: sim_core::time::Tick(0),
+        kind: sim_core::event::EventKind::BubbleOpened,
+    }
+}
+
+#[test]
+fn coalesce_keeps_newest_snapshot() {
+    let batch = coalesce(vec![
+        Output::Snapshot(snapshot_at(1)),
+        Output::Snapshot(snapshot_at(2)),
+    ]);
+    assert_eq!(batch.snapshot.map(|s| s.tick.0), Some(2));
+}
+
+#[test]
+fn coalesce_joins_events_in_order() {
+    let batch = coalesce(vec![
+        Output::Events(vec![event(0)]),
+        Output::Events(vec![event(1)]),
+    ]);
+    let ids: Vec<u64> = batch.events.iter().map(|e| e.id.0).collect();
+    assert_eq!(ids, vec![0, 1]);
+}
+
+#[test]
+fn coalesce_caps_events_to_newest() {
+    let many = (0..200).map(event).collect();
+    let batch = coalesce(vec![Output::Events(many)]);
+    assert_eq!(batch.events.len(), MAX_EVENTS_PER_PUBLISH);
+    assert_eq!(batch.events.last().map(|e| e.id.0), Some(199));
+}
+
+#[test]
+fn coalesce_keeps_errors_and_saves() {
+    let batch = coalesce(vec![
+        Output::Error("x".to_owned()),
+        Output::Saved(PathBuf::from("a")),
+    ]);
+    assert_eq!(batch.rest.len(), 2);
+    assert!(batch.snapshot.is_none());
+}
+
+#[test]
+fn coalesce_empty_is_empty() {
+    assert_eq!(coalesce(Vec::new()), Batch::default());
+}

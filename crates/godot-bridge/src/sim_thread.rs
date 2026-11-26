@@ -40,6 +40,36 @@ pub enum Output {
     Error(String),
 }
 
+/// One frame's worth of outputs, merged.
+#[derive(Debug, Default, PartialEq)]
+pub struct Batch {
+    /// The newest snapshot, if any arrived.
+    pub snapshot: Option<Snapshot>,
+    /// Every event, oldest first, capped to the newest `MAX_EVENTS_PER_PUBLISH`.
+    pub events: Vec<Event>,
+    /// Saves and errors, in order.
+    pub rest: Vec<Output>,
+}
+
+/// Merges outputs so the UI updates once per frame however many arrived.
+#[must_use]
+pub fn coalesce(outputs: Vec<Output>) -> Batch {
+    let mut batch = Batch::default();
+    for output in outputs {
+        match output {
+            Output::Snapshot(s) => batch.snapshot = Some(s),
+            Output::Events(mut e) => batch.events.append(&mut e),
+            other => batch.rest.push(other),
+        }
+    }
+    if batch.events.len() > MAX_EVENTS_PER_PUBLISH {
+        batch
+            .events
+            .drain(..batch.events.len() - MAX_EVENTS_PER_PUBLISH);
+    }
+    batch
+}
+
 /// Handle to the running sim thread. Quits and joins on drop.
 pub struct SimThread {
     requests: Sender<Request>,
