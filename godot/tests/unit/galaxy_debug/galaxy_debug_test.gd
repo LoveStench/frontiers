@@ -94,3 +94,13 @@ func test_toggle_pause_pauses_running_sim() -> void:
 	await assert_func(_bridge(view), "is_paused").wait_until(3000).is_false()
 	view.toggle_pause()
 	await assert_func(_bridge(view), "is_paused").wait_until(3000).is_true()
+
+
+func test_view_fits_a_small_window_once_a_galaxy_is_shown() -> void:
+	var view: GalaxyDebug = await _ready_view()
+	(view.get_node("%GalaxyMap") as GalaxyMap).select(0)
+	await await_idle_frame()
+	var needed: Vector2 = view.get_node("Margin").get_combined_minimum_size()
+	assert_bool(needed.x <= 1280.0 and needed.y <= 720.0) \
+			.override_failure_message("view needs %s, more than 1280x720" % needed) \
+			.is_true()
