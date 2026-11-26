@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/boarding_debug/boarding_field.gd" id="1_field"]
+
+[node name="BoardingField" type="Control"]
+custom_minimum_size = Vector2(904, 544)
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 1
+script = ExtResource("1_field")

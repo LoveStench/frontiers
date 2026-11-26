@@ -22,6 +22,8 @@ func test_tabs_are_titled_galaxy_and_ship() -> void:
 	var tabs: TabContainer = _make_main().get_node("Tabs") as TabContainer
 	assert_str(tabs.get_tab_title(0)).is_equal("Galaxy")
 	assert_str(tabs.get_tab_title(1)).is_equal("Ship")
+	assert_str(tabs.get_tab_title(2)).is_equal("Combat")
+	assert_str(tabs.get_tab_title(3)).is_equal("Boarding")
 
 
 func test_debug_views_share_one_bridge() -> void:
