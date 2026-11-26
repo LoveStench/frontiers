@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 godot.workspace = true
 sim-core.workspace = true
+sim-data.workspace = true
 
 [lints.rust]
 # godot-rust's #[gdextension] entry point needs `unsafe impl`; this crate alone allows it.
