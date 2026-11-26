@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Runs an exported build headless for a few frames and checks that the Rust
-# extension loaded and the main scene showed the sim value.
+# extension loaded and the sim thread published a snapshot to the UI.
 # Usage: tools/smoke-export.sh <path-to-exported-binary>
 set -euo pipefail
 
 binary="$1"
-expected="Main: spike value 5050"
+# Printed by the debug view once the Rust sim thread has published a snapshot.
+expected="SimDebug: first snapshot, hash"
 log="$(mktemp)"
 
 # --log-file works for the Windows GUI binary too, whose stdout is not captured.

@@ -1,0 +1,143 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/sim_debug/sim_debug.gd" id="1_simdebug"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+
+[node name="SimDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_simdebug")
+
+[node name="SimBridge" type="SimBridge" parent="."]
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Rows" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TimeRow" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="ClockLabel" type="Label" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Day 0, 00:00"
+
+[node name="PauseButton" type="Button" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Pause (Space)"
+toggle_mode = true
+text = "||"
+
+[node name="SpeedX1Button" type="Button" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x1 (1)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">"
+
+[node name="SpeedX3Button" type="Button" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x3 (2)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>"
+
+[node name="SpeedX10Button" type="Button" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x10 (3)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>>"
+
+[node name="SpeedFFButton" type="Button" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Fast-forward (4)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "FF"
+
+[node name="SpeedLabel" type="Label" parent="Margin/Rows/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "paused"
+
+[node name="HashLabel" type="Label" parent="Margin/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "State hash: -"
+
+[node name="SeedRow" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="SeedTitle" type="Label" parent="Margin/Rows/SeedRow"]
+layout_mode = 2
+text = "Seed:"
+
+[node name="SeedEdit" type="LineEdit" parent="Margin/Rows/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "F1-0.0.0-XXXXXXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX"
+
+[node name="NewGameButton" type="Button" parent="Margin/Rows/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New game"
+
+[node name="ErrorLabel" type="Label" parent="Margin/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.4, 1)
+autowrap_mode = 3
+
+[node name="SaveRow" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="SaveButton" type="Button" parent="Margin/Rows/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="LoadButton" type="Button" parent="Margin/Rows/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Load"
+
+[node name="StatusLabel" type="Label" parent="Margin/Rows/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Separator" type="HSeparator" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="EventsTitle" type="Label" parent="Margin/Rows"]
+layout_mode = 2
+text = "Events (newest first)"
+
+[node name="EventList" type="ItemList" parent="Margin/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 0

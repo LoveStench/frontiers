@@ -1,0 +1,25 @@
+# sim-core only: determinism rules enforced at build time (CLAUDE.md, DESIGN.md §16).
+# Clippy uses the nearest clippy.toml, so the workspace setting is repeated here.
+too-many-lines-threshold = 40
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "iteration order is not deterministic; use BTreeMap or an index-based map" },
+    { path = "std::collections::HashSet", reason = "iteration order is not deterministic; use BTreeSet or an index-based set" },
+    { path = "std::time::Instant", reason = "no system time in the sim" },
+    { path = "std::time::SystemTime", reason = "no system time in the sim" },
+]
+
+disallowed-methods = [
+    { path = "f64::sin", reason = "use libm::sin (platform-independent)" },
+    { path = "f64::cos", reason = "use libm::cos" },
+    { path = "f64::tan", reason = "use libm::tan" },
+    { path = "f64::atan2", reason = "use libm::atan2" },
+    { path = "f64::exp", reason = "use libm::exp" },
+    { path = "f64::ln", reason = "use libm::log" },
+    { path = "f64::log10", reason = "use libm::log10" },
+    { path = "f64::powf", reason = "use libm::pow" },
+    { path = "f64::powi", reason = "use libm::pow or repeated multiplication" },
+    { path = "f64::round", reason = "use libm::round" },
+    { path = "f32::sin", reason = "the sim uses f64 with libm" },
+    { path = "f32::cos", reason = "the sim uses f64 with libm" },
+]

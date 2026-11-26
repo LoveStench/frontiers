@@ -1,8 +1,10 @@
-//! GDExtension bridge between the sim and Godot.
+//! GDExtension bridge between the sim and Godot (DESIGN.md §16).
 //!
-//! Stage 0 spike: one node that hands Godot a value computed in `sim-core`.
+//! The UI sends commands in and receives snapshots and events out. The sim
+//! runs on its own thread (`sim_thread`); `SimBridge` is the node GDScript uses.
 
-use godot::prelude::*;
+pub mod sim_bridge;
+pub mod sim_thread;
 
 /// The single unsafe item in the workspace: godot-rust's required entry point.
 /// Kept in its own module so the `allow` covers only this.
@@ -14,39 +16,4 @@ mod entry {
 
     #[gdextension]
     unsafe impl ExtensionLibrary for FrontiersExtension {}
-}
-
-/// Input the spike passes to `sim_core::spike_value`.
-pub const SPIKE_INPUT: u32 = 100;
-
-/// Exposes sim values to GDScript. Holds no game rules.
-#[derive(GodotClass)]
-#[class(base = Node, init)]
-pub struct SimBridge {
-    base: Base<Node>,
-}
-
-#[godot_api]
-impl SimBridge {
-    /// The spike value from the sim, for display.
-    #[func]
-    fn spike_value(&self) -> i64 {
-        spike_value_for_godot()
-    }
-}
-
-/// Converts the sim value into Godot's integer type, saturating at `i64::MAX`.
-#[must_use]
-pub fn spike_value_for_godot() -> i64 {
-    i64::try_from(sim_core::spike_value(SPIKE_INPUT)).unwrap_or(i64::MAX)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::spike_value_for_godot;
-
-    #[test]
-    fn spike_value_for_godot_matches_sim() {
-        assert_eq!(spike_value_for_godot(), 5050);
-    }
 }

@@ -1,36 +1,39 @@
-//! Headless runner. Stage 0 stub: parses the command line and reports the spike value.
-//! Seed sweeps (`sweep --seeds N --years N`) arrive with the galaxy sim.
+//! Headless runner: batch runs and benchmarks of the sim. Seed sweeps
+//! (`sweep --seeds N --years N`) arrive with the galaxy sim.
+
+mod args;
+mod bench;
 
 use std::process::ExitCode;
 
-/// A parsed runner command.
-#[derive(Debug, PartialEq, Eq)]
-enum Command {
-    /// Print the sim spike value.
-    Spike,
-    /// Print usage.
-    Help,
-}
+use args::{Cli, RunArgs};
+use sim_core::time::HOURS_PER_YEAR;
+use sim_core::{BuildId, Sim, seed};
 
-fn parse(args: &[String]) -> Result<Command, String> {
-    match args.first().map(String::as_str) {
-        None | Some("spike") => Ok(Command::Spike),
-        Some("help" | "--help" | "-h") => Ok(Command::Help),
-        Some(other) => Err(format!("unknown command `{other}`; try `help`")),
-    }
-}
+const USAGE: &str = "usage:
+  headless-runner run   [--seed <string> | --seed-number <n>] [--years <n>]
+  headless-runner bench [--seed-number <n>] [--years <n>]
+  headless-runner help";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match parse(&args) {
-        Ok(Command::Spike) => {
-            println!("spike_value(100) = {}", sim_core::spike_value(100));
-            ExitCode::SUCCESS
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let cli = match args::parse(&raw) {
+        Ok(cli) => cli,
+        Err(message) => {
+            eprintln!("error: {message}\n{USAGE}");
+            return ExitCode::FAILURE;
         }
-        Ok(Command::Help) => {
-            println!("usage: headless-runner [spike | help]");
-            ExitCode::SUCCESS
+    };
+    let result = match cli {
+        Cli::Run(run_args) => run(&run_args),
+        Cli::Bench(run_args) => bench::bench(&run_args, &build()),
+        Cli::Help => {
+            println!("{USAGE}");
+            Ok(())
         }
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("error: {message}");
             ExitCode::FAILURE
@@ -38,26 +41,19 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Command, parse};
+fn build() -> BuildId {
+    BuildId::current(sim_data::CONTENT_HASH)
+}
 
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| (*s).to_owned()).collect()
-    }
-
-    #[test]
-    fn parse_no_args_is_spike() {
-        assert_eq!(parse(&[]), Ok(Command::Spike));
-    }
-
-    #[test]
-    fn parse_help_flag_is_help() {
-        assert_eq!(parse(&args(&["--help"])), Ok(Command::Help));
-    }
-
-    #[test]
-    fn parse_unknown_command_is_error() {
-        assert!(parse(&args(&["sweep"])).is_err());
-    }
+/// Runs one seed for the given years and prints its seed string and hash.
+fn run(run_args: &RunArgs) -> Result<(), String> {
+    let build = build();
+    let config = run_args.config(&build)?;
+    let mut sim = Sim::new(config).map_err(|e| e.to_string())?;
+    sim.step_hours(run_args.years * HOURS_PER_YEAR);
+    println!("seed   {}", seed::encode(&config, &build));
+    println!("years  {}", run_args.years);
+    println!("events {}", sim.log().len());
+    println!("hash   {:016X}", sim.state_hash());
+    Ok(())
 }
