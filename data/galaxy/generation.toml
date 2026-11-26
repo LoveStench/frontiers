@@ -1,0 +1,42 @@
+# Galaxy generation (DESIGN.md §5, §14b, §14c). The seed picks the system
+# and region counts; everything else here is tuning. Positions are map units;
+# a lane's travel time is its length divided by `units_per_hour`, rounded up.
+
+# Base travel speed along lanes.
+units_per_hour = 1
+# Rerolls (from the same seed) before generation gives up and keeps the last try.
+max_attempts = 100
+
+[regions]
+# Space between the central region's edge and each outer region's edge.
+border_gap = 26
+# Random turn (degrees) each outer region may take from its even spacing.
+ring_jitter_deg = 14
+# Share of the claimed systems each region gets, by role.
+home_share = 12
+starter_share = 9
+independent_share = 8
+# No two systems closer than this.
+min_spacing = 10
+# A region's systems sit within `spread * sqrt(system count)` of its centre.
+spread = 7
+# Region borders beyond the ones every outer region has with the centre,
+# chosen between neighbouring outer regions (never two home regions).
+extra_borders = [1, 1]
+
+[worlds]
+# Worlds per system.
+per_system = [2, 5]
+# Water worlds are placed apart from the type weights: this many, each in a
+# different region.
+water = [3, 5]
+
+[rules]
+# The §14b checks every generated galaxy must pass.
+lane_hours = [6, 24]
+# Trips between the capitals of bordering regions, in game days (§5e).
+cross_region_days = [5, 10]
+chokepoints = [6, 8]
+# A chokepoint is a no-man's-land system whose loss makes some trip between bordering
+# regions' capitals at least this many times longer, or impossible.
+chokepoint_detour = 1.5

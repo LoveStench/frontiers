@@ -1,11 +1,13 @@
 //! All content, loaded and cross-checked. Files are routed by path under `data/`:
-//! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`.
+//! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`,
+//! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::boarding::{self, BoardingTuning};
 use crate::error::{ContentError, Errors};
+use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
 use crate::tiled::{self, ShipLayoutDef};
@@ -14,6 +16,9 @@ use crate::tuning::{self, ShipTuning};
 const SYSTEMS_FILE: &str = "ship/systems.toml";
 const TUNING_FILE: &str = "ship/sim.toml";
 const BOARDING_FILE: &str = "ship/boarding.toml";
+const GENERATION_FILE: &str = "galaxy/generation.toml";
+const WORLD_TYPES_FILE: &str = "galaxy/world_types.toml";
+const NAMES_FILE: &str = "galaxy/names.csv";
 
 /// Every content definition the sim uses.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,6 +28,7 @@ pub struct Content {
     pub ship_tuning: ShipTuning,
     pub boarding: BoardingTuning,
     pub scenarios: BTreeMap<String, ScenarioDef>,
+    pub galaxy: GalaxyContent,
 }
 
 mod embedded {
@@ -63,6 +69,9 @@ impl Content {
             errors.push(BOARDING_FILE, "missing (boarding tuning is required)");
             return Err(errors.into_vec());
         };
+        let Some(galaxy) = loaded.galaxy(&mut errors) else {
+            return Err(errors.into_vec());
+        };
         if !loaded.saw_systems {
             errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
         }
@@ -72,6 +81,7 @@ impl Content {
             ship_tuning,
             boarding,
             scenarios: loaded.scenarios,
+            galaxy,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -205,6 +215,32 @@ struct Loaded {
     tuning: Option<ShipTuning>,
     boarding: Option<BoardingTuning>,
     scenarios: BTreeMap<String, ScenarioDef>,
+    generation: Option<Generation>,
+    world_types: Option<BTreeMap<String, WorldTypeDef>>,
+    names: Option<NameTables>,
+}
+
+impl Loaded {
+    /// The galaxy content, or an error for each missing file.
+    fn galaxy(&mut self, errors: &mut Errors) -> Option<GalaxyContent> {
+        let generation = self.generation.take();
+        let world_types = self.world_types.take();
+        let names = self.names.take();
+        for (file, missing) in [
+            (GENERATION_FILE, generation.is_none()),
+            (WORLD_TYPES_FILE, world_types.is_none()),
+            (NAMES_FILE, names.is_none()),
+        ] {
+            if missing {
+                errors.push(file, "missing (galaxy generation needs it)");
+            }
+        }
+        Some(GalaxyContent {
+            generation: generation?,
+            world_types: world_types?,
+            names: names?,
+        })
+    }
 }
 
 fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
@@ -215,6 +251,12 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
         loaded.tuning = tuning::parse(path, text, errors);
     } else if path == BOARDING_FILE {
         loaded.boarding = boarding::parse(path, text, errors);
+    } else if path == GENERATION_FILE {
+        loaded.generation = galaxy::parse_generation(path, text, errors);
+    } else if path == WORLD_TYPES_FILE {
+        loaded.world_types = Some(galaxy::parse_world_types(path, text, errors));
+    } else if path == NAMES_FILE {
+        loaded.names = Some(galaxy::parse_names(path, text, errors));
     } else if let Some(id) = stem_in(path, "ships/", ".tmj") {
         if let Some(layout) = tiled::parse(path, id, text, errors) {
             loaded.ships.insert(id.to_owned(), layout);
