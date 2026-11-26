@@ -1,0 +1,256 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_debug/ship_debug.gd" id="1_ship"]
+[ext_resource type="PackedScene" path="res://scenes/ship_debug/deck_plan.tscn" id="2_deck"]
+[ext_resource type="PackedScene" path="res://scenes/ship_debug/ship_inspector.tscn" id="3_inspector"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_overlay"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_tool"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_size"]
+
+[node name="ShipDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ship")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="ShipClockLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+text = "Day 0 · 00:00:00.00"
+
+[node name="ShipPauseButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+tooltip_text = "Pause (Space)"
+text = "||"
+
+[node name="ShipSpeed0Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+tooltip_text = "x1, real time (1)"
+text = ">"
+
+[node name="ShipSpeed1Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+tooltip_text = "x3 (2)"
+text = ">>"
+
+[node name="ShipSpeed2Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+tooltip_text = "x10 (3)"
+text = ">>>"
+
+[node name="ShipSpeedLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "paused"
+
+[node name="TopSpacer" type="Control" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RestartButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Restart scenario"
+
+[node name="ShipHashLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "hash -"
+
+[node name="ToolBar" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="OverlayCaption" type="Label" parent="Margin/Rows/ToolBar"]
+layout_mode = 2
+text = "Overlay"
+
+[node name="Overlay0Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_overlay")
+text = "O₂"
+
+[node name="Overlay1Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_overlay")
+text = "Pressure"
+
+[node name="Overlay2Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_overlay")
+text = "Temp"
+
+[node name="Overlay3Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_overlay")
+text = "CO₂"
+
+[node name="Overlay4Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_overlay")
+text = "Power"
+
+[node name="BarSeparator" type="VSeparator" parent="Margin/Rows/ToolBar"]
+layout_mode = 2
+
+[node name="ToolCaption" type="Label" parent="Margin/Rows/ToolBar"]
+layout_mode = 2
+text = "Tool"
+
+[node name="Tool0Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Select"
+
+[node name="Tool1Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Breach"
+
+[node name="Tool2Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Start fire"
+
+[node name="Tool3Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Cut conduit"
+
+[node name="Tool4Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Door"
+
+[node name="Tool5Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tool")
+text = "Breaker"
+
+[node name="SizeCaption" type="Label" parent="Margin/Rows/ToolBar"]
+layout_mode = 2
+text = "Breach size"
+
+[node name="Breach0Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_size")
+text = "S"
+
+[node name="Breach1Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_size")
+text = "M"
+
+[node name="Breach2Button" type="Button" parent="Margin/Rows/ToolBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_size")
+text = "L"
+
+[node name="Body" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Margin/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DeckScroll" type="ScrollContainer" parent="Margin/Rows/Body/Left"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="DeckPlan" parent="Margin/Rows/Body/Left/DeckScroll" instance=ExtResource("2_deck")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LegendLabel" type="Label" parent="Margin/Rows/Body/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ShipErrorLabel" type="Label" parent="Margin/Rows/Body/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.55, 1)
+autowrap_mode = 3
+
+[node name="EventsTitle" type="Label" parent="Margin/Rows/Body/Left"]
+layout_mode = 2
+text = "Events (newest first)"
+
+[node name="ShipEventList" type="ItemList" parent="Margin/Rows/Body/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Inspector" parent="Margin/Rows/Body" instance=ExtResource("3_inspector")]
+unique_name_in_owner = true
+layout_mode = 2

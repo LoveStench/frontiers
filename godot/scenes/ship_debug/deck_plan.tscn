@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_debug/deck_plan.gd" id="1_deck"]
+
+[node name="DeckPlan" type="Control"]
+custom_minimum_size = Vector2(800, 480)
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_deck")

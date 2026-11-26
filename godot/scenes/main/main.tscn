@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/sim_debug/sim_debug.tscn" id="2_simdebug"]
+[ext_resource type="PackedScene" path="res://scenes/ship_debug/ship_debug.tscn" id="3_shipdebug"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -12,5 +13,24 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
-[node name="SimDebug" parent="." instance=ExtResource("2_simdebug")]
+[node name="SimBridge" type="SimBridge" parent="."]
+
+[node name="Tabs" type="TabContainer" parent="."]
 layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+current_tab = 0
+
+[node name="SimDebug" parent="Tabs" node_paths=PackedStringArray("bridge") instance=ExtResource("2_simdebug")]
+layout_mode = 2
+bridge = NodePath("../../SimBridge")
+metadata/_tab_index = 0
+
+[node name="ShipDebug" parent="Tabs" node_paths=PackedStringArray("bridge") instance=ExtResource("3_shipdebug")]
+visible = false
+layout_mode = 2
+bridge = NodePath("../../SimBridge")
+metadata/_tab_index = 1

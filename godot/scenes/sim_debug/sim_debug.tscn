@@ -13,8 +13,6 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_simdebug")
 
-[node name="SimBridge" type="SimBridge" parent="."]
-
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
