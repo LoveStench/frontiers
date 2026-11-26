@@ -2,7 +2,9 @@ use super::*;
 use sim_core::Speed;
 
 fn start() -> SimThread {
-    SimThread::start(GenConfig::with_seed(3), BuildId::current(0)).unwrap_or_else(|e| panic!("{e}"))
+    let content = Arc::new(Content::embedded().unwrap_or_else(|e| panic!("{e:?}")));
+    SimThread::start(GenConfig::with_seed(3), BuildId::current(0), content)
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// Waits up to two seconds for an output matching `pred`.
@@ -74,4 +76,13 @@ fn sim_thread_missing_save_reports_error() {
 fn sim_thread_drop_stops_thread() {
     let thread = start();
     drop(thread); // Joins; the test hangs if the thread never quits.
+}
+
+#[test]
+fn sim_thread_bubble_publishes_ship_view() {
+    let thread = start();
+    thread.send(Request::Command(Command::OpenScenario(
+        "skiff_debug".to_owned(),
+    )));
+    assert!(snapshot_where(&thread, |s| s.ship.is_some()).is_some());
 }
