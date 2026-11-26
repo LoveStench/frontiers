@@ -1,0 +1,23 @@
+[package]
+name = "godot-bridge"
+description = "The only crate that knows about Godot: commands in, snapshots and events out."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+godot.workspace = true
+sim-core.workspace = true
+
+[lints.rust]
+# godot-rust's #[gdextension] entry point needs `unsafe impl`; this crate alone allows it.
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+too_many_lines = "warn"

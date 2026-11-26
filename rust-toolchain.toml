@@ -1,0 +1,5 @@
+# Pinned so Windows and Linux CI build the sim with the same compiler (determinism).
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
