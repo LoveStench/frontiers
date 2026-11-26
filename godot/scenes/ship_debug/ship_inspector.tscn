@@ -66,6 +66,12 @@ layout_mode = 2
 disabled = true
 text = "Patch breach"
 
+[node name="RepairButton" type="Button" parent="OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Repair"
+
 [node name="Spacer" type="Control" parent="."]
 layout_mode = 2
 size_flags_vertical = 3

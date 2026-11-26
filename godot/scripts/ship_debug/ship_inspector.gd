@@ -6,7 +6,7 @@ extends VBoxContainer
 signal crew_selected(crew: int)
 signal order_chosen(order: String)
 
-const ORDERS: Array[String] = ["go_to", "man_post", "fight_fire", "patch_breach"]
+const ORDERS: Array[String] = ["go_to", "man_post", "fight_fire", "patch_breach", "repair"]
 
 var _crew_buttons: Array[Button] = []
 
@@ -19,6 +19,7 @@ var _crew_buttons: Array[Button] = []
 	%ManPostButton,
 	%FightFireButton,
 	%PatchBreachButton,
+	%RepairButton,
 ]
 
 

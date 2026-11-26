@@ -1,0 +1,201 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat_debug/combat_side_panel.gd" id="1_side"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_range"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_facing"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_fire"]
+
+[node name="CombatSidePanel" type="VBoxContainer"]
+custom_minimum_size = Vector2(390, 0)
+theme_override_constants/separation = 6
+script = ExtResource("1_side")
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="SideTitle" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 17
+text = "Ship"
+
+[node name="ControllerLabel" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "input: -"
+
+[node name="Bars" type="GridContainer" parent="."]
+layout_mode = 2
+columns = 2
+
+[node name="HullCaption" type="Label" parent="Bars"]
+layout_mode = 2
+text = "Hull"
+
+[node name="HullBar" type="ProgressBar" parent="Bars"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ShieldCaption" type="Label" parent="Bars"]
+layout_mode = 2
+text = "Shield"
+
+[node name="ShieldBar" type="ProgressBar" parent="Bars"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CrewLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Crew -"
+
+[node name="WeaponsLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No weapons"
+
+[node name="OrdersSummary" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "-"
+
+[node name="Controls" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SplitCaption" type="Label" parent="Controls"]
+layout_mode = 2
+text = "Energy split (guns / thrusters / shields)"
+
+[node name="Split" type="GridContainer" parent="Controls"]
+layout_mode = 2
+columns = 2
+
+[node name="GunsCaption" type="Label" parent="Controls/Split"]
+layout_mode = 2
+text = "Guns"
+
+[node name="GunsSlider" type="HSlider" parent="Controls/Split"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+value = 34.0
+
+[node name="ThrustersCaption" type="Label" parent="Controls/Split"]
+layout_mode = 2
+text = "Thrusters"
+
+[node name="ThrustersSlider" type="HSlider" parent="Controls/Split"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+value = 33.0
+
+[node name="ShieldsCaption" type="Label" parent="Controls/Split"]
+layout_mode = 2
+text = "Shields"
+
+[node name="ShieldsSlider" type="HSlider" parent="Controls/Split"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+value = 33.0
+
+[node name="RangeRow" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+
+[node name="RangeCaption" type="Label" parent="Controls/RangeRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "Range"
+
+[node name="CloseButton" type="Button" parent="Controls/RangeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_range")
+text = "Close"
+
+[node name="HoldButton" type="Button" parent="Controls/RangeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_range")
+text = "Hold"
+
+[node name="OpenButton" type="Button" parent="Controls/RangeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_range")
+text = "Open"
+
+[node name="FacingRow" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+
+[node name="FacingCaption" type="Label" parent="Controls/FacingRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "Facing"
+
+[node name="BowButton" type="Button" parent="Controls/FacingRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_facing")
+text = "Bow"
+
+[node name="PortButton" type="Button" parent="Controls/FacingRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_facing")
+text = "Port"
+
+[node name="StarboardButton" type="Button" parent="Controls/FacingRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_facing")
+text = "Starboard"
+
+[node name="SternButton" type="Button" parent="Controls/FacingRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_facing")
+text = "Stern"
+
+[node name="FireRow" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+
+[node name="FireCaption" type="Label" parent="Controls/FireRow"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "Fire"
+
+[node name="AtWillButton" type="Button" parent="Controls/FireRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_fire")
+text = "At will"
+
+[node name="HoldFireButton" type="Button" parent="Controls/FireRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_fire")
+text = "Hold fire"
