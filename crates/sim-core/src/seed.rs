@@ -1,7 +1,7 @@
 //! Shareable seed strings (DESIGN.md §16).
 //!
-//! Format: `F1-<version>-<content hash, 8 hex>-<config, 5 groups of 4>-<check>`,
-//! e.g. `F1-0.0.0-1A2B3C4D-0000-0000-0005-4002-0000-7Q`. The config groups are
+//! Format: `F2-<version>-<content hash, 8 hex>-<config, 5 groups of 4>-<check>`,
+//! e.g. `F2-0.0.0-1A2B3C4D-0000-0000-0007-8006-0000-3C`. The config groups are
 //! Crockford base32 (no I, L, O, U; those letters are read as 1, 1 and 0).
 
 use crate::build_id::BuildId;
@@ -9,7 +9,7 @@ use crate::config::{ConfigError, GenConfig};
 use crate::hash::StateHasher;
 
 /// Seed string format tag. Bump when the layout or the config fields change.
-pub const SEED_FORMAT: &str = "F1";
+pub const SEED_FORMAT: &str = "F2";
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CONFIG_BYTES: usize = 12;
 const CONFIG_SYMBOLS: usize = 20;
@@ -32,7 +32,7 @@ impl std::fmt::Display for SeedError {
         match self {
             SeedError::Malformed => write!(
                 f,
-                "That is not a seed. Seeds look like F1-0.0.0-1A2B3C4D-XXXX-XXXX-XXXX-XXXX-XXXX-XX."
+                "That is not a seed. Seeds look like F2-0.0.0-1A2B3C4D-XXXX-XXXX-XXXX-XXXX-XXXX-XX."
             ),
             SeedError::Checksum => {
                 write!(f, "The seed has a typo: its check characters do not match.")
@@ -89,6 +89,9 @@ pub fn decode(seed: &str, build: &BuildId) -> Result<GenConfig, SeedError> {
     check_identity(&parts, build)?;
     let symbols: String = parts[3..PARTS - 1].concat();
     let bytes = from_base32(&normalise(&symbols)).ok_or(SeedError::Malformed)?;
+    if bytes[CONFIG_BYTES - 1] != 0 {
+        return Err(SeedError::Malformed);
+    }
     let config = config_from_bytes(&bytes);
     config.validate().map_err(SeedError::BadConfig)?;
     Ok(config)
@@ -151,8 +154,9 @@ fn checksum(body: &str) -> String {
 fn config_bytes(config: &GenConfig) -> [u8; CONFIG_BYTES] {
     let mut out = [0u8; CONFIG_BYTES];
     out[..8].copy_from_slice(&config.seed.to_be_bytes());
-    out[8..10].copy_from_slice(&config.drifters.to_be_bytes());
-    out[10..].copy_from_slice(&config.grid.to_be_bytes());
+    out[8..10].copy_from_slice(&config.systems.to_be_bytes());
+    out[10] = config.regions;
+    // out[11] is spare and stays 0.
     out
 }
 
@@ -161,8 +165,8 @@ fn config_from_bytes(bytes: &[u8; CONFIG_BYTES]) -> GenConfig {
     seed.copy_from_slice(&bytes[..8]);
     GenConfig {
         seed: u64::from_be_bytes(seed),
-        drifters: u16::from_be_bytes([bytes[8], bytes[9]]),
-        grid: u16::from_be_bytes([bytes[10], bytes[11]]),
+        systems: u16::from_be_bytes([bytes[8], bytes[9]]),
+        regions: bytes[10],
     }
 }
 

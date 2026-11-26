@@ -6,7 +6,7 @@ set -euo pipefail
 
 binary="$1"
 # Printed by the debug view once the Rust sim thread has published a snapshot.
-expected="SimDebug: first snapshot, hash"
+expected="GalaxyDebug: first snapshot, hash"
 log="$(mktemp)"
 
 # --log-file works for the Windows GUI binary too, whose stdout is not captured.

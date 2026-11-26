@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/sim_debug/sim_debug.tscn" id="2_simdebug"]
+[ext_resource type="PackedScene" path="res://scenes/galaxy_debug/galaxy_debug.tscn" id="2_galaxydebug"]
 [ext_resource type="PackedScene" path="res://scenes/ship_debug/ship_debug.tscn" id="3_shipdebug"]
 [ext_resource type="PackedScene" path="res://scenes/combat_debug/combat_debug.tscn" id="4_combatdebug"]
 [ext_resource type="PackedScene" path="res://scenes/boarding_debug/boarding_debug.tscn" id="5_boarding"]
@@ -26,7 +26,7 @@ grow_horizontal = 2
 grow_vertical = 2
 current_tab = 0
 
-[node name="SimDebug" parent="Tabs" node_paths=PackedStringArray("bridge") instance=ExtResource("2_simdebug")]
+[node name="GalaxyDebug" parent="Tabs" node_paths=PackedStringArray("bridge") instance=ExtResource("2_galaxydebug")]
 layout_mode = 2
 bridge = NodePath("../../SimBridge")
 metadata/_tab_index = 0

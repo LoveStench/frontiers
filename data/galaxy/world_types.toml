@@ -1,0 +1,22 @@
+# World types (DESIGN.md §14b). Type decides what a world produces and needs
+# (goods arrive in Stage 6). Weights are relative chances by region role.
+# `hub` and `water` are required: each region's best-connected system gets a
+# hub, and water worlds are placed by the generator, so water's weights are 0.
+
+[types.industrial]
+weights = { home = 30, starter = 15, independent = 15, unclaimed = 5 }
+
+[types.agricultural]
+weights = { home = 25, starter = 25, independent = 20, unclaimed = 5 }
+
+[types.mining]
+weights = { home = 20, starter = 20, independent = 25, unclaimed = 25 }
+
+[types.hub]
+weights = { home = 5, starter = 5, independent = 5, unclaimed = 15 }
+
+[types.wasteland]
+weights = { home = 10, starter = 20, independent = 25, unclaimed = 40 }
+
+[types.water]
+weights = { home = 0, starter = 0, independent = 0, unclaimed = 0 }

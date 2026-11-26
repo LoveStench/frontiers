@@ -117,16 +117,8 @@ fn host_bad_save_is_refused() {
 
 #[test]
 fn host_take_new_events_returns_each_event_once() {
-    let mut h = Host::new(
-        GenConfig {
-            seed: 1,
-            drifters: 64,
-            grid: 4,
-        },
-        BuildId::current(0),
-        content(),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
+    let mut h = Host::new(GenConfig::with_seed(1), BuildId::current(0), content())
+        .unwrap_or_else(|e| panic!("{e}"));
     h.run_hours(5);
     let first = h.take_new_events();
     assert!(!first.is_empty());
@@ -199,4 +191,23 @@ fn host_bubble_save_load_restores_ship() {
     h.apply(Command::Load(bytes))
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(h.snapshot().state_hash, saved.state_hash);
+}
+
+#[test]
+fn host_snapshot_carries_the_galaxy_and_its_checks() {
+    let s = host().snapshot();
+    assert_eq!(s.galaxy.systems.len(), 60);
+    assert_eq!(s.galaxy_checks.len(), 8);
+    assert!(s.galaxy_checks.iter().all(|c| c.pass));
+}
+
+#[test]
+fn host_snapshots_share_one_galaxy_until_a_new_game() {
+    let mut h = host();
+    let (a, b) = (h.snapshot(), h.snapshot());
+    assert!(Arc::ptr_eq(&a.galaxy, &b.galaxy));
+    let seed = seed::encode(&GenConfig::with_seed(6), &BuildId::current(9));
+    h.apply(Command::NewGame(seed))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!Arc::ptr_eq(&a.galaxy, &h.snapshot().galaxy));
 }

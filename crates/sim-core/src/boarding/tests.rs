@@ -332,7 +332,8 @@ fn boarding_same_inputs_same_state() {
 #[test]
 fn boarding_stops_galaxy_time() {
     let content = sim_data::Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
-    let mut sim = crate::Sim::new(crate::GenConfig::with_seed(1)).unwrap_or_else(|e| panic!("{e}"));
+    let mut sim =
+        crate::Sim::new(crate::GenConfig::with_seed(1), &content).unwrap_or_else(|e| panic!("{e}"));
     sim.open(
         Bubble::from_scenario(&content, "skiff_boarding", 1, 0).unwrap_or_else(|e| panic!("{e}")),
     );

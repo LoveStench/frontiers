@@ -1,5 +1,5 @@
-//! Loading and validating content definitions from `data/` (TOML tables and
-//! Tiled JSON ship layouts). Content is baked into the build (`build.rs`);
+//! Loading and validating content definitions from `data/` (TOML tables, CSV
+//! tables and Tiled JSON ship layouts). Content is baked into the build (`build.rs`);
 //! `Content::from_dir` reads the working tree for the lint.
 
 pub mod boarding;
@@ -7,6 +7,7 @@ mod content;
 mod content_hash;
 mod error;
 mod files;
+pub mod galaxy;
 pub mod scenario;
 pub mod systems;
 pub mod tiled;

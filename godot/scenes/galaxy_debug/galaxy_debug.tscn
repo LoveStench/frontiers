@@ -1,0 +1,273 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/galaxy_debug/galaxy_debug.gd" id="1_galaxydebug"]
+[ext_resource type="Script" path="res://scripts/galaxy_debug/galaxy_map.gd" id="2_galaxymap"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+
+[node name="GalaxyDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_galaxydebug")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="ClockLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Day 0, 00:00"
+
+[node name="PauseButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Pause (Space)"
+toggle_mode = true
+text = "||"
+
+[node name="SpeedX1Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x1 (1)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">"
+
+[node name="SpeedX3Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x3 (2)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>"
+
+[node name="SpeedX10Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x10 (3)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>>"
+
+[node name="SpeedFFButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Fast-forward (4)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "FF"
+
+[node name="SpeedLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "paused"
+
+[node name="SeedTitle" type="Label" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+text = "Seed"
+
+[node name="SeedEdit" type="LineEdit" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "F2-0.0.0-XXXXXXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX"
+
+[node name="NewGameButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Generate the galaxy for this seed"
+text = "Generate"
+
+[node name="RerollButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Generate a galaxy from a random seed"
+text = "Reroll"
+
+[node name="ErrorLabel" type="Label" parent="Margin/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.4, 1)
+autowrap_mode = 3
+
+[node name="Body" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="MapColumn" type="VBoxContainer" parent="Margin/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="GalaxyMap" type="Control" parent="Margin/Rows/Body/MapColumn"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(400, 300)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_galaxymap")
+
+[node name="MapBar" type="HFlowContainer" parent="Margin/Rows/Body/MapColumn"]
+layout_mode = 2
+
+[node name="RegionsCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Regions"
+
+[node name="HoursCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Lane hours"
+
+[node name="TypesCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "World types"
+
+[node name="NamesCheck" type="CheckBox" parent="Margin/Rows/Body/MapColumn/MapBar"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Names"
+
+[node name="Spacer" type="Control" parent="Margin/Rows/Body/MapColumn/MapBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LegendLabel" type="Label" parent="Margin/Rows/Body/MapColumn/MapBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+text = "diamond: chokepoint · ring: water · drag, wheel: pan, zoom"
+
+[node name="SideScroll" type="ScrollContainer" parent="Margin/Rows/Body"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Side" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InspectorPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel"]
+layout_mode = 2
+
+[node name="SystemName" type="Label" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 16
+text = "No system selected"
+
+[node name="SystemInfo" type="Label" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+autowrap_mode = 3
+text = "Click a system on the map."
+
+[node name="SystemDetail" type="Label" parent="Margin/Rows/Body/SideScroll/Side/InspectorPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="RulesPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/RulesPanel"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/RulesPanel/Box"]
+layout_mode = 2
+
+[node name="RulesTitle" type="Label" parent="Margin/Rows/Body/SideScroll/Side/RulesPanel/Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+text = "Generation rules (§14b)"
+
+[node name="RulesSummary" type="Label" parent="Margin/Rows/Body/SideScroll/Side/RulesPanel/Box/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "-"
+
+[node name="RulesText" type="RichTextLabel" parent="Margin/Rows/Body/SideScroll/Side/RulesPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+autowrap_mode = 3
+
+[node name="RegionsPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/RegionsPanel"]
+layout_mode = 2
+
+[node name="RegionsTitle" type="Label" parent="Margin/Rows/Body/SideScroll/Side/RegionsPanel/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+text = "Regions"
+
+[node name="RegionsText" type="Label" parent="Margin/Rows/Body/SideScroll/Side/RegionsPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="StatsLabel" type="Label" parent="Margin/Rows/Body/SideScroll/Side/RegionsPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.66, 0.69, 0.73, 1)
+
+[node name="DevPanel" type="PanelContainer" parent="Margin/Rows/Body/SideScroll/Side"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/DevPanel"]
+layout_mode = 2
+
+[node name="HashLabel" type="Label" parent="Margin/Rows/Body/SideScroll/Side/DevPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "State hash: -"
+
+[node name="SaveRow" type="HBoxContainer" parent="Margin/Rows/Body/SideScroll/Side/DevPanel/Box"]
+layout_mode = 2
+
+[node name="SaveButton" type="Button" parent="Margin/Rows/Body/SideScroll/Side/DevPanel/Box/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="LoadButton" type="Button" parent="Margin/Rows/Body/SideScroll/Side/DevPanel/Box/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Load"
+
+[node name="StatusLabel" type="Label" parent="Margin/Rows/Body/SideScroll/Side/DevPanel/Box/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2

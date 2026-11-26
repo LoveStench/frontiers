@@ -44,7 +44,7 @@ pub fn bench_ship(seconds: u64) -> Result<(), String> {
 
 fn stressed_skiff() -> Result<Sim, String> {
     let content = Content::embedded().map_err(|e| format!("{e:?}"))?;
-    let mut sim = Sim::new(GenConfig::with_seed(1)).map_err(|e| e.to_string())?;
+    let mut sim = Sim::new(GenConfig::with_seed(1), &content).map_err(|e| e.to_string())?;
     let ship = Ship::from_scenario(&content, "skiff_debug", 1, 0).map_err(|e| e.to_string())?;
     sim.open_bubble(ship);
     for command in [

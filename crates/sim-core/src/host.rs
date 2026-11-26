@@ -17,6 +17,7 @@ use crate::build_id::BuildId;
 use crate::combat::{self, Combat, CombatCommand};
 use crate::config::GenConfig;
 use crate::event::{Event, EventId};
+use crate::galaxy::{Galaxy, RuleCheck};
 use crate::save::{self, SaveError};
 use crate::seed::{self, SeedError};
 use crate::ship::view::ShipView;
@@ -118,6 +119,10 @@ pub struct Snapshot {
     pub paused: bool,
     pub speed: Speed,
     pub seed: String,
+    /// The galaxy (shared; the same `Arc` until a new game or load).
+    pub galaxy: Arc<Galaxy>,
+    /// The galaxy's §14b rule checks (for the dev god view).
+    pub galaxy_checks: Arc<Vec<RuleCheck>>,
     /// Every bubble ship, in bubble order (empty with no bubble).
     pub ships: Vec<ShipView>,
     pub combat: Option<CombatView>,
@@ -165,6 +170,8 @@ pub struct Host {
     carry_micros: u64,
     /// First event the front end has not been sent.
     next_event: EventId,
+    /// The current galaxy's rule checks, worked out once per galaxy.
+    galaxy_checks: Arc<Vec<RuleCheck>>,
 }
 
 impl Host {
@@ -174,12 +181,15 @@ impl Host {
         build: BuildId,
         content: Arc<Content>,
     ) -> Result<Self, HostError> {
-        let sim = Sim::new(config).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
+        let sim =
+            Sim::new(config, &content).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
         Ok(Self::with_sim(sim, build, content))
     }
 
     fn with_sim(sim: Sim, build: BuildId, content: Arc<Content>) -> Self {
+        let checks = sim.galaxy().check(sim.config(), &content.galaxy);
         Self {
+            galaxy_checks: Arc::new(checks),
             sim,
             build,
             content,
@@ -215,7 +225,8 @@ impl Host {
             Command::SetSpeed(speed) => self.speed = speed,
             Command::NewGame(seed_string) => {
                 let config = seed::decode(&seed_string, &self.build).map_err(HostError::Seed)?;
-                let sim = Sim::new(config).map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
+                let sim = Sim::new(config, &self.content)
+                    .map_err(|e| HostError::Seed(SeedError::BadConfig(e)))?;
                 self.replace_sim(sim);
             }
             Command::Load(bytes) => {
@@ -327,6 +338,8 @@ impl Host {
             paused: self.paused,
             speed: self.speed,
             seed: seed::encode(self.sim.config(), &self.build),
+            galaxy: self.sim.galaxy_shared(),
+            galaxy_checks: Arc::clone(&self.galaxy_checks),
             ships: self
                 .sim
                 .bubble()

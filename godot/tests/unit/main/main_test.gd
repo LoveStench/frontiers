@@ -8,9 +8,9 @@ func _make_main() -> Main:
 	return main
 
 
-func test_main_hosts_sim_debug_view() -> void:
+func test_main_hosts_galaxy_debug_view() -> void:
 	var main: Main = _make_main()
-	assert_object(main.get_node_or_null("Tabs/SimDebug")).is_instanceof(SimDebug)
+	assert_object(main.get_node_or_null("Tabs/GalaxyDebug")).is_instanceof(GalaxyDebug)
 
 
 func test_main_hosts_ship_debug_view() -> void:
@@ -29,5 +29,5 @@ func test_tabs_are_titled_galaxy_and_ship() -> void:
 func test_debug_views_share_one_bridge() -> void:
 	var main: Main = _make_main()
 	var bridge: SimBridge = main.get_node("SimBridge") as SimBridge
-	assert_object((main.get_node("Tabs/SimDebug") as SimDebug).bridge).is_same(bridge)
+	assert_object((main.get_node("Tabs/GalaxyDebug") as GalaxyDebug).bridge).is_same(bridge)
 	assert_object((main.get_node("Tabs/ShipDebug") as ShipDebug).bridge).is_same(bridge)

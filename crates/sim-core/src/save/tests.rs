@@ -6,7 +6,8 @@ fn build() -> BuildId {
 }
 
 fn sim_after(hours: u64) -> Sim {
-    let mut sim = Sim::new(GenConfig::with_seed(12)).unwrap_or_else(|e| panic!("{e}"));
+    let content = sim_data::Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(12), &content).unwrap_or_else(|e| panic!("{e}"));
     sim.step_hours(hours);
     sim
 }

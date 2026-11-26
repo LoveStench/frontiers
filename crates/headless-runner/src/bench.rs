@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use sim_core::time::HOURS_PER_YEAR;
 use sim_core::{BuildId, Sim};
+use sim_data::Content;
 
 use crate::args::RunArgs;
 
@@ -18,7 +19,8 @@ const SAMPLE_HOURS: u64 = HOURS_PER_YEAR / 12;
 
 /// Runs the benchmark and prints `PERF` lines.
 pub fn bench(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
-    let mut sim = Sim::new(run_args.config(build)?).map_err(|e| e.to_string())?;
+    let content = Content::embedded().map_err(|e| format!("{e:?}"))?;
+    let mut sim = Sim::new(run_args.config(build)?, &content).map_err(|e| e.to_string())?;
     let total_hours = run_args.years * HOURS_PER_YEAR;
     let mut samples = Vec::new();
     let mut done = 0;

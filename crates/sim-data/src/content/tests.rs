@@ -5,6 +5,9 @@ const SYSTEMS: &str = include_str!("../../../../data/ship/systems.toml");
 const TUNING: &str = include_str!("../../../../data/ship/sim.toml");
 const SCENARIO: &str = include_str!("../../../../data/scenarios/skiff_debug.toml");
 const BOARDING: &str = include_str!("../../../../data/ship/boarding.toml");
+const GENERATION: &str = include_str!("../../../../data/galaxy/generation.toml");
+const WORLD_TYPES: &str = include_str!("../../../../data/galaxy/world_types.toml");
+const NAMES: &str = include_str!("../../../../data/galaxy/names.csv");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -13,6 +16,9 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("ship/sim.toml", TUNING.to_owned()),
         ("scenarios/skiff_debug.toml", SCENARIO.to_owned()),
         ("ship/boarding.toml", BOARDING.to_owned()),
+        ("galaxy/generation.toml", GENERATION.to_owned()),
+        ("galaxy/world_types.toml", WORLD_TYPES.to_owned()),
+        ("galaxy/names.csv", NAMES.to_owned()),
     ]
 }
 
@@ -38,6 +44,24 @@ fn content_real_files_load() {
     let content = load(&real_files()).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(content.ships.contains_key("skiff"));
     assert!(content.scenarios.contains_key("skiff_debug"));
+}
+
+#[test]
+fn content_real_files_include_galaxy() {
+    let content = load(&real_files()).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(content.galaxy.world_types.contains_key("water"));
+}
+
+#[test]
+fn content_missing_names_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "galaxy/names.csv")
+        .collect();
+    assert_eq!(
+        messages(load(&files)),
+        vec!["data/galaxy/names.csv: missing (galaxy generation needs it)".to_owned()]
+    );
 }
 
 #[test]
