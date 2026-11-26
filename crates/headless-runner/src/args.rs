@@ -45,8 +45,19 @@ impl RunArgs {
 pub enum Cli {
     Run(RunArgs),
     Bench(RunArgs),
+    /// Benchmark the ship sim for this many game seconds.
+    BenchShip {
+        seconds: u64,
+    },
+    /// Validate the content in this directory.
+    Lint {
+        dir: String,
+    },
     Help,
 }
+
+/// Game seconds `bench-ship` simulates when `--seconds` is not given.
+pub const DEFAULT_SHIP_SECONDS: u64 = 600;
 
 /// Parses the arguments after the program name.
 pub fn parse(args: &[String]) -> Result<Cli, String> {
@@ -56,6 +67,8 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     match command.as_str() {
         "run" => parse_run_args(rest).map(Cli::Run),
         "bench" => parse_run_args(rest).map(Cli::Bench),
+        "bench-ship" => parse_bench_ship(rest),
+        "lint" => parse_lint(rest),
         "help" | "--help" | "-h" => Ok(Cli::Help),
         other => Err(format!("unknown command `{other}`")),
     }
@@ -76,6 +89,38 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, String> {
         }
     }
     Ok(out)
+}
+
+/// Flag/value pairs, refusing flags not in `allowed`.
+fn pairs<'a>(args: &'a [String], allowed: &[&str]) -> Result<Vec<(&'a str, &'a str)>, String> {
+    let mut out = Vec::new();
+    let mut iter = args.iter();
+    while let Some(flag) = iter.next() {
+        if !allowed.contains(&flag.as_str()) {
+            return Err(format!("unknown option `{flag}`"));
+        }
+        let value = iter
+            .next()
+            .ok_or_else(|| format!("`{flag}` needs a value"))?;
+        out.push((flag.as_str(), value.as_str()));
+    }
+    Ok(out)
+}
+
+fn parse_bench_ship(args: &[String]) -> Result<Cli, String> {
+    let mut seconds = DEFAULT_SHIP_SECONDS;
+    for (flag, value) in pairs(args, &["--seconds"])? {
+        seconds = number(flag, value)?;
+    }
+    Ok(Cli::BenchShip { seconds })
+}
+
+fn parse_lint(args: &[String]) -> Result<Cli, String> {
+    let mut dir = sim_data::DATA_DIR.to_owned();
+    for (_, value) in pairs(args, &["--data"])? {
+        value.clone_into(&mut dir);
+    }
+    Ok(Cli::Lint { dir })
 }
 
 fn number(flag: &str, value: &str) -> Result<u64, String> {
@@ -133,6 +178,36 @@ mod tests {
     #[test]
     fn parse_unknown_option_is_error() {
         assert!(parse(&args(&["run", "--fast", "1"])).is_err());
+    }
+
+    #[test]
+    fn parse_lint_defaults_to_data_dir() {
+        let expected = Cli::Lint {
+            dir: "data".to_owned(),
+        };
+        assert_eq!(parse(&args(&["lint"])), Ok(expected));
+    }
+
+    #[test]
+    fn parse_lint_with_dir() {
+        let expected = Cli::Lint {
+            dir: "x/y".to_owned(),
+        };
+        assert_eq!(parse(&args(&["lint", "--data", "x/y"])), Ok(expected));
+    }
+
+    #[test]
+    fn parse_bench_ship_seconds() {
+        let expected = Cli::BenchShip { seconds: 30 };
+        assert_eq!(
+            parse(&args(&["bench-ship", "--seconds", "30"])),
+            Ok(expected)
+        );
+    }
+
+    #[test]
+    fn parse_bench_ship_unknown_flag_is_error() {
+        assert!(parse(&args(&["bench-ship", "--years", "1"])).is_err());
     }
 
     #[test]

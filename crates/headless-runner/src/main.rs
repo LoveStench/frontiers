@@ -3,6 +3,8 @@
 
 mod args;
 mod bench;
+mod bench_ship;
+mod lint;
 
 use std::process::ExitCode;
 
@@ -13,6 +15,8 @@ use sim_core::{BuildId, Sim, seed};
 const USAGE: &str = "usage:
   headless-runner run   [--seed <string> | --seed-number <n>] [--years <n>]
   headless-runner bench [--seed-number <n>] [--years <n>]
+  headless-runner bench-ship [--seconds <n>]
+  headless-runner lint [--data <dir>]
   headless-runner help";
 
 fn main() -> ExitCode {
@@ -27,6 +31,8 @@ fn main() -> ExitCode {
     let result = match cli {
         Cli::Run(run_args) => run(&run_args),
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
+        Cli::BenchShip { seconds } => bench_ship::bench_ship(seconds),
+        Cli::Lint { dir } => lint::lint(&dir),
         Cli::Help => {
             println!("{USAGE}");
             Ok(())
