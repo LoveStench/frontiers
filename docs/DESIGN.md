@@ -525,6 +525,7 @@ Still open:
 - **Player-posted contracts** and hiring NPC crews for jobs (the player isn't part of a faction yet).
 - **Per-faction reputation labels** (flavour overrides over the same tiers).
 - **Deliberate misinformation** (false reports, rumours that turn out wrong, faked reports to move markets): "maybe shelf", may be too hard to communicate.
+- **Zoom layers** [OPEN, to design before the Stage 13 UI whiteboards]: one continuous view of the world with informational layers you move between with the scroll wheel, each showing what matters at that scale: **territory** (factions and borders) → **local group** (nearby systems and lanes) → **system** → **planet** → **ship** (deck plan). Open points: what each layer shows, how belief vs truth reads at each scale, controller equivalent for the scroll wheel, and how the ship layer relates to the player's ship versus other ships.
 
 ## 16. Technology [DECIDED unless tagged]
 
@@ -564,6 +565,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 41 — Zoom layers (territory → local group → system → planet → ship, scroll wheel) added to the later pile as [OPEN] (§15b).
 - Draft 40 — Stage 1 details recorded (§16): one clock in 1/20 s ticks, seed string format, save layout and pre-release refusal of other versions.
 - Draft 39 — Renderer decided: Forward+, with the Steam Deck reached by switching effects off (§16).
 - Draft 38 — Technology decided (§16): Rust sim, Godot 4.7 front end, in-process godot-rust bridge; time model (integer ticks, hourly strategic, daily economy, 20 Hz ship sim); beliefs-only AI enforced by visibility; append-only event log with age compaction; Tiled JSON ship layouts. Seeds are shareable within a version across Windows and Linux/Steam Deck (replaces "shareable galaxies are not a feature"). Save-format policy and provisional generation-time budget added. Build order moved to `docs/build-order.md`.
