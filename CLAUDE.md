@@ -78,7 +78,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
 
 ## Formatting and linting
-A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged Rust, and GDScript Formatter on staged `.gd` files (`addons/` excluded), then re-stages. Set up once per clone: `git config core.hooksPath .githooks`, and put the formatter binary at `.tools/` (gitignored). Never turn the checks off or bypass the hook. A file with unstaged changes blocks the commit; stage or stash first.
+A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged Rust, and GDScript Formatter on staged `.gd` files (`addons/` excluded), then re-stages. Set up once per clone: `git config core.hooksPath .githooks`, and put the formatter binary at `.tools/` (gitignored): GDQuest GDScript Formatter 0.28.0 (github.com/GDQuest/GDScript-formatter releases), saved as `.tools/gdscript-formatter.exe`. Never turn the checks off or bypass the hook. A file with unstaged changes blocks the commit; stage or stash first.
 
 ## Branches and commits
 - I break the work into **stages** and name them (for example `stage/01-sim-skeleton`). Each stage is a branch cut from `main`.
