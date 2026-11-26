@@ -53,9 +53,28 @@ harm_heat_per_s = 2.0
 harm_fire_per_s = 8.0
 fight_fire_per_s = 0.12
 patch_m2_per_s = 0.002
+# System health restored per second by a crew member repairing it.
+repair_hp_per_s = 0.5
 unmanned_efficiency = 0.5
 
 [systems]
 # A tripped system restarts once its room is this far below max_temp_k.
 overheat_reset_margin_k = 10.0
 overheat_fire_chance_per_s = 0.02
+
+[combat]
+start_range_m = 2500.0
+min_range_m = 300.0
+max_range_m = 6000.0
+hit_chance_close = 0.95
+shield_absorb_kinetic = 0.5
+shield_absorb_energy = 1.0
+room_hp_per_m2 = 4.0
+penetration_falloff = 0.5
+breach_m2_per_damage = 0.002
+fire_chance_per_damage = 0.02
+crew_injury_per_damage = 2.0
+arc_half_deg = 35.0
+defeat_hull_fraction = 0.3
+max_duration_s = 900.0
+abstract_step_s = 1.0

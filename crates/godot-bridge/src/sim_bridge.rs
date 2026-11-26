@@ -5,14 +5,15 @@
 use std::sync::Arc;
 
 use godot::prelude::*;
+use sim_core::combat::CombatCommand;
 use sim_core::event::{Event, EventKind};
 use sim_core::ship::ShipCommand;
 use sim_core::time::{HOURS_PER_DAY, TICKS_PER_HOUR, TICKS_PER_SECOND};
 use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
-use crate::ship_dict;
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
+use crate::{combat_dict, ship_dict};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -57,7 +58,7 @@ impl INode for SimBridge {
             .unwrap_or_default();
         let batch = coalesce(outputs);
         if let Some(snapshot) = batch.snapshot {
-            self.receive(Output::Snapshot(snapshot));
+            self.receive(Output::Snapshot(Box::new(snapshot)));
         }
         if !batch.events.is_empty() {
             self.receive(Output::Events(batch.events));
@@ -175,7 +176,7 @@ impl SimBridge {
 
     #[func]
     fn has_ship(&self) -> bool {
-        self.snapshot.as_ref().is_some_and(|s| s.ship.is_some())
+        self.snapshot.as_ref().is_some_and(|s| !s.ships.is_empty())
     }
 
     /// Changes whenever `ship_layout()` would return a different layout.
@@ -184,18 +185,99 @@ impl SimBridge {
         self.layout_serial
     }
 
-    /// The bubble ship's fixed structure (empty when there is no ship).
+    /// Bubble ship 0's fixed structure (empty when there is no ship).
     #[func]
     fn ship_layout(&self) -> VarDictionary {
-        self.ship_view()
+        self.ship_layout_of(0)
+    }
+
+    /// Bubble ship 0's changing state (empty when there is no ship).
+    #[func]
+    fn ship_state(&self) -> VarDictionary {
+        self.ship_state_of(0)
+    }
+
+    /// Ships in the bubble (0, 1 or 2).
+    #[func]
+    fn ship_count(&self) -> i64 {
+        self.read(|s| to_i64(s.ships.len() as u64))
+    }
+
+    #[func]
+    fn ship_layout_of(&self, ship: i64) -> VarDictionary {
+        self.ship_view(ship)
             .map(|v| ship_dict::layout(&v.layout))
             .unwrap_or_default()
     }
 
-    /// The bubble ship's changing state (empty when there is no ship).
     #[func]
-    fn ship_state(&self) -> VarDictionary {
-        self.ship_view().map(ship_dict::state).unwrap_or_default()
+    fn ship_state_of(&self, ship: i64) -> VarDictionary {
+        self.ship_view(ship)
+            .map(ship_dict::state)
+            .unwrap_or_default()
+    }
+
+    #[func]
+    fn has_combat(&self) -> bool {
+        self.snapshot.as_ref().is_some_and(|s| s.combat.is_some())
+    }
+
+    /// The fight (see `combat_dict::combat`); empty when there is none.
+    #[func]
+    fn combat_state(&self) -> VarDictionary {
+        let Some(s) = self.snapshot.as_ref() else {
+            return VarDictionary::new();
+        };
+        s.combat
+            .as_ref()
+            .map(|c| combat_dict::combat(c, &s.ships, s.abstract_mode))
+            .unwrap_or_default()
+    }
+
+    /// Energy split for `side`, in percent.
+    #[func]
+    fn set_split(&self, side: i64, guns: i64, thrusters: i64, shields: i64) {
+        self.combat(side, || {
+            Some(CombatCommand::Split(combat_dict::split_from(
+                guns, thrusters, shields,
+            )?))
+        });
+    }
+
+    /// `order`: close, hold or open.
+    #[func]
+    fn set_range_order(&self, side: i64, order: GString) {
+        self.combat(side, || {
+            Some(CombatCommand::Range(combat_dict::range_from_name(
+                &order.to_string(),
+            )?))
+        });
+    }
+
+    /// `facing`: bow, port, starboard or stern.
+    #[func]
+    fn set_facing(&self, side: i64, facing: GString) {
+        self.combat(side, || {
+            Some(CombatCommand::Facing(combat_dict::facing_from_name(
+                &facing.to_string(),
+            )?))
+        });
+    }
+
+    #[func]
+    fn set_fire(&self, side: i64, at_will: bool) {
+        self.combat(side, || Some(CombatCommand::Fire(at_will)));
+    }
+
+    /// Switch the bubble to abstract (true) or full-fidelity (false) stepping.
+    #[func]
+    fn set_abstract(&self, abstract_mode: bool) {
+        self.send(Request::Command(Command::SetAbstract(abstract_mode)));
+    }
+
+    #[func]
+    fn is_abstract(&self) -> bool {
+        self.snapshot.as_ref().is_some_and(|s| s.abstract_mode)
     }
 
     #[func]
@@ -273,15 +355,27 @@ impl SimBridge {
         }
     }
 
-    fn ship_view(&self) -> Option<&sim_core::ship::view::ShipView> {
-        self.snapshot.as_ref().and_then(|s| s.ship.as_ref())
+    fn ship_view(&self, ship: i64) -> Option<&sim_core::ship::view::ShipView> {
+        let i = index(ship)?;
+        self.snapshot.as_ref().and_then(|s| s.ships.get(i))
     }
 
-    /// Sends a ship command, or reports a bad argument from the UI.
+    /// Sends a command to ship 0 (the debug views' tools act on it), or
+    /// reports a bad argument from the UI.
     fn ship(&self, build: impl FnOnce() -> Option<ShipCommand>) {
         match build() {
-            Some(command) => self.send(Request::Command(Command::Ship(command))),
+            Some(command) => self.send(Request::Command(Command::Ship { ship: 0, command })),
             None => godot_error!("SimBridge: invalid ship command arguments"),
+        }
+    }
+
+    /// Sends a combat order for `side`, or reports a bad argument from the UI.
+    fn combat(&self, side: i64, build: impl FnOnce() -> Option<CombatCommand>) {
+        match (index(side), build()) {
+            (Some(side), Some(command)) => {
+                self.send(Request::Command(Command::Combat { side, command }))
+            }
+            _ => godot_error!("SimBridge: invalid combat order arguments"),
         }
     }
 
@@ -295,7 +389,7 @@ impl SimBridge {
                 if layout_changed(self.snapshot.as_ref(), &snapshot) {
                     self.layout_serial += 1;
                 }
-                self.snapshot = Some(snapshot);
+                self.snapshot = Some(*snapshot);
                 self.signals().snapshot_changed().emit();
             }
             Output::Events(events) => {
@@ -342,8 +436,9 @@ fn event_to_dict(event: &Event) -> VarDictionary {
             dict.set("eastward", eastward);
         }
         ref ship => {
-            let (kind, key, index, value) = ship_event_parts(ship);
+            let (kind, ship, key, index, value) = ship_event_parts(ship);
             dict.set("kind", kind);
+            dict.set("ship", i64::from(ship));
             if !key.is_empty() {
                 dict.set(key, index);
             }
@@ -353,40 +448,55 @@ fn event_to_dict(event: &Event) -> VarDictionary {
     dict
 }
 
-/// `(kind, index key, index, value)` for ship and bubble events.
-fn ship_event_parts(kind: &EventKind) -> (&'static str, &'static str, i64, i64) {
+/// `(kind, ship, index key, index, value)` for ship, combat and bubble events.
+fn ship_event_parts(kind: &EventKind) -> (&'static str, u8, &'static str, i64, i64) {
     use EventKind as E;
     match *kind {
-        E::BubbleOpened => ("bubble_opened", "", 0, 0),
-        E::BubbleClosed => ("bubble_closed", "", 0, 0),
-        E::Breached { zone, area_cm2 } => ("breached", "zone", zone.into(), area_cm2.into()),
-        E::BreachSealed { zone } => ("breach_sealed", "zone", zone.into(), 0),
-        E::FireStarted { zone } => ("fire_started", "zone", zone.into(), 0),
-        E::FireOut { zone } => ("fire_out", "zone", zone.into(), 0),
-        E::ConduitChanged { conduit, intact } => {
-            ("conduit", "conduit", conduit.into(), intact.into())
-        }
-        E::DoorChanged { door, state } => ("door", "door", door.into(), state.into()),
-        E::PowerChanged { system, on } => ("power", "system", system.into(), on.into()),
-        E::SystemOverheated { system } => ("overheated", "system", system.into(), 0),
-        E::SystemRecovered { system } => ("recovered", "system", system.into(), 0),
-        E::CrewDied { crew } => ("crew_died", "crew", crew.into(), 0),
-        E::CrewBlocked { crew } => ("crew_blocked", "crew", crew.into(), 0),
-        E::DriftersMet { .. } | E::BorderCrossed { .. } => ("other", "", 0, 0),
+        E::BubbleOpened => ("bubble_opened", 0, "", 0, 0),
+        E::BubbleClosed => ("bubble_closed", 0, "", 0, 0),
+        E::Breached {
+            ship,
+            zone,
+            area_cm2,
+        } => ("breached", ship, "zone", zone.into(), area_cm2.into()),
+        E::BreachSealed { ship, zone } => ("breach_sealed", ship, "zone", zone.into(), 0),
+        E::FireStarted { ship, zone } => ("fire_started", ship, "zone", zone.into(), 0),
+        E::FireOut { ship, zone } => ("fire_out", ship, "zone", zone.into(), 0),
+        E::ConduitChanged {
+            ship,
+            conduit,
+            intact,
+        } => ("conduit", ship, "conduit", conduit.into(), intact.into()),
+        E::DoorChanged { ship, door, state } => ("door", ship, "door", door.into(), state.into()),
+        E::PowerChanged { ship, system, on } => ("power", ship, "system", system.into(), on.into()),
+        E::SystemOverheated { ship, system } => ("overheated", ship, "system", system.into(), 0),
+        E::SystemRecovered { ship, system } => ("recovered", ship, "system", system.into(), 0),
+        E::SystemBroken { ship, system } => ("broken", ship, "system", system.into(), 0),
+        E::SystemRepaired { ship, system } => ("repaired", ship, "system", system.into(), 0),
+        E::CrewDied { ship, crew } => ("crew_died", ship, "crew", crew.into(), 0),
+        E::CrewBlocked { ship, crew } => ("crew_blocked", ship, "crew", crew.into(), 0),
+        E::VolleyFired { ship, system } => ("volley_fired", ship, "system", system.into(), 0),
+        E::VolleyMissed { ship } => ("volley_missed", ship, "", 0, 0),
+        E::VolleyHit {
+            ship,
+            absorbed,
+            hull,
+        } => ("volley_hit", ship, "absorbed", absorbed.into(), hull.into()),
+        E::ShieldDown { ship } => ("shield_down", ship, "", 0, 0),
+        E::CombatEnded { winner } => ("combat_ended", 0, "", 0, winner.into()),
+        E::FidelityChanged { abstract_mode } => ("fidelity", 0, "", 0, abstract_mode.into()),
+        E::DriftersMet { .. } | E::BorderCrossed { .. } => ("other", 0, "", 0, 0),
     }
 }
-
-/// Whether the ship layout differs between two snapshots (by identity).
+/// Whether any bubble ship's layout differs between two snapshots (by identity).
 fn layout_changed(old: Option<&Snapshot>, new: &Snapshot) -> bool {
-    let old_layout = old.and_then(|s| s.ship.as_ref()).map(|v| &v.layout);
-    let new_layout = new.ship.as_ref().map(|v| &v.layout);
-    match (old_layout, new_layout) {
-        (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
-        (None, None) => false,
-        _ => true,
-    }
+    let old = old.map_or(&[][..], |s| &s.ships[..]);
+    old.len() != new.ships.len()
+        || old
+            .iter()
+            .zip(&new.ships)
+            .any(|(a, b)| !Arc::ptr_eq(&a.layout, &b.layout))
 }
-
 /// A non-negative index from GDScript.
 fn index(value: i64) -> Option<usize> {
     usize::try_from(value).ok()

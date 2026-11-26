@@ -13,10 +13,10 @@ use sim_data::Content;
 
 const SEED: u64 = 0x00F0_57E1_2026_0002;
 const MINUTES: u64 = 10;
-const GOLDEN_SHIP_HASH: u64 = 0x475F_0CE7_9DA6_9AFF;
+const GOLDEN_SHIP_HASH: u64 = 0x757A_20D1_26FE_5763;
 
 fn zone_of(sim: &Sim, room: &str) -> usize {
-    let layout = sim.bubble().unwrap_or_else(|| panic!("no bubble")).layout();
+    let layout = sim.ship(0).unwrap_or_else(|| panic!("no bubble")).layout();
     let r = layout.room_index(room).unwrap_or_else(|e| panic!("{e}"));
     layout.rooms[r].zones[0]
 }
@@ -40,7 +40,8 @@ fn golden_ship_hash_ten_minutes_matches_pinned_value() {
             order: Order::FightFire(cargo),
         },
     ] {
-        sim.apply_ship(&command).unwrap_or_else(|e| panic!("{e}"));
+        sim.apply_ship(0, &command)
+            .unwrap_or_else(|e| panic!("{e}"));
     }
     sim.step_ticks(MINUTES * 60 * TICKS_PER_SECOND);
     let hash = sim.state_hash();

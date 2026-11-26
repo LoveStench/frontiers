@@ -140,6 +140,10 @@ static func _event_text(event: Dictionary, layout: Dictionary, crew_names: Array
 			return "%s %s" % [system, "powered" if value == 1 else "lost power"]
 		"overheated":
 			return "%s overheated" % item_id(layout, "systems", event.get("system", -1))
+		"broken":
+			return "%s broken" % item_id(layout, "systems", event.get("system", -1))
+		"repaired":
+			return "%s repaired" % item_id(layout, "systems", event.get("system", -1))
 		"recovered":
 			return "%s cooled and restarted" % item_id(layout, "systems", event.get("system", -1))
 		"crew_died", "crew_blocked":

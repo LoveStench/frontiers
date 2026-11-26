@@ -149,7 +149,12 @@ fn host_bubble_x1_runs_real_time_ticks() {
 #[test]
 fn host_bubble_snapshot_has_ship_view() {
     let h = bubble_host();
-    let ship = h.snapshot().ship.unwrap_or_else(|| panic!("no ship view"));
+    let ship = h
+        .snapshot()
+        .ships
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("no ship view"));
     assert_eq!(ship.crew.len(), 3);
 }
 
@@ -163,7 +168,10 @@ fn host_unknown_scenario_is_refused() {
 #[test]
 fn host_ship_command_out_of_range_is_refused() {
     let mut h = bubble_host();
-    let result = h.apply(Command::Ship(ShipCommand::StartFire { zone: 999 }));
+    let result = h.apply(Command::Ship {
+        ship: 0,
+        command: ShipCommand::StartFire { zone: 999 },
+    });
     assert!(matches!(result, Err(HostError::Ship(_))));
 }
 
@@ -172,15 +180,18 @@ fn host_close_bubble_returns_to_hourly_steps() {
     let mut h = bubble_host();
     h.apply(Command::CloseBubble)
         .unwrap_or_else(|e| panic!("{e}"));
-    assert!(h.snapshot().ship.is_none());
+    assert!(h.snapshot().ships.is_empty());
     assert_eq!(h.advance(MINUTE), 1);
 }
 
 #[test]
 fn host_bubble_save_load_restores_ship() {
     let mut h = bubble_host();
-    h.apply(Command::Ship(ShipCommand::StartFire { zone: 0 }))
-        .unwrap_or_else(|e| panic!("{e}"));
+    h.apply(Command::Ship {
+        ship: 0,
+        command: ShipCommand::StartFire { zone: 0 },
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
     h.advance(2_000_000);
     let bytes = h.save().unwrap_or_else(|e| panic!("{e}"));
     let saved = h.snapshot();

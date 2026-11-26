@@ -21,7 +21,7 @@ fn wait_for(thread: &SimThread, pred: impl Fn(&Output) -> bool) -> Option<Output
 
 fn snapshot_where(thread: &SimThread, pred: impl Fn(&Snapshot) -> bool) -> Option<Snapshot> {
     match wait_for(thread, |o| matches!(o, Output::Snapshot(s) if pred(s))) {
-        Some(Output::Snapshot(s)) => Some(s),
+        Some(Output::Snapshot(s)) => Some(*s),
         _ => None,
     }
 }
@@ -84,7 +84,7 @@ fn sim_thread_bubble_publishes_ship_view() {
     thread.send(Request::Command(Command::OpenScenario(
         "skiff_debug".to_owned(),
     )));
-    assert!(snapshot_where(&thread, |s| s.ship.is_some()).is_some());
+    assert!(snapshot_where(&thread, |s| !s.ships.is_empty()).is_some());
 }
 
 fn snapshot_at(tick: u64) -> Snapshot {
@@ -105,8 +105,8 @@ fn event(id: u64) -> Event {
 #[test]
 fn coalesce_keeps_newest_snapshot() {
     let batch = coalesce(vec![
-        Output::Snapshot(snapshot_at(1)),
-        Output::Snapshot(snapshot_at(2)),
+        Output::Snapshot(Box::new(snapshot_at(1))),
+        Output::Snapshot(Box::new(snapshot_at(2))),
     ]);
     assert_eq!(batch.snapshot.map(|s| s.tick.0), Some(2));
 }

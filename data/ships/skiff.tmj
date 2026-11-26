@@ -11,8 +11,13 @@
     "tilewidth":  32,
     "tileheight":  32,
     "nextlayerid":  8,
-    "nextobjectid":  29,
+    "nextobjectid":  32,
     "properties":  [
+                       {
+                           "name":  "bow",
+                           "type":  "string",
+                           "value":  "west"
+                       },
                        {
                            "name":  "class",
                            "type":  "string",
@@ -1035,6 +1040,83 @@
                                                                   "value":  "cargo"
                                                               }
                                                           ]
+                                       },
+                                       {
+                                           "id":  23,
+                                           "name":  "shield_gen",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  272,
+                                           "y":  272,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "shield_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  24,
+                                           "name":  "engines",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  112,
+                                           "y":  336,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "engine_mk1"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "engineering"
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "id":  25,
+                                           "name":  "fore_gun",
+                                           "type":  "system",
+                                           "point":  true,
+                                           "x":  80,
+                                           "y":  144,
+                                           "width":  0,
+                                           "height":  0,
+                                           "rotation":  0,
+                                           "visible":  true,
+                                           "properties":  [
+                                                              {
+                                                                  "name":  "kind",
+                                                                  "type":  "string",
+                                                                  "value":  "mass_driver_s"
+                                                              },
+                                                              {
+                                                                  "name":  "room",
+                                                                  "type":  "string",
+                                                                  "value":  "bridge"
+                                                              },
+                                                              {
+                                                                  "name":  "hardpoint",
+                                                                  "type":  "string",
+                                                                  "value":  "hardpoint_fore"
+                                                              }
+                                                          ]
                                        }
                                    ]
                    },
@@ -1049,7 +1131,7 @@
                        "y":  0,
                        "objects":  [
                                        {
-                                           "id":  23,
+                                           "id":  26,
                                            "name":  "conduit_eng_bridge",
                                            "type":  "conduit",
                                            "x":  144,
@@ -1082,7 +1164,7 @@
                                                           ]
                                        },
                                        {
-                                           "id":  24,
+                                           "id":  27,
                                            "name":  "conduit_bridge_quarters",
                                            "type":  "conduit",
                                            "x":  144,
@@ -1115,7 +1197,7 @@
                                                           ]
                                        },
                                        {
-                                           "id":  25,
+                                           "id":  28,
                                            "name":  "conduit_quarters_life",
                                            "type":  "conduit",
                                            "x":  336,
@@ -1148,7 +1230,7 @@
                                                           ]
                                        },
                                        {
-                                           "id":  26,
+                                           "id":  29,
                                            "name":  "conduit_eng_cargo",
                                            "type":  "conduit",
                                            "x":  208,
@@ -1181,7 +1263,7 @@
                                                           ]
                                        },
                                        {
-                                           "id":  27,
+                                           "id":  30,
                                            "name":  "conduit_cargo_airlock",
                                            "type":  "conduit",
                                            "x":  496,
@@ -1226,7 +1308,7 @@
                        "y":  0,
                        "objects":  [
                                        {
-                                           "id":  28,
+                                           "id":  31,
                                            "name":  "hardpoint_fore",
                                            "type":  "hardpoint",
                                            "point":  true,

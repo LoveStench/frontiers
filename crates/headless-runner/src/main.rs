@@ -3,6 +3,7 @@
 
 mod args;
 mod bench;
+mod bench_combat;
 mod bench_ship;
 mod lint;
 
@@ -16,6 +17,7 @@ const USAGE: &str = "usage:
   headless-runner run   [--seed <string> | --seed-number <n>] [--years <n>]
   headless-runner bench [--seed-number <n>] [--years <n>]
   headless-runner bench-ship [--seconds <n>]
+  headless-runner bench-combat [--fights <n>]
   headless-runner lint [--data <dir>]
   headless-runner help";
 
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
         Cli::Run(run_args) => run(&run_args),
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
         Cli::BenchShip { seconds } => bench_ship::bench_ship(seconds),
+        Cli::BenchCombat { fights } => bench_combat::bench_combat(fights),
         Cli::Lint { dir } => lint::lint(&dir),
         Cli::Help => {
             println!("{USAGE}");

@@ -12,6 +12,37 @@ pub struct ShipTuning {
     pub fire: FireTuning,
     pub crew: CrewTuning,
     pub systems: SystemsTuning,
+    pub combat: CombatTuning,
+}
+
+/// Ship-to-ship combat (DESIGN.md §11): range and facing, volleys, shields,
+/// the hit model, and the abstract stepper.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CombatTuning {
+    pub start_range_m: f64,
+    pub min_range_m: f64,
+    pub max_range_m: f64,
+    /// Hit chance at zero range.
+    pub hit_chance_close: f64,
+    /// Share of a hit that shields absorb, by weapon family.
+    pub shield_absorb_kinetic: f64,
+    pub shield_absorb_energy: f64,
+    /// Room structure points per m² of floor.
+    pub room_hp_per_m2: f64,
+    /// Each room behind the first takes this share of the previous room's damage.
+    pub penetration_falloff: f64,
+    pub breach_m2_per_damage: f64,
+    /// Chance per point of damage that a hit starts a fire.
+    pub fire_chance_per_damage: f64,
+    pub crew_injury_per_damage: f64,
+    /// A weapon fires when the enemy is within this many degrees of its arc's centre.
+    pub arc_half_deg: f64,
+    /// A ship is beaten when its hull falls to this share of full.
+    pub defeat_hull_fraction: f64,
+    pub max_duration_s: f64,
+    /// Step length of the abstract stepper, s.
+    pub abstract_step_s: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -63,6 +94,7 @@ pub struct CrewTuning {
     pub harm_fire_per_s: f64,
     pub fight_fire_per_s: f64,
     pub patch_m2_per_s: f64,
+    pub repair_hp_per_s: f64,
     pub unmanned_efficiency: f64,
 }
 

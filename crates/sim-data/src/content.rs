@@ -110,6 +110,58 @@ impl Content {
                 );
             }
         }
+        self.check_swaps(file, scenario, ship, errors);
+        self.check_opponent(file, scenario, errors);
+    }
+
+    /// A swap must name a placed system and a known kind of the same category.
+    fn check_swaps(
+        &self,
+        file: &str,
+        scenario: &ScenarioDef,
+        ship: &ShipLayoutDef,
+        errors: &mut Errors,
+    ) {
+        for (system, kind) in &scenario.systems {
+            let Some(placed) = ship.systems.iter().find(|s| &s.id == system) else {
+                errors.push(file, format!("swap names unknown system `{system}`"));
+                continue;
+            };
+            let (Some(old), Some(new)) = (self.systems.get(&placed.kind), self.systems.get(kind))
+            else {
+                errors.push(
+                    file,
+                    format!("swap for `{system}` names unknown kind `{kind}`"),
+                );
+                continue;
+            };
+            if old.category != new.category {
+                errors.push(file, format!("swap for `{system}` changes its category"));
+            }
+        }
+    }
+
+    /// The opponent must be another scenario that has no opponent of its own.
+    fn check_opponent(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
+        let Some(opponent) = &scenario.opponent else {
+            return;
+        };
+        match self.scenarios.get(&opponent.scenario) {
+            None => errors.push(
+                file,
+                format!("unknown opponent scenario `{}`", opponent.scenario),
+            ),
+            Some(other) if other.opponent.is_some() => {
+                errors.push(
+                    file,
+                    format!(
+                        "opponent `{}` has an opponent of its own",
+                        opponent.scenario
+                    ),
+                );
+            }
+            Some(_) => {}
+        }
     }
 }
 

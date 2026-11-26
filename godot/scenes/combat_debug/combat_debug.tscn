@@ -1,0 +1,168 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat_debug/combat_debug.gd" id="1_combat"]
+[ext_resource type="PackedScene" path="res://scenes/combat_debug/space_plot.tscn" id="2_plot"]
+[ext_resource type="PackedScene" path="res://scenes/ship_debug/deck_plan.tscn" id="3_deck"]
+[ext_resource type="PackedScene" path="res://scenes/combat_debug/combat_side_panel.tscn" id="4_side"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+
+[node name="CombatDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_combat")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+
+[node name="CombatClockLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+text = "Day 0 · 00:00:00.00"
+
+[node name="CombatPauseButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Pause (Space)"
+text = "||"
+
+[node name="CombatSpeed0Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x1, real time (1)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">"
+
+[node name="CombatSpeed1Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x3 (2)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>"
+
+[node name="CombatSpeed2Button" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "x10 (3)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = ">>>"
+
+[node name="CombatSpeedLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "paused"
+
+[node name="ModeCaption" type="Label" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+text = "   Mode"
+
+[node name="ModeLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Full fidelity (20 Hz)"
+
+[node name="ModeButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Switch to abstract"
+
+[node name="TopSpacer" type="Control" parent="Margin/Rows/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="OutcomeLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "fighting"
+
+[node name="RestartFightButton" type="Button" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Restart fight"
+
+[node name="CombatHashLabel" type="Label" parent="Margin/Rows/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "hash -"
+
+[node name="Body" type="HBoxContainer" parent="Margin/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Margin/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SpacePlot" parent="Margin/Rows/Body/Left" instance=ExtResource("2_plot")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Decks" type="HBoxContainer" parent="Margin/Rows/Body/Left"]
+layout_mode = 2
+
+[node name="OurDeck" parent="Margin/Rows/Body/Left/Decks" instance=ExtResource("3_deck")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 210)
+layout_mode = 2
+tile_px = 15.0
+margin_px = Vector2(6, 6)
+
+[node name="EnemyDeck" parent="Margin/Rows/Body/Left/Decks" instance=ExtResource("3_deck")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 210)
+layout_mode = 2
+tile_px = 15.0
+margin_px = Vector2(6, 6)
+
+[node name="CombatErrorLabel" type="Label" parent="Margin/Rows/Body/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.55, 1)
+
+[node name="EventsTitle" type="Label" parent="Margin/Rows/Body/Left"]
+layout_mode = 2
+text = "Combat events (newest first)"
+
+[node name="CombatEventList" type="ItemList" parent="Margin/Rows/Body/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 0
+
+[node name="Right" type="VBoxContainer" parent="Margin/Rows/Body"]
+layout_mode = 2
+
+[node name="OurPanel" parent="Margin/Rows/Body/Right" instance=ExtResource("4_side")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Separator" type="HSeparator" parent="Margin/Rows/Body/Right"]
+layout_mode = 2
+
+[node name="EnemyPanel" parent="Margin/Rows/Body/Right" instance=ExtResource("4_side")]
+unique_name_in_owner = true
+layout_mode = 2
+editable = false

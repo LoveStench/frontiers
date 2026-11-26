@@ -9,7 +9,7 @@ use sim_data::systems::Role;
 
 use super::layout::{BuildError, Layout};
 use super::nav::{self, Waypoint};
-use super::{DT, DoorState, Ship, fire, idx};
+use super::{DoorState, Ship, fire, idx};
 use crate::event::EventKind;
 use crate::hash::StateHasher;
 
@@ -22,6 +22,8 @@ pub enum Order {
     ManPost(usize),
     FightFire(usize),
     PatchBreach(usize),
+    /// Repair a damaged system (by index).
+    Repair(usize),
 }
 
 impl Order {
@@ -32,6 +34,7 @@ impl Order {
             Order::ManPost(s) => (2, s as u64),
             Order::FightFire(z) => (3, z as u64),
             Order::PatchBreach(z) => (4, z as u64),
+            Order::Repair(s) => (5, s as u64),
         }
     }
 }
@@ -105,7 +108,9 @@ fn destination(ship: &Ship, order: Order) -> Option<(usize, (f64, f64))> {
         Order::GoTo(z) | Order::FightFire(z) | Order::PatchBreach(z) => {
             Some((z, layout.zones[z].centre))
         }
-        Order::ManPost(s) => Some((layout.systems[s].zone, layout.systems[s].pos)),
+        Order::ManPost(s) | Order::Repair(s) => {
+            Some((layout.systems[s].zone, layout.systems[s].pos))
+        }
     }
 }
 
@@ -158,6 +163,7 @@ pub fn step(ship: &mut Ship, events: &mut Vec<EventKind>) {
 }
 
 fn walk(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
+    let dt = ship.dt;
     let Some(next) = ship.crew[c].route.first().copied() else {
         return;
     };
@@ -167,12 +173,15 @@ fn walk(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
         // The way was sealed after the route was planned: re-plan or give up.
         let order = ship.crew[c].order;
         if !give_order(ship, c, order) {
-            events.push(EventKind::CrewBlocked { crew: idx(c) });
+            events.push(EventKind::CrewBlocked {
+                ship: ship.tag,
+                crew: idx(c),
+            });
         }
         return;
     }
     let step =
-        ship.layout.tuning.crew.walk_speed_m_s / ship.layout.tuning.atmosphere.tile_size_m * DT;
+        ship.layout.tuning.crew.walk_speed_m_s / ship.layout.tuning.atmosphere.tile_size_m * dt;
     let crew = &mut ship.crew[c];
     let (dx, dy) = (next.pos.0 - crew.pos.0, next.pos.1 - crew.pos.1);
     let dist = libm::sqrt(dx * dx + dy * dy);
@@ -188,6 +197,8 @@ fn walk(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
 }
 
 fn work(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
+    let tag = ship.tag;
+    let dt = ship.dt;
     let crew = &ship.crew[c];
     if crew.is_moving() {
         return;
@@ -196,14 +207,29 @@ fn work(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
     let z = crew.zone;
     match crew.order {
         Order::FightFire(target) if target == z && ship.zones[z].fire > 0.0 => {
-            ship.zones[z].fire -= t.fight_fire_per_s * DT;
+            ship.zones[z].fire -= t.fight_fire_per_s * dt;
             fire::put_out_if_small(ship, z, events);
         }
         Order::PatchBreach(target) if target == z && ship.zones[z].breach_m2 > 0.0 => {
             let zone = &mut ship.zones[z];
-            zone.breach_m2 = (zone.breach_m2 - t.patch_m2_per_s * DT).max(0.0);
+            zone.breach_m2 = (zone.breach_m2 - t.patch_m2_per_s * dt).max(0.0);
             if zone.breach_m2 == 0.0 {
-                events.push(EventKind::BreachSealed { zone: idx(z) });
+                events.push(EventKind::BreachSealed {
+                    ship: tag,
+                    zone: idx(z),
+                });
+            }
+        }
+        Order::Repair(s) if ship.layout.systems[s].zone == z => {
+            let full = ship.layout.systems[s].def.health;
+            let state = &mut ship.systems[s];
+            let was_broken = state.broken();
+            state.health = (state.health + t.repair_hp_per_s * dt).min(full);
+            if was_broken && !state.broken() {
+                events.push(EventKind::SystemRepaired {
+                    ship: tag,
+                    system: idx(s),
+                });
             }
         }
         _ => {}
@@ -211,21 +237,26 @@ fn work(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
 }
 
 fn breathe_and_suffer(ship: &mut Ship, c: usize, events: &mut Vec<EventKind>) {
+    let tag = ship.tag;
+    let dt = ship.dt;
     let t = ship.layout.tuning.crew.clone();
     let z = ship.crew[c].zone;
     let volume = ship.layout.zones[z].volume_m3;
     let zone = &mut ship.zones[z];
-    let breathed = zone.gas.o2.min(t.o2_use_mol_per_s * DT);
+    let breathed = zone.gas.o2.min(t.o2_use_mol_per_s * dt);
     zone.gas.o2 -= breathed;
-    zone.gas.co2 += t.co2_out_mol_per_s * DT * (breathed / (t.o2_use_mol_per_s * DT));
+    zone.gas.co2 += t.co2_out_mol_per_s * dt * (breathed / (t.o2_use_mol_per_s * dt));
     let harm = harm_per_s(&t, zone, volume);
     let crew = &mut ship.crew[c];
-    crew.health -= harm * DT;
+    crew.health -= harm * dt;
     if crew.health <= 0.0 {
         crew.health = 0.0;
         crew.alive = false;
         crew.route.clear();
-        events.push(EventKind::CrewDied { crew: idx(c) });
+        events.push(EventKind::CrewDied {
+            ship: tag,
+            crew: idx(c),
+        });
     }
 }
 

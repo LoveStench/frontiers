@@ -58,7 +58,7 @@ fn stressed_skiff() -> Result<Sim, String> {
             order: Order::FightFire(4),
         },
     ] {
-        sim.apply_ship(&command).map_err(|e| e.to_string())?;
+        sim.apply_ship(0, &command).map_err(|e| e.to_string())?;
     }
     Ok(sim)
 }

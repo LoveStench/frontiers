@@ -56,7 +56,7 @@ After any change, run the checks that apply:
 - Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - Godot import (if `godot/` changed): `& $env:GODOT_BIN --headless --path godot --import`. Check output for `ERROR` or `SCRIPT ERROR` lines, not just the exit code.
 - Data (if `data/` changed): `cargo run -p headless-runner -- lint`. A change to ship content or tuning also changes the golden ship hash; update it deliberately and say why in the commit.
-- Determinism and parity: the golden-hash test (`crates/sim-core/tests/golden_hash.rs`, part of `cargo test`) must pass on every build; run the parity tests when LOD or combat code changes.
+- Determinism and parity: the golden-hash tests (`crates/sim-core/tests/golden_*.rs`, part of `cargo test`) must pass on every build. The parity tests (`crates/sim-core/tests/combat_parity.rs`) are ignored in debug builds; run `cargo test -p sim-core --release --test combat_parity` whenever ship, combat or LOD code or content changes.
 - Performance: run the probes if a change touches drawing, scenes or the per-tick sim cost.
 A task is not done until all of these pass.
 
@@ -79,6 +79,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
   - One run: `cargo run -p headless-runner --release -- run [--seed <string> | --seed-number <n>] [--years <n>]` prints the seed string, event count and state hash.
   - Benchmark: `cargo run -p headless-runner --release -- bench --years 20` prints `PERF` lines; judge it under the throttled profile: `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20` (see `docs/performance.md`).
   - Ship benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
+  - Combat benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50`.
   - Content lint: `cargo run -p headless-runner -- lint [--data <dir>]`.
   - Seed sweep (`sweep --seeds 100 --years 100`) arrives with the galaxy sim.
 - Godot perf probes (window opens; leave the PC alone), from `godot/` with `$env:GODOT_BIN` set: `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf`, then read the `PERF` lines.
@@ -109,4 +110,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 42). Build order approved (`docs/build-order.md`). Stages 0-2 merged (tags `stage-00` to `stage-02`). Current: Stage 3 (ship combat and LOD parity) on `stage/03-combat-parity`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 44). Build order approved (`docs/build-order.md`). Stages 0-3 merged (tags `stage-00` to `stage-03`). Current: Stage 4 (boarding feel) on `stage/04-boarding`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

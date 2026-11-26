@@ -176,12 +176,29 @@ func _issue_order(zone: int) -> void:
 	var order: String = pending_order
 	pending_order = ""
 	var target: int = zone
+	var room: String = ShipDebugFormat.zone_name(_layout, zone)
 	if order == "man_post":
 		target = _post_in_zone(zone)
 		if target < 0:
-			_error_label.text = "No post to man in %s." % ShipDebugFormat.zone_name(_layout, zone)
+			_error_label.text = "No post to man in %s." % room
+			return
+	elif order == "repair":
+		target = _damaged_in_zone(zone)
+		if target < 0:
+			_error_label.text = "Nothing to repair in %s." % room
 			return
 	_bridge.order_crew(_deck.selected_crew, order, target)
+
+
+## The first damaged system in `zone`, or -1.
+func _damaged_in_zone(zone: int) -> int:
+	var systems: Array = _layout.get("systems", [])
+	var states: Array = _state.get("systems", [])
+	for i: int in mini(systems.size(), states.size()):
+		var damaged: bool = states[i].get("health", 0.0) < systems[i].get("health", 0.0)
+		if systems[i].get("zone", -1) == zone and damaged:
+			return i
+	return -1
 
 
 ## The first system with a crew post in `zone`, or -1.
@@ -250,6 +267,8 @@ func _on_events_added(events: Array) -> void:
 	var per_second: int = _bridge.ticks_per_second()
 	var lines: Array[String] = []
 	for event: Dictionary in events:
+		if int(event.get("ship", 0)) != 0:
+			continue
 		var line: String = ShipDebugFormat.format_event(event, _layout, _crew_names, per_second)
 		if not line.is_empty():
 			lines.append(line)

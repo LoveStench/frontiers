@@ -34,7 +34,7 @@ pub enum Request {
 /// Something the sim thread reports back.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Output {
-    Snapshot(Snapshot),
+    Snapshot(Box<Snapshot>),
     Events(Vec<Event>),
     Saved(PathBuf),
     Error(String),
@@ -57,7 +57,7 @@ pub fn coalesce(outputs: Vec<Output>) -> Batch {
     let mut batch = Batch::default();
     for output in outputs {
         match output {
-            Output::Snapshot(s) => batch.snapshot = Some(s),
+            Output::Snapshot(s) => batch.snapshot = Some(*s),
             Output::Events(mut e) => batch.events.append(&mut e),
             other => batch.rest.push(other),
         }
@@ -189,7 +189,7 @@ fn publish(host: &mut Host, outputs: &Sender<Output>) {
     if !events.is_empty() {
         let _ = outputs.send(Output::Events(events));
     }
-    let _ = outputs.send(Output::Snapshot(host.snapshot()));
+    let _ = outputs.send(Output::Snapshot(Box::new(host.snapshot())));
 }
 
 #[cfg(test)]

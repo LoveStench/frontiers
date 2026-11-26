@@ -91,6 +91,7 @@ pub fn apply(
             if ship.doors[door] != state {
                 ship.doors[door] = state;
                 events.push(EventKind::DoorChanged {
+                    ship: ship.tag,
                     door: idx(door),
                     state: state as u8,
                 });
@@ -118,6 +119,7 @@ fn breach(
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let area_cm2 = libm::round(area_m2 * 10_000.0) as u32;
     events.push(EventKind::Breached {
+        ship: ship.tag,
         zone: idx(zone),
         area_cm2,
     });
@@ -134,6 +136,7 @@ fn set_conduit(
     if ship.conduits[conduit].intact != intact {
         ship.conduits[conduit].intact = intact;
         events.push(EventKind::ConduitChanged {
+            ship: ship.tag,
             conduit: idx(conduit),
             intact,
         });
@@ -146,7 +149,7 @@ fn order_crew(ship: &mut Ship, c: usize, order: Order) -> Result<(), ShipCommand
     let target_ok = match order {
         Order::Idle => true,
         Order::GoTo(z) | Order::FightFire(z) | Order::PatchBreach(z) => z < ship.zones.len(),
-        Order::ManPost(s) => s < ship.systems.len(),
+        Order::ManPost(s) | Order::Repair(s) => s < ship.systems.len(),
     };
     if !target_ok {
         return Err(ShipCommandError::BadValue(

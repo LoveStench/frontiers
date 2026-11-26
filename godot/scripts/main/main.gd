@@ -1,9 +1,9 @@
 class_name Main
 extends Control
-## Root of the game. Owns the one SimBridge; the dev-only debug views (Galaxy
-## and Ship tabs) share it. Menus and the player UI replace them from Stage 7.
+## Root of the game. Owns the one SimBridge; the dev-only debug views (Galaxy,
+## Ship and Combat tabs) share it. Menus and the player UI replace them from Stage 7.
 
-const TAB_TITLES: Array[String] = ["Galaxy", "Ship"]
+const TAB_TITLES: Array[String] = ["Galaxy", "Ship", "Combat"]
 
 @onready var _tabs: TabContainer = $Tabs
 

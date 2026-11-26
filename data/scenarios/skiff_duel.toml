@@ -1,0 +1,30 @@
+# Combat debug duel: your Skiff (orders from the debug view) against a raider.
+ship = "skiff"
+controller = "orders"
+
+[[crew]]
+name = "Ava"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Bo"
+role = "damage_control"
+room = "quarters"
+
+[[crew]]
+name = "Cy"
+role = "engineering"
+room = "engineering"
+post = "reactor"
+
+[[crew]]
+name = "Di"
+role = "gunnery"
+room = "bridge"
+post = "fore_gun"
+
+[opponent]
+scenario = "skiff_raider"
+controller = "bot_aggressive"

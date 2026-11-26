@@ -3,10 +3,12 @@
 //! between rooms, and placed systems. Stored in the ship state so saves are
 //! self-contained.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use sim_data::Content;
 use sim_data::systems::SystemDef;
-use sim_data::tiled::{DoorEnd, DoorKind, DoorStart, RoomDef, ShipLayoutDef};
+use sim_data::tiled::{Bow, DoorEnd, DoorKind, DoorStart, RoomDef, ShipLayoutDef, SystemPlacement};
 use sim_data::tuning::ShipTuning;
 
 /// Why a ship could not be built from content.
@@ -29,6 +31,32 @@ pub struct Room {
     /// Rectangle in tiles.
     pub rect: [f64; 4],
     pub zones: Vec<usize>,
+    /// Structure points when undamaged (`[combat] room_hp_per_m2` × floor area).
+    pub hp_max: f64,
+}
+
+/// Where a weapon can fire, relative to the ship's bow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WeaponArc {
+    Forward,
+    Port,
+    Starboard,
+    Aft,
+    /// Fires in any direction.
+    Turret,
+}
+
+impl WeaponArc {
+    /// Centre of the arc in degrees from the bow (enemy bearing), port positive.
+    #[must_use]
+    pub fn centre_deg(self) -> f64 {
+        match self {
+            WeaponArc::Forward | WeaponArc::Turret => 0.0,
+            WeaponArc::Port => 90.0,
+            WeaponArc::Starboard => -90.0,
+            WeaponArc::Aft => 180.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -75,6 +103,8 @@ pub struct System {
     pub room: usize,
     pub zone: usize,
     pub pos: (f64, f64),
+    /// Firing arc, for weapons on a hardpoint.
+    pub arc: Option<WeaponArc>,
 }
 
 /// The whole fixed structure of one ship.
@@ -91,11 +121,24 @@ pub struct Layout {
     pub conduits: Vec<Conduit>,
     pub systems: Vec<System>,
     pub tuning: ShipTuning,
+    /// Unit grid step pointing out of the bow, e.g. `(-1, 0)` for west.
+    pub bow: (i32, i32),
+    /// Room index per tile (row-major), -1 outside any room.
+    pub room_grid: Vec<i32>,
 }
 
 impl Layout {
     /// Resolves the ship layout `ship_id` from content.
     pub fn build(content: &Content, ship_id: &str) -> Result<Self, BuildError> {
+        Self::build_with_swaps(content, ship_id, &BTreeMap::new())
+    }
+
+    /// As `build`, with some systems' kinds swapped (system id -> kind).
+    pub fn build_with_swaps(
+        content: &Content,
+        ship_id: &str,
+        swaps: &BTreeMap<String, String>,
+    ) -> Result<Self, BuildError> {
         let def = content
             .ships
             .get(ship_id)
@@ -114,10 +157,12 @@ impl Layout {
             conduits: Vec::new(),
             systems: Vec::new(),
             tuning,
+            bow: bow_step(def.bow),
+            room_grid: room_grid(def),
         };
         layout.doors = build_doors(def, &layout)?;
         layout.conduits = build_conduits(def, &layout)?;
-        layout.systems = build_systems(def, content, &layout)?;
+        layout.systems = build_systems(def, content, &layout, swaps)?;
         Ok(layout)
     }
 
@@ -151,6 +196,7 @@ fn build_rooms(def: &ShipLayoutDef, tuning: &ShipTuning) -> (Vec<Room>, Vec<Zone
     let mut rooms = Vec::new();
     let mut zones = Vec::new();
     let mut links = Vec::new();
+    let tile_m2 = tuning.atmosphere.tile_size_m * tuning.atmosphere.tile_size_m;
     for (index, r) in def.rooms.iter().enumerate() {
         let first = zones.len();
         let slices = slice_room(r);
@@ -183,9 +229,35 @@ fn build_rooms(def: &ShipLayoutDef, tuning: &ShipTuning) -> (Vec<Room>, Vec<Zone
                 f64::from(r.h),
             ],
             zones: (first..zones.len()).collect(),
+            hp_max: f64::from(r.w) * f64::from(r.h) * tile_m2 * tuning.combat.room_hp_per_m2,
         });
     }
     (rooms, zones, links)
+}
+
+fn bow_step(bow: Bow) -> (i32, i32) {
+    match bow {
+        Bow::North => (0, -1),
+        Bow::East => (1, 0),
+        Bow::South => (0, 1),
+        Bow::West => (-1, 0),
+    }
+}
+
+/// Room index per tile, from the room rectangles.
+fn room_grid(def: &ShipLayoutDef) -> Vec<i32> {
+    let (w, h) = (def.width as usize, def.height as usize);
+    let mut grid = vec![-1; w * h];
+    for (i, r) in def.rooms.iter().enumerate() {
+        for y in r.y as usize..(r.y + r.h) as usize {
+            for x in r.x as usize..(r.x + r.w) as usize {
+                if x < w && y < h {
+                    grid[y * w + x] = i32::try_from(i).unwrap_or(-1);
+                }
+            }
+        }
+    }
+    grid
 }
 
 /// Splits a room into `zones` equal slices along its longer side.
@@ -257,23 +329,51 @@ fn build_systems(
     def: &ShipLayoutDef,
     content: &Content,
     layout: &Layout,
+    swaps: &BTreeMap<String, String>,
 ) -> Result<Vec<System>, BuildError> {
     def.systems
         .iter()
         .map(|s| {
+            let kind = swaps.get(&s.id).unwrap_or(&s.kind);
             let system_def = content
                 .systems
-                .get(&s.kind)
-                .ok_or_else(|| BuildError(format!("unknown system kind `{}`", s.kind)))?;
+                .get(kind)
+                .ok_or_else(|| BuildError(format!("unknown system kind `{kind}`")))?;
             let room = layout.room_index(&s.room)?;
             Ok(System {
                 id: s.id.clone(),
-                kind: s.kind.clone(),
+                kind: kind.clone(),
                 def: system_def.clone(),
                 room,
                 zone: layout.nearest_zone(room, (s.x, s.y)),
                 pos: (s.x, s.y),
+                arc: weapon_arc(def, s, layout.bow),
             })
         })
         .collect()
+}
+
+/// The arc of the hardpoint a weapon sits on. A broadside mount faces port
+/// or starboard depending on which half of the ship it is on.
+fn weapon_arc(def: &ShipLayoutDef, s: &SystemPlacement, bow: (i32, i32)) -> Option<WeaponArc> {
+    let hp = def
+        .hardpoints
+        .iter()
+        .find(|h| Some(&h.id) == s.hardpoint.as_ref())?;
+    Some(match hp.arc.as_str() {
+        "forward" => WeaponArc::Forward,
+        "aft" => WeaponArc::Aft,
+        "turret" => WeaponArc::Turret,
+        _ => {
+            // Port is to the left of the bow: in grid coordinates (y down) that is (by, -bx).
+            let port = (f64::from(bow.1), -f64::from(bow.0));
+            let (cx, cy) = (f64::from(def.width) / 2.0, f64::from(def.height) / 2.0);
+            let side = (hp.x - cx) * port.0 + (hp.y - cy) * port.1;
+            if side >= 0.0 {
+                WeaponArc::Port
+            } else {
+                WeaponArc::Starboard
+            }
+        }
+    })
 }

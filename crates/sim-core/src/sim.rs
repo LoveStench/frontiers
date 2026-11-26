@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::bubble::Bubble;
+use crate::combat::CombatCommand;
 use crate::config::{ConfigError, GenConfig};
 use crate::event::{EventKind, EventLog};
 use crate::hash::StateHasher;
@@ -22,7 +24,7 @@ pub struct Sim {
     world: ToyWorld,
     log: EventLog,
     /// The ship running in full fidelity, if any (the player's bubble).
-    bubble: Option<Ship>,
+    bubble: Option<Bubble>,
 }
 
 impl Sim {
@@ -62,15 +64,26 @@ impl Sim {
         &self.world
     }
 
-    /// The bubble ship, if one is open.
+    /// The bubble, if one is open.
     #[must_use]
-    pub fn bubble(&self) -> Option<&Ship> {
+    pub fn bubble(&self) -> Option<&Bubble> {
         self.bubble.as_ref()
     }
 
-    /// Opens a bubble around `ship`, replacing any open one.
+    /// Ship `index` in the bubble, if any.
+    #[must_use]
+    pub fn ship(&self, index: usize) -> Option<&Ship> {
+        self.bubble.as_ref().and_then(|b| b.ships.get(index))
+    }
+
+    /// Opens a bubble around one ship, replacing any open one.
     pub fn open_bubble(&mut self, ship: Ship) {
-        self.bubble = Some(ship);
+        self.open(Bubble::new(vec![ship], None));
+    }
+
+    /// Opens a bubble, replacing any open one.
+    pub fn open(&mut self, bubble: Bubble) {
+        self.bubble = Some(bubble);
         self.log.push(self.clock, EventKind::BubbleOpened);
     }
 
@@ -81,35 +94,68 @@ impl Sim {
         }
     }
 
-    /// Applies a command to the bubble ship.
-    pub fn apply_ship(&mut self, command: &ShipCommand) -> Result<(), ShipCommandError> {
-        let ship = self
-            .bubble
+    fn bubble_mut(&mut self) -> Result<&mut Bubble, ShipCommandError> {
+        self.bubble
             .as_mut()
-            .ok_or(ShipCommandError::BadValue("No ship is open."))?;
-        let mut events = Vec::new();
-        let result = ship.apply(command, &mut events);
+            .ok_or(ShipCommandError::BadValue("No ship is open."))
+    }
+
+    fn log_all(&mut self, events: Vec<EventKind>) {
         for kind in events {
             self.log.push(self.clock, kind);
         }
+    }
+
+    /// Applies a command to bubble ship `index`.
+    pub fn apply_ship(
+        &mut self,
+        index: usize,
+        command: &ShipCommand,
+    ) -> Result<(), ShipCommandError> {
+        let ship = self
+            .bubble_mut()?
+            .ships
+            .get_mut(index)
+            .ok_or(ShipCommandError::NoSuch {
+                what: "ship",
+                index,
+            })?;
+        let mut events = Vec::new();
+        let result = ship.apply(command, &mut events);
+        self.log_all(events);
         result
+    }
+
+    /// Changes a side's combat orders.
+    pub fn apply_combat(&mut self, side: usize, command: CombatCommand) -> Result<(), String> {
+        let bubble = self.bubble.as_mut().ok_or("No ship is open.")?;
+        bubble
+            .combat
+            .as_mut()
+            .ok_or("There is no fight in progress.")?
+            .command(side, command)
+    }
+
+    /// Switches the bubble between full fidelity and abstract stepping.
+    pub fn set_abstract(&mut self, abstract_mode: bool) -> Result<(), ShipCommandError> {
+        let mut events = Vec::new();
+        self.bubble_mut()?.set_abstract(abstract_mode, &mut events);
+        self.log_all(events);
+        Ok(())
     }
 
     /// Advances one tick (1/20 game second).
     pub fn step_tick(&mut self) {
         self.clock = Tick(self.clock.0.saturating_add(1));
-        if let Some(ship) = &mut self.bubble {
+        if let Some(bubble) = &mut self.bubble {
             let mut events = Vec::new();
-            ship.step(&mut events);
-            for kind in events {
-                self.log.push(self.clock, kind);
-            }
+            bubble.tick(&mut events);
+            self.log_all(events);
         }
         if self.clock.is_hour_boundary() {
             self.strategic_step();
         }
     }
-
     /// Advances `ticks` ticks.
     pub fn step_ticks(&mut self, ticks: u64) {
         for _ in 0..ticks {
@@ -153,9 +199,9 @@ impl Sim {
         self.world.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
-        if let Some(ship) = &self.bubble {
+        if let Some(bubble) = &self.bubble {
             h.write_u64(0x5B1B);
-            ship.hash_into(&mut h);
+            bubble.hash_into(&mut h);
         }
         h.finish()
     }
