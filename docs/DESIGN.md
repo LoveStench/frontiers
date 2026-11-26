@@ -470,7 +470,8 @@ Examples: Pirates hire out to anyone with coin; Cromdar ↔ Cult (forces ↔ har
 - **Hardpoints:** weapons come in small / medium / large with an arc (forward, broadside, turret); room slots are typed (cargo, utility, engineering, crew).
 - **Boarding method:** **boarding pods** launched from a **pod bay** (a room slot) with **consumable pods**. Gives boarding a cost and a hardware requirement and ties into the boarding window.
 - **Upgrades:** rooms and weapons come in **tiers (Mk 1–3)**; faction tech and standing gate the higher tiers (e.g., the Cult's best tech needs high standing).
-- [PROPOSED] **Weapon families (MVP):** kinetic (ammo), energy (power + heat), missiles (ammo, no heat), point defence.
+- **Weapon families (MVP):** kinetic (ammo) and energy (power + heat) first [DECIDED, Stage 3]; missiles (ammo, no heat) and point defence later [PROPOSED].
+- **Positioning model** [DECIDED, Stage 3]: combat between two ships is **range plus each ship's facing relative to the other**; thrusters change both. Arcs and the hit model's facing side come from it; 2D positions are derived for display. **Stage 3 is one ship against one;** many-ship fights arrive with abstract fleets (Stage 8) on the same schema.
 
 ## 12. Water as a strategic resource [PROPOSED]
 
@@ -547,7 +548,7 @@ Still open:
 
 **Hardest (decided before any code is written):**
 1. **Determinism and the time model.** Game time is an **integer tick count**. **Strategic tick = 1 game hour** (movement, news, fleets); the **economy steps daily**; the **ship sim runs at a fixed 20 Hz** and only inside the player's bubble or a parity test. Time compression changes how many ticks run per real second, never the step size, so numerics stay stable at any speed. **One clock:** time is a `u64` count of ship-sim steps (1/20 game second; 72,000 per game hour), so the galaxy and the ship sim never convert units; outside a bubble the scheduler jumps a whole hour at a time. The sim step is separate from rendering. **Seeded RNG streams** (one per subsystem/entity, never global); **money and stock are integers**; the ship sim uses `f64` with the pure-Rust `libm` for transcendental functions and no fast-math; ordered or index-based containers only; deterministic parallelism with ordered reductions. A **golden-hash test** compares state hashes on Windows and Linux in CI.
-2. **LOD / observer-parity data model.** Abstract fleets and full ships share one state schema so a fleet can materialise mid-battle and write its result back with nothing re-rolled. [PROPOSED: the exact schema is settled by the parity spike in Stage 3 of the build order, before fleets are built on it.]
+2. **LOD / observer-parity data model.** Abstract fleets and full ships share one state schema so a fleet can materialise mid-battle and write its result back with nothing re-rolled. **[DECIDED: one state, two steppers.]** Every ship always holds the full ship state (rooms, systems, crew, damage); combat rules are one set of functions. Full fidelity steps it at 20 Hz with the real air, fire and crew sim; abstract mode steps the same state in coarse steps with expected-value effects for those inner layers. Materialising converts nothing. The fields are settled by the Stage 3 parity spike.
 3. **Beliefs-only AI.** Every faction and crew decision reads from a belief store, never ground truth. **Enforced by module/crate visibility**: AI code receives only a `BeliefView` and cannot name ground-truth world types.
 4. **The player is just a crew with an input source.** No player special cases in sim logic; a scripted player bot uses the same input source.
 5. **The sim/UI boundary.** The sim runs **in-process via GDExtension on its own thread**. The UI sends **commands** into a queue and receives **immutable snapshots and an event stream**. No game rules in GDScript.
@@ -573,6 +574,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 43 — LOD schema decided: one state, two steppers (§16 item 2). Combat positioning is range plus facing; Stage 3 is 1v1; kinetic and energy weapons first (§11).
 - Draft 42 — Stage 2 ship-sim rules pinned (§11): zones, vent ducts with dampers, whole-or-nothing priority shedding, unmanned posts at half output, fire spread through open doors, crew blocked only by sealed doors. Ship layout schema in `docs/ship-layout-format.md`.
 - Draft 41 — Zoom layers (territory → local group → system → planet → ship, scroll wheel) added to the later pile as [OPEN] (§15b).
 - Draft 40 — Stage 1 details recorded (§16): one clock in 1/20 s ticks, seed string format, save layout and pre-release refusal of other versions.

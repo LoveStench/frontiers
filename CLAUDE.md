@@ -109,4 +109,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 42). Build order approved (`docs/build-order.md`). Stages 0-2 merged (tags `stage-00` to `stage-02`). Current: Stage 3 (ship combat and LOD parity) on `stage/03-combat-parity`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 43). Build order approved (`docs/build-order.md`). Stages 0-2 merged (tags `stage-00` to `stage-02`). Current: Stage 3 (ship combat and LOD parity) on `stage/03-combat-parity`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
