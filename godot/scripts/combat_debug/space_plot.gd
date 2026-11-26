@@ -75,7 +75,7 @@ func _draw_side(side: int, data: Dictionary, at: Vector2) -> void:
 	)
 	var arcs: Array = _arcs[side] if side < _arcs.size() else []
 	for arc: String in arcs:
-		_draw_arc(at, heading + deg_to_rad(_arc_centre(arc)))
+		_draw_arc(at, heading + deg_to_rad(arc_centre(arc)))
 	var shield_max: float = maxf(data.get("shield_max", 0.0), 0.001)
 	var shield: float = clampf(data.get("shield_hp", 0.0) / shield_max, 0.0, 1.0)
 	if shield > 0.0:
@@ -105,7 +105,7 @@ func _draw_arc(at: Vector2, centre: float) -> void:
 
 
 ## Arc centre relative to the bow, degrees (port positive, as the sim uses).
-static func _arc_centre(arc: String) -> float:
+static func arc_centre(arc: String) -> float:
 	match arc:
 		"port":
 			return 90.0
