@@ -11,6 +11,16 @@ mod raw;
 
 use raw::{RawLayer, RawMap, RawObject};
 
+/// The direction the ship's bow points on the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Bow {
+    North,
+    East,
+    South,
+    West,
+}
+
 /// One cell of the tile grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileKind {
@@ -25,6 +35,8 @@ pub struct ShipLayoutDef {
     pub label: String,
     pub width: u32,
     pub height: u32,
+    /// Map property `bow` (default east).
+    pub bow: Bow,
     /// Row-major, `width * height` cells.
     pub tiles: Vec<TileKind>,
     pub rooms: Vec<RoomDef>,
@@ -87,6 +99,8 @@ pub struct SystemPlacement {
     /// Key into `systems.toml`.
     pub kind: String,
     pub room: String,
+    /// The hardpoint a weapon is mounted on (property `hardpoint`).
+    pub hardpoint: Option<String>,
     pub x: f64,
     pub y: f64,
 }
@@ -183,11 +197,24 @@ fn build(ctx: &mut Ctx<'_>, id: &str, map: &RawMap) -> Option<ShipLayoutDef> {
     let systems = objects(ctx, map, "systems", system);
     let conduits = objects(ctx, map, "conduits", conduit);
     let hardpoints = objects(ctx, map, "hardpoints", hardpoint);
+    let bow = match map.prop_str("bow").unwrap_or("east") {
+        "north" => Bow::North,
+        "south" => Bow::South,
+        "west" => Bow::West,
+        "east" => Bow::East,
+        other => {
+            ctx.err(format!(
+                "map property `bow` must be north, east, south or west, not `{other}`"
+            ));
+            Bow::East
+        }
+    };
     Some(ShipLayoutDef {
         id: id.to_owned(),
         label: map.prop_str("label").unwrap_or(id).to_owned(),
         width: map.width,
         height: map.height,
+        bow,
         tiles,
         rooms,
         doors,
@@ -300,6 +327,7 @@ fn system(ctx: &mut Ctx<'_>, o: &RawObject) -> Result<SystemPlacement, String> {
         id: o.name.clone(),
         kind: o.req_str("kind")?.to_owned(),
         room: o.req_str("room")?.to_owned(),
+        hardpoint: o.prop_str("hardpoint").map(str::to_owned),
         x: o.x / ctx.tile,
         y: o.y / ctx.tile,
     })
@@ -366,6 +394,22 @@ fn check_references(ctx: &mut Ctx<'_>, layout: &ShipLayoutDef) {
         if !rooms.contains(room) {
             ctx.err(format!(
                 "`{owner}` names room `{room}`, which is not in layer `rooms`"
+            ));
+        }
+    }
+    check_weapon_mounts(ctx, layout);
+}
+
+/// A system's `hardpoint` property must name a hardpoint.
+fn check_weapon_mounts(ctx: &mut Ctx<'_>, layout: &ShipLayoutDef) {
+    let hardpoints: BTreeSet<&str> = layout.hardpoints.iter().map(|h| h.id.as_str()).collect();
+    for s in &layout.systems {
+        if let Some(h) = &s.hardpoint
+            && !hardpoints.contains(h.as_str())
+        {
+            ctx.err(format!(
+                "system `{}` names hardpoint `{h}`, which is not in layer `hardpoints`",
+                s.id
             ));
         }
     }

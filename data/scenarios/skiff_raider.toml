@@ -1,0 +1,23 @@
+# The raider in the duel: a Skiff with a laser instead of a mass driver.
+ship = "skiff"
+
+[systems]
+fore_gun = "laser_s"
+
+[[crew]]
+name = "Rook"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Vex"
+role = "engineering"
+room = "engineering"
+post = "reactor"
+
+[[crew]]
+name = "Kell"
+role = "gunnery"
+room = "bridge"
+post = "fore_gun"

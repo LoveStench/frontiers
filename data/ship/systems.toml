@@ -1,10 +1,14 @@
 # Ship systems (DESIGN.md §11). Placed on a layout by the `systems` layer's `kind`.
 #
-# category: reactor | battery | radiator | electrolyser | scrubber | vents | consumer
+# category: reactor | battery | radiator | electrolyser | scrubber | vents | consumer |
+#           weapon | shield | engine
 # Power in watts; heat in watts into the system's room; gas in mol/s.
 # priority: load shedding cuts the highest number first (0 = never shed).
 # post: the crew role that mans it; unmanned runs at [crew].unmanned_efficiency.
 # max_temp_k: above this room temperature the system trips (overheats).
+# health: damage it takes before it breaks (default 30); crew repair it.
+# Weapons, shields and engines draw what the combat energy split gives them,
+# up to draw_w; outside combat they draw nothing.
 
 [reactor_mk1]
 category = "reactor"
@@ -65,3 +69,51 @@ category = "consumer"
 draw_w = 1500.0
 priority = 5
 heat_w = 300.0
+
+[shield_mk1]
+category = "shield"
+draw_w = 1500.0
+priority = 2
+heat_w = 200.0
+shield_hp = 40.0
+shield_regen_per_s = 2.0
+
+[engine_mk1]
+category = "engine"
+draw_w = 1500.0
+priority = 2
+heat_w = 300.0
+thrust_m_s = 40.0
+turn_deg_s = 15.0
+
+[mass_driver_s]
+category = "weapon"
+draw_w = 600.0
+priority = 2
+heat_w = 100.0
+post = "gunnery"
+
+[mass_driver_s.weapon]
+family = "kinetic"
+charge_s = 6.0
+damage = 14.0
+penetration = 1
+ammo = 30
+range_m = 3000.0
+accuracy_at_max = 0.5
+volley_heat_j = 30_000.0
+
+[laser_s]
+category = "weapon"
+draw_w = 1200.0
+priority = 2
+heat_w = 300.0
+post = "gunnery"
+
+[laser_s.weapon]
+family = "energy"
+charge_s = 4.0
+damage = 22.0
+range_m = 2500.0
+accuracy_at_max = 0.6
+volley_heat_j = 120_000.0
