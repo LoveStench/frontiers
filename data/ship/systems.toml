@@ -1,0 +1,67 @@
+# Ship systems (DESIGN.md §11). Placed on a layout by the `systems` layer's `kind`.
+#
+# category: reactor | battery | radiator | electrolyser | scrubber | vents | consumer
+# Power in watts; heat in watts into the system's room; gas in mol/s.
+# priority: load shedding cuts the highest number first (0 = never shed).
+# post: the crew role that mans it; unmanned runs at [crew].unmanned_efficiency.
+# max_temp_k: above this room temperature the system trips (overheats).
+
+[reactor_mk1]
+category = "reactor"
+output_w = 6000.0
+heat_w = 1500.0
+post = "engineering"
+max_temp_k = 360.0
+
+[battery_mk1]
+category = "battery"
+capacity_j = 3_600_000.0
+max_discharge_w = 3000.0
+max_charge_w = 1500.0
+max_temp_k = 340.0
+
+[radiator_mk1]
+category = "radiator"
+draw_w = 400.0
+priority = 1
+cooling_w = 4000.0
+
+[electrolyser_mk1]
+category = "electrolyser"
+draw_w = 1500.0
+priority = 1
+heat_w = 300.0
+o2_mol_s = 0.004
+post = "damage_control"
+
+[scrubber_mk1]
+category = "scrubber"
+draw_w = 800.0
+priority = 1
+heat_w = 150.0
+co2_mol_s = 0.004
+
+[vents_mk1]
+category = "vents"
+draw_w = 300.0
+priority = 1
+duct_rate_per_s = 0.05
+
+[helm_console]
+category = "consumer"
+draw_w = 1000.0
+priority = 2
+heat_w = 200.0
+post = "helm"
+
+[quarters_systems]
+category = "consumer"
+draw_w = 1200.0
+priority = 4
+heat_w = 200.0
+
+[cargo_climate]
+category = "consumer"
+draw_w = 1500.0
+priority = 5
+heat_w = 300.0

@@ -1,0 +1,19 @@
+# Ship debug scenario: a Skiff with three crew (Stage 2 deck-plan view).
+ship = "skiff"
+
+[[crew]]
+name = "Ava"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Bo"
+role = "damage_control"
+room = "quarters"
+
+[[crew]]
+name = "Cy"
+role = "engineering"
+room = "engineering"
+post = "reactor"

@@ -1,0 +1,19 @@
+{
+  "columns": 2,
+  "image": "ship_tiles.png",
+  "imageheight": 32,
+  "imagewidth": 64,
+  "margin": 0,
+  "name": "ship_tiles",
+  "spacing": 0,
+  "tilecount": 2,
+  "tiledversion": "1.11.0",
+  "tileheight": 32,
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10",
+  "tiles": [
+    { "id": 0, "type": "floor" },
+    { "id": 1, "type": "wall" }
+  ]
+}
