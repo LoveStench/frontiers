@@ -13,7 +13,11 @@ if ($Release) {
 
 Push-Location $root
 try {
+    # cargo prints progress on stderr; with 'Stop', Windows PowerShell 5.1 would
+    # treat that as an error whenever output is redirected. Judge by exit code.
+    $ErrorActionPreference = 'Continue'
     & cargo @cargoArgs
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed ($LASTEXITCODE)" }
     $dest = Join-Path $root 'godot\bin\windows'
     New-Item -ItemType Directory -Force $dest | Out-Null
