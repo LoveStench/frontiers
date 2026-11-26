@@ -1,6 +1,17 @@
 //! Loading and validating content definitions (TOML, CSV, Tiled JSON) from `data/`.
 //!
-//! Stage 0 is a placeholder: loading and the lint command arrive in Stage 5.
+//! Stage 1: the content-data hash. Loading and the lint command arrive in Stage 5.
+
+mod content_hash;
+
+pub use content_hash::content_hash;
+
+mod baked {
+    include!(concat!(env!("OUT_DIR"), "/content_hash.rs"));
+}
+
+/// Hash of `data/` as it was when this binary was built.
+pub const CONTENT_HASH: u64 = baked::CONTENT_HASH;
 
 /// Name of the content folder, relative to the repository root.
 pub const DATA_DIR: &str = "data";
@@ -18,7 +29,13 @@ pub fn is_content_file(file_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_content_file;
+    use super::*;
+
+    #[test]
+    fn content_hash_baked_matches_data_dir() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        assert_eq!(content_hash(&dir).ok(), Some(CONTENT_HASH));
+    }
 
     #[test]
     fn is_content_file_toml_is_accepted() {
