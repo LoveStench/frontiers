@@ -18,6 +18,7 @@ The dev PC (Ryzen 7 5800X3D, 8 cores / 16 threads) is faster than the reference,
 Run (project root, `$env:GODOT_BIN` set):
 - Strategic sim: `cargo build -p headless-runner --release`, then `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20`.
 - Ship sim: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
+- Combat: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50` (budget: 100 µs per duel tick, two ships at 50 µs each).
 - Frames: from `godot/`, `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf` (opens a window).
 
 | Date | Stage | What | Throttled result | Budget | Status |
@@ -25,3 +26,7 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-26 | 1 | Toy sim (48 drifters, 64×64 grid), 20 years | 212,000 hours/s (4.7 µs/hour) | 14,600 × 1.3 = 18,980 hours/s | OK (toy only; says nothing about galaxy scale) |
 | 2026-11-26 | 2 | Skiff ship sim under stress (fire, breach, crew working), 600 s | 0.95 µs mean, 1.3 µs worst sample per tick | 50 µs / 1.3 = 38 µs | OK |
 | 2026-11-26 | 2 | Ship tab at x10 with fire, breach, crew moving (debug build of the extension), 600 frames | 0.62 ms mean, 1.08 ms p95, 32.6 ms worst frame | 16.6 ms (p95) | OK |
+| 2026-11-26 | 3 | Skiff duel between bots, 50 fights, full fidelity | 3.0 µs per duel tick | 100 µs / 1.3 = 77 µs | OK |
+| 2026-11-26 | 3 | Skiff duel, 50 fights, abstract | 0.27 ms per whole fight | — | info |
+| 2026-11-26 | 3 | Ship tab, x10 (debug extension) | 0.38 ms mean, 0.47 ms p95 | 16.6 ms (p95) | OK |
+| 2026-11-26 | 3 | Combat tab at x10, fight in progress (debug extension) | 0.48 ms mean, 2.0 ms p95 | 16.6 ms (p95) | OK |

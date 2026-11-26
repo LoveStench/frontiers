@@ -472,6 +472,13 @@ Examples: Pirates hire out to anyone with coin; Cromdar ↔ Cult (forces ↔ har
 - **Upgrades:** rooms and weapons come in **tiers (Mk 1–3)**; faction tech and standing gate the higher tiers (e.g., the Cult's best tech needs high standing).
 - **Weapon families (MVP):** kinetic (ammo) and energy (power + heat) first [DECIDED, Stage 3]; missiles (ammo, no heat) and point defence later [PROPOSED].
 - **Positioning model** [DECIDED, Stage 3]: combat between two ships is **range plus each ship's facing relative to the other**; thrusters change both. Arcs and the hit model's facing side come from it; 2D positions are derived for display. **Stage 3 is one ship against one;** many-ship fights arrive with abstract fleets (Stage 8) on the same schema.
+- **Combat rules pinned in Stage 3** [DECIDED with the Stage 3 plan; numbers in `data/ship/systems.toml` and `[combat]` in `data/ship/sim.toml`]:
+  - **Energy split** (guns / thrusters / shields) shares out the ship's whole combat draw; each category is capped by its own systems. Combat systems then compete for power with everything else by priority, so a fight sheds comfort systems first.
+  - **Weapons** charge only with a gunner at the post and the power the split gives them; a volley fires when charged, ordered to fire, in arc (±35° of the arc's centre) and in range. Hit chance falls linearly from close range to the weapon's accuracy at maximum range. Kinetic weapons use ammunition and shields absorb half of each hit; energy weapons make heat and shields absorb all of it.
+  - **Hits** enter on the side facing the attacker along a random lane, strike the outermost room, and penetrate inward at half damage per room. A hit damages the room's structure and every system in it, opens a breach, may start a fire and injures crew inside. A system at zero health is **broken until crew repair it**.
+  - **A ship is beaten** when its hull (room structure) falls to 30% or its crew is gone; a fight with no result in 15 minutes is a draw.
+  - **Abstract mode** steps the same state once a second. Every rule is a rate integrated exactly over the step (`1 - exp(-rate·dt)`), so outcomes match full fidelity statistically; parity tests check this over 200 seeds per mode.
+  - **Bots** are input sources like the player: they set orders from their own ship and what is visible (range, bearing), and send idle crew to fires and repairs.
 
 ## 12. Water as a strategic resource [PROPOSED]
 
@@ -574,6 +581,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 44 — Stage 3 combat rules pinned (§11): energy split, weapon charging and arcs, shields by weapon family, the hit model with penetration, broken systems and repair, defeat at 30% hull, abstract stepping with rate-exact rules, bots as input sources.
 - Draft 43 — LOD schema decided: one state, two steppers (§16 item 2). Combat positioning is range plus facing; Stage 3 is 1v1; kinetic and energy weapons first (§11).
 - Draft 42 — Stage 2 ship-sim rules pinned (§11): zones, vent ducts with dampers, whole-or-nothing priority shedding, unmanned posts at half output, fire spread through open doors, crew blocked only by sealed doors. Ship layout schema in `docs/ship-layout-format.md`.
 - Draft 41 — Zoom layers (territory → local group → system → planet → ship, scroll wheel) added to the later pile as [OPEN] (§15b).

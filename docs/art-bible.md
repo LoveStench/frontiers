@@ -21,3 +21,13 @@ What a final version needs:
 - **Hazards:** fire with three or four intensity steps; hull breach (with size); vacuum.
 - **Crew markers:** top-down figures or tokens with a name initial, selected highlight, dead state; room for a health bar.
 - **Hardpoints:** weapon mounts on the hull edge (used from Stage 3).
+
+### Ship-to-ship combat view (Stage 3; dev-only debug view now, the player's combat view later)
+Placeholder: ships are flat arrowheads, shields a ring, weapon arcs translucent wedges, volleys a flash line, all drawn in code (`godot/scripts/combat_debug/space_plot.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Combat artboard). Direction: Starsector-like top-down space (DESIGN.md §11).
+
+What a final version needs:
+- **Ship sprites** per class, top-down, readable at small sizes, with the bow obvious; damage states.
+- **Shields:** a bubble whose strength reads at a glance, an impact flash, and a collapse effect.
+- **Weapon arcs:** subtle wedges when a ship is selected.
+- **Volleys** per weapon family: kinetic slugs (visible travel), energy beams (instant, hot colour); hits and misses distinguishable.
+- **Range read-out** that fits the space art, and a space background that does not compete with the ships.
