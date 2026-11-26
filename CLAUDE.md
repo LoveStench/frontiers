@@ -89,7 +89,7 @@ A pre-commit hook (`.githooks/pre-commit`) runs `rustfmt` and `clippy` on staged
 - One stage touches one concern; keep stages small enough to review and compare.
 
 ## Releases
-Pushing a `v*` tag runs the release workflow: it builds the Rust workspace for Windows and Linux, runs the Rust tests and the golden-hash test on both, imports the Godot project, exports the Windows and Linux presets, and attaches the builds to a GitHub Release. If any test fails, nothing is published. `tools/`, `docs/`, `data/` and `out/` sit outside `godot/`, so they never ship; the export presets exclude `tests/*`, `addons/gdUnit4/*` and `reports/*` (gdUnit4 output) inside `godot/`; keep that list current when adding dev-only folders. When upgrading Godot, update the version in the workflow too. Steam features (achievements, cloud saves) have hooks but are switched on later.
+The whole build order is one version: the workspace stays `0.0.0` until Stages 0-17 are done, then `v0.1.0` is released. The release workflow is written in Stage 17; until then CI (`.github/workflows/ci.yml`) builds and uploads test builds on every push. Once it exists, pushing a `v*` tag runs the release workflow: it builds the Rust workspace for Windows and Linux, runs the Rust tests and the golden-hash test on both, imports the Godot project, exports the Windows and Linux presets, and attaches the builds to a GitHub Release. If any test fails, nothing is published. `tools/`, `docs/`, `data/` and `out/` sit outside `godot/`, so they never ship; the export presets exclude `tests/*`, `addons/gdUnit4/*` and `reports/*` (gdUnit4 output) inside `godot/`; keep that list current when adding dev-only folders. When upgrading Godot, update the version in the workflow too. Steam features (achievements, cloud saves) have hooks but are switched on later.
 
 ## Workflow
 - For changes that affect the design, touch more than one crate, or touch a "hardest to change" item, propose a plan first and wait for approval. Small, contained changes: just do them.
@@ -101,4 +101,4 @@ Pushing a `v*` tag runs the release workflow: it builds the Rust workspace for W
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 38: technology decided). Build order approved (`docs/build-order.md`). Current: Stage 0 (scaffold, tooling, godot-rust spike) on `stage/00-scaffolding`, built and awaiting CI and sign-off. CI: `.github/workflows/ci.yml` (Windows and Linux); the release workflow is not written yet. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 39). Build order approved (`docs/build-order.md`). Current: Stage 0 (scaffold, tooling, godot-rust spike) on `stage/00-scaffolding`, CI green, awaiting sign-off. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

@@ -2,6 +2,8 @@
 
 Each stage is a branch (`stage/NN-name`) cut from `main`. It ends with a playable or inspectable build plus test results, and merges only on the user's sign-off (merge commit, branch kept, `main` tagged). Scope can move between stages with approval.
 
+**Versioning:** the whole build order (Stages 0-17) is one version: the workspace stays at `0.0.0` until it is all done, then `v0.1.0` is tagged and released. Stage merges tag `main` with stage tags, not version tags.
+
 **Principle:** prove the tech stack end to end first, then retire the riskiest unknowns with small playable toys (ship sim, ship combat with parity, boarding), then build the galaxy sim first with test levers, with one thin player slice early to check the galaxy UI. The full player experience comes last.
 
 Phases at a glance:
@@ -23,6 +25,7 @@ Phases at a glance:
 - Sim on its own thread; command queue in, immutable snapshots and events out; pause and speed controls.
 - Save/load with format version and content hash; seed string encode and validate.
 - Golden-hash test compared across Windows and Linux in CI.
+- Throttled performance profile defined (CPU affinity limit, frame budgets, `PERF` probe lines) and the first per-tick cost measured against it (`docs/performance.md`).
 - Exit: a toy sim ticks in Godot with pause and speeds; identical hash on both platforms; a seed or save from another version is refused clearly.
 
 ## B. Risk toys
@@ -100,4 +103,5 @@ Phases at a glance:
 
 ### Stage 17: Platform polish
 - Effects tiers (reference PC, 4K scaling, Steam Deck 30fps), controller readiness, Steam hooks, save compaction.
+- Release workflow (tag-triggered, see CLAUDE.md "Releases"); after sign-off, bump to `0.1.0` and tag `v0.1.0`.
 - Exit: performance targets met on the throttled profile and on a Steam Deck.

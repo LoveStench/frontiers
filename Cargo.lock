@@ -35,7 +35,7 @@ dependencies = [
 
 [[package]]
 name = "godot-bridge"
-version = "0.0.1"
+version = "0.0.0"
 dependencies = [
  "godot",
  "sim-core",
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "headless-runner"
-version = "0.0.1"
+version = "0.0.0"
 dependencies = [
  "sim-core",
 ]
@@ -150,11 +150,11 @@ dependencies = [
 
 [[package]]
 name = "sim-core"
-version = "0.0.1"
+version = "0.0.0"
 
 [[package]]
 name = "sim-data"
-version = "0.0.1"
+version = "0.0.0"
 
 [[package]]
 name = "unicode-ident"

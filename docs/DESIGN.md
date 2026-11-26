@@ -532,6 +532,7 @@ Still open:
 
 ### Platform & input [DECIDED]
 - **Released on Steam** (PC): **Windows x86-64 and Linux x86-64 (including Steam Deck)**. **Keyboard and mouse** first, with **room to add controller support later**: a clean input abstraction from the start, and no interactions that depend on hover or precise-mouse-only control. Steam Cloud saves favour compact save files (ties to history compaction).
+- **Renderer: Godot's Forward+.** The Steam Deck target is met by turning effects off in its tier, not by dropping to the Compatibility renderer. [DECIDED]
 
 ### Hard-to-change decisions [DECIDED unless tagged]
 
@@ -563,6 +564,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 39 — Renderer decided: Forward+, with the Steam Deck reached by switching effects off (§16).
 - Draft 38 — Technology decided (§16): Rust sim, Godot 4.7 front end, in-process godot-rust bridge; time model (integer ticks, hourly strategic, daily economy, 20 Hz ship sim); beliefs-only AI enforced by visibility; append-only event log with age compaction; Tiled JSON ship layouts. Seeds are shareable within a version across Windows and Linux/Steam Deck (replaces "shareable galaxies are not a feature"). Save-format policy and provisional generation-time budget added. Build order moved to `docs/build-order.md`.
 - Draft 37 — Decisions from the consistency pass: outfit/account-level reputation (financier model), Cromdar succession as flavour, clients don't lie (illegal hauls visible), independent respawn fallback, Crab conversion deprives worlds (water export left open).
 - Draft 36 — Consistency pass: stale tags and open items cleaned; grudge wording, positions and §15 reconciled. Five questions raised (captain-capture reputation, Cromdar leader ratchet, lying contract clients, respawn fallback, Crab water exports).
