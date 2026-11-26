@@ -509,6 +509,23 @@ Earnest absurdism. Crabs, fur-loving glacier merchants, and sentient goo are tre
 - **History seeding:** starting conditions are hand-written (size, territory, leader); grudges are generated from circumstances plus one or two hand-written scars (§14c); the sim runs headless for 50–200 years to produce the chronicle; we **select starts from runs that meet "interesting" criteria** (no total hegemony yet, at least one live war, a few fallen or remnant factions). **Keep deliberately weird seeds** to avoid biasing toward one galaxy shape. Run many seeds and tweak until the feel is right.
 - **Starting strengths:** Federation, Merchants and Cromdar start **roughly balanced** (the triangle); Pirates, Collectors and Cult start **small but active**; Crabs and Scientists start **in the background**.
 - **Authored vs generated:** **authored** = factions, leader archetypes, Isolationist reward archetypes. **Generated** = names, world details, minor characters.
+- **Generator (Stage 5) [DECIDED]:** tuning and rule targets live in `data/galaxy/` and every galaxy is checked against them (`headless-runner gen-sweep`).
+  - **Shape:** a seed carries the system count (**60–120**, default 60) and region count (**5–6**, default 6). Below 60 systems the galaxy is too small for §5e's trip times.
+  - **Regions:** region 0 is the **central home**; the others sit on a ring around it. Two ring regions far apart are the **edge homes**; one ring region next to an edge home is the **starter**; the rest are **independent**. Factions are placed into these roles in Stage 8. Homes get more systems than other regions.
+  - **Positions** are whole map units, with integer distances (only the ring angles use `libm`), so a galaxy is the same on every platform.
+  - **Lanes inside a region:** a relative neighbourhood graph plus short Gabriel-graph edges (sparse, but a region rarely hinges on one system).
+  - **No-man's-land:** regions never share a lane. Each outer region borders the centre, and one extra border joins the starter to an edge home. Each border is a **corridor**: a chain of one to three **unclaimed** systems across the gap.
+  - **Chokepoints** are measured, not declared: an unclaimed system whose loss makes some trip between bordering regions' capitals **1.5× longer or impossible**. Isolationists will sit on these.
+  - **Worlds:** 2–5 per system, typed by region role. Each region's best-connected system has a hub. **Water worlds:** 3–5, each in a different region.
+  - **Rules every galaxy passes:**
+    - every system is reachable;
+    - regions meet only through no-man's-land;
+    - the starter borders 2 or more home regions;
+    - there are 6–8 chokepoints;
+    - there are 3–5 water worlds, in different regions;
+    - every lane takes 6–24 h;
+    - the **average trip between region capitals** is 5–10 days. This is §5e's cross-region trip, measured over all region pairs: neighbouring capitals are only about 3–4 days apart, because no lane is longer than 24 h.
+  - **Rerolls:** a try that breaks a rule is rerolled from the same seed, up to 100 tries. The default shape averages about 7 tries and about 2 ms per galaxy (throttled).
 
 ### 14c. Faction starting conditions [DECIDED]
 - **Positions below are typical defaults, not fixed:** the map is random per seed within rules, so "central", "cold edge" and "opposite edge" describe the usual shape, not a requirement.
@@ -589,6 +606,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 47 — Stage 5 galaxy generator pinned (§14b): seed shape (60–120 systems, 5–6 regions), region roles, corridors through no-man's-land, measured chokepoints, world and water placement, the rule checks and rerolls.
 - Draft 46 — Stage 4 boarding rules pinned (§9b): officer kit and suit, hitscan shots that can cut conduits, doors locking without power, enemy behaviour and the engineer, surrender on the captain's death.
 - Draft 45 — Boarding runs in Rust at 60 Hz with per-frame inputs; Stage 4 covers attacking only (§9b).
 - Draft 44 — Stage 3 combat rules pinned (§11): energy split, weapon charging and arcs, shields by weapon family, the hit model with penetration, broken systems and repair, defeat at 30% hull, abstract stepping with rate-exact rules, bots as input sources.

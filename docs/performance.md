@@ -20,6 +20,7 @@ Run (project root, `$env:GODOT_BIN` set):
 - Ship sim: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
 - Combat: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50` (budget: 100 µs per duel tick, two ships at 50 µs each).
 - Boarding: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-boarding --seconds 300` (budget: 200 µs per tick, the ship plus three 60 Hz boarding steps).
+- Galaxy generation: `.\tools\throttle.ps1 target\release\headless-runner.exe gen-sweep --seeds 100` (no budget of its own; it is a small part of the Stage 6 generation-time budget).
 - Frames: from `godot/`, `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf` (opens a window).
 
 | Date | Stage | What | Throttled result | Budget | Status |
@@ -33,3 +34,5 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-26 | 3 | Combat tab at x10, fight in progress (debug extension) | 0.48 ms mean, 2.0 ms p95 | 16.6 ms (p95) | OK |
 | 2026-11-26 | 4 | Skiff boarding, officer firing, 300 s | 11 µs per tick | 200 µs / 1.3 = 154 µs | OK |
 | 2026-11-26 | 4 | Boarding tab, officer moving and firing (debug extension) | 1.0 ms mean, 3.2 ms p95 | 16.6 ms (p95) | OK |
+| 2026-11-26 | 5 | Galaxy generation, 100 seeds, 60 systems (rerolls included; mean 7.7 tries) | 2.1 ms mean, 11 ms worst per galaxy | — (part of the 60 s generation budget) | info |
+| 2026-11-26 | 5 | Galaxy generation, 100 seeds, 120 systems | 2.1 ms mean, 7.3 ms worst per galaxy | — | info |

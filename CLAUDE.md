@@ -82,7 +82,9 @@ The user works on two PCs with different user folders; Godot is in the home fold
   - Combat benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50`.
   - Boarding benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-boarding --seconds 300`.
   - Content lint: `cargo run -p headless-runner -- lint [--data <dir>]`.
-  - Seed sweep (`sweep --seeds 100 --years 100`) arrives with the galaxy sim.
+  - One galaxy: `cargo run -p headless-runner --release -- gen [--seed <string> | --seed-number <n>] [--systems <n>] [--regions <n>]` prints its regions, chokepoints, longest lanes and §14b rule checks.
+  - Generation sweep: `cargo run -p headless-runner --release -- gen-sweep [--seeds 100] [--systems <n>] [--regions <n>]` writes `out/gen_sweep.csv`, prints first-try failure counts (for tuning `data/galaxy/generation.toml`) and fails if any seed breaks a rule.
+  - History sweep (`sweep --seeds 100 --years 100`) arrives with the economy.
 - Godot perf probes (window opens; leave the PC alone), from `godot/` with `$env:GODOT_BIN` set: `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf`, then read the `PERF` lines.
 - Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
@@ -111,4 +113,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 46). Build order approved (`docs/build-order.md`). Stages 0-4 merged (tags `stage-00` to `stage-04`). Next: Stage 5 (galaxy generation and data pipeline). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 47). Build order approved (`docs/build-order.md`). Stages 0-4 merged (tags `stage-00` to `stage-04`). Current: Stage 5 (galaxy generation and data pipeline) on `stage/05-galaxy-gen`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
