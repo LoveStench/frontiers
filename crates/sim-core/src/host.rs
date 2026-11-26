@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use sim_data::Content;
 
+use crate::bubble::Bubble;
 use crate::build_id::BuildId;
+use crate::combat::{self, Combat, CombatCommand};
 use crate::config::GenConfig;
 use crate::event::{Event, EventId};
 use crate::save::{self, SaveError};
@@ -62,10 +64,21 @@ pub enum Command {
     NewGame(String),
     /// Replace the run with one loaded from save bytes.
     Load(Vec<u8>),
-    /// Open a bubble around a ship scenario from content.
+    /// Open a bubble for a scenario from content (a duel if it names an opponent).
     OpenScenario(String),
     CloseBubble,
-    Ship(ShipCommand),
+    /// A command to bubble ship `ship`.
+    Ship {
+        ship: usize,
+        command: ShipCommand,
+    },
+    /// An order change for combat side `side`.
+    Combat {
+        side: usize,
+        command: CombatCommand,
+    },
+    /// Switch the bubble to abstract (true) or full-fidelity (false) stepping.
+    SetAbstract(bool),
 }
 
 /// Why a command failed. The message is shown to the player.
@@ -75,6 +88,7 @@ pub enum HostError {
     Save(SaveError),
     Ship(ShipCommandError),
     Scenario(String),
+    Combat(String),
 }
 
 impl std::fmt::Display for HostError {
@@ -83,7 +97,7 @@ impl std::fmt::Display for HostError {
             HostError::Seed(e) => e.fmt(f),
             HostError::Save(e) => e.fmt(f),
             HostError::Ship(e) => e.fmt(f),
-            HostError::Scenario(message) => f.write_str(message),
+            HostError::Scenario(message) | HostError::Combat(message) => f.write_str(message),
         }
     }
 }
@@ -101,7 +115,35 @@ pub struct Snapshot {
     pub paused: bool,
     pub speed: Speed,
     pub seed: String,
-    pub ship: Option<ShipView>,
+    /// Every bubble ship, in bubble order (empty with no bubble).
+    pub ships: Vec<ShipView>,
+    pub combat: Option<CombatView>,
+    pub abstract_mode: bool,
+}
+
+/// The fight as the front end sees it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CombatView {
+    pub combat: Combat,
+    pub hull: [f64; 2],
+    pub shield_max: [f64; 2],
+    pub crew_alive: [usize; 2],
+}
+
+impl CombatView {
+    fn of(combat: &Combat, ships: &[Ship]) -> Self {
+        let pick =
+            |f: &dyn Fn(&Ship) -> f64| [ships.first().map_or(0.0, f), ships.get(1).map_or(0.0, f)];
+        Self {
+            combat: combat.clone(),
+            hull: pick(&|s| s.hull_fraction()),
+            shield_max: pick(&combat::max_shield),
+            crew_alive: [
+                ships.first().map_or(0, Ship::crew_alive),
+                ships.get(1).map_or(0, Ship::crew_alive),
+            ],
+        }
+    }
 }
 
 /// Owns the sim and its run controls.
@@ -175,7 +217,15 @@ impl Host {
             }
             Command::OpenScenario(id) => self.open_scenario(&id)?,
             Command::CloseBubble => self.sim.close_bubble(),
-            Command::Ship(c) => self.sim.apply_ship(&c).map_err(HostError::Ship)?,
+            Command::Ship { ship, command } => self
+                .sim
+                .apply_ship(ship, &command)
+                .map_err(HostError::Ship)?,
+            Command::Combat { side, command } => self
+                .sim
+                .apply_combat(side, command)
+                .map_err(HostError::Combat)?,
+            Command::SetAbstract(on) => self.sim.set_abstract(on).map_err(HostError::Ship)?,
         }
         if self.paused {
             self.carry_micros = 0;
@@ -185,9 +235,9 @@ impl Host {
 
     fn open_scenario(&mut self, id: &str) -> Result<(), HostError> {
         let seed = self.sim.config().seed;
-        let ship = Ship::from_scenario(&self.content, id, seed, self.sim.clock().0)
+        let bubble = Bubble::from_scenario(&self.content, id, seed, self.sim.clock().0)
             .map_err(|e| HostError::Scenario(e.to_string()))?;
-        self.sim.open_bubble(ship);
+        self.sim.open(bubble);
         self.carry_micros = 0;
         Ok(())
     }
@@ -266,7 +316,15 @@ impl Host {
             paused: self.paused,
             speed: self.speed,
             seed: seed::encode(self.sim.config(), &self.build),
-            ship: self.sim.bubble().map(ShipView::of),
+            ships: self
+                .sim
+                .bubble()
+                .map_or_else(Vec::new, |b| b.ships.iter().map(ShipView::of).collect()),
+            combat: self
+                .sim
+                .bubble()
+                .and_then(|b| Some(CombatView::of(b.combat.as_ref()?, &b.ships))),
+            abstract_mode: self.sim.bubble().is_some_and(Bubble::is_abstract),
         }
     }
 

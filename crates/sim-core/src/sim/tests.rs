@@ -89,7 +89,7 @@ fn sim_bubble_changes_hash() {
 #[test]
 fn sim_ship_command_without_bubble_is_refused() {
     let mut s = sim(1);
-    let result = s.apply_ship(&ShipCommand::StartFire { zone: 0 });
+    let result = s.apply_ship(0, &ShipCommand::StartFire { zone: 0 });
     assert!(result.is_err());
 }
 

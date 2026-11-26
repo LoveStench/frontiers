@@ -4,7 +4,7 @@
 
 use sim_data::systems::Category;
 
-use super::{DT, Ship, idx};
+use super::{Ship, idx};
 use crate::event::EventKind;
 
 /// Grid id per room: rooms that can share power have the same id.
@@ -58,15 +58,17 @@ fn is_source(category: Category) -> bool {
 }
 
 fn step_grid(ship: &mut Ship, members: &[usize], events: &mut Vec<EventKind>) {
+    let dt = ship.dt;
     let mut generated = 0.0;
     let mut battery_out = 0.0;
     for &s in members {
         let def = &ship.layout.systems[s].def;
         let state = &ship.systems[s];
+        let working = !state.tripped && !state.broken();
         match def.category {
-            Category::Reactor if !state.tripped => generated += def.output_w * efficiency(ship, s),
-            Category::Battery if !state.tripped => {
-                battery_out += def.max_discharge_w.min(state.charge_j / DT)
+            Category::Reactor if working => generated += def.output_w * efficiency(ship, s),
+            Category::Battery if working => {
+                battery_out += def.max_discharge_w.min(state.charge_j / dt)
             }
             _ => {}
         }
@@ -75,7 +77,7 @@ fn step_grid(ship: &mut Ship, members: &[usize], events: &mut Vec<EventKind>) {
     settle_batteries(ship, members, generated - used);
     for &s in members {
         if is_source(ship.layout.systems[s].def.category) {
-            ship.systems[s].powered = !ship.systems[s].tripped;
+            ship.systems[s].powered = !ship.systems[s].tripped && !ship.systems[s].broken();
         }
     }
 }
@@ -95,14 +97,19 @@ fn grant_consumers(
     consumers.sort_by_key(|&s| (ship.layout.systems[s].def.priority, s));
     let mut left = supply;
     for s in consumers {
-        let draw = ship.layout.systems[s].def.draw_w;
-        let on = !ship.systems[s].tripped && draw <= left;
+        let state = &ship.systems[s];
+        let draw = state.demand_w;
+        let on = !state.tripped && !state.broken() && draw <= left;
         if on {
             left -= draw;
         }
         if ship.systems[s].powered != on {
             ship.systems[s].powered = on;
-            events.push(EventKind::PowerChanged { system: idx(s), on });
+            events.push(EventKind::PowerChanged {
+                ship: ship.tag,
+                system: idx(s),
+                on,
+            });
         }
     }
     supply - left
@@ -110,23 +117,25 @@ fn grant_consumers(
 
 /// Surplus watts charge batteries; a deficit drains them, in system order.
 fn settle_batteries(ship: &mut Ship, members: &[usize], mut surplus_w: f64) {
+    let dt = ship.dt;
     for &s in members {
         let def = &ship.layout.systems[s].def;
-        if def.category != Category::Battery || ship.systems[s].tripped {
+        if def.category != Category::Battery || ship.systems[s].tripped || ship.systems[s].broken()
+        {
             continue;
         }
         let state = &mut ship.systems[s];
         if surplus_w >= 0.0 {
             let charge = surplus_w
                 .min(def.max_charge_w)
-                .min((def.capacity_j - state.charge_j) / DT);
-            state.charge_j += charge * DT;
+                .min((def.capacity_j - state.charge_j) / dt);
+            state.charge_j += charge * dt;
             surplus_w -= charge;
         } else {
             let drain = (-surplus_w)
                 .min(def.max_discharge_w)
-                .min(state.charge_j / DT);
-            state.charge_j -= drain * DT;
+                .min(state.charge_j / dt);
+            state.charge_j -= drain * dt;
             surplus_w += drain;
         }
     }

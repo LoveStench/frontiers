@@ -41,6 +41,10 @@ pub struct ShipView {
     pub conduits: Vec<ConduitState>,
     pub systems: Vec<SystemState>,
     pub crew: Vec<CrewView>,
+    /// Structure points per room.
+    pub room_hp: Vec<f64>,
+    /// Hull as a share of full, 0..=1.
+    pub hull: f64,
     pub battery_j: f64,
     pub battery_capacity_j: f64,
 }
@@ -72,6 +76,8 @@ impl ShipView {
             conduits: ship.conduits.clone(),
             systems: ship.systems.clone(),
             crew: ship.crew.iter().map(crew_view).collect(),
+            room_hp: ship.room_hp.clone(),
+            hull: ship.hull_fraction(),
             battery_j,
             battery_capacity_j,
         }

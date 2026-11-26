@@ -12,7 +12,8 @@ use crate::time::Tick;
 )]
 pub struct EventId(pub u64);
 
-/// What happened. Ship indices refer to the bubble ship's layout.
+/// What happened. Ship events carry `ship`, the ship's index in the bubble
+/// (0 is the first ship opened); their other indices refer to that ship's layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
     /// Two drifters ended an hour on the same cell (toy world).
@@ -25,69 +26,135 @@ pub enum EventKind {
         drifter: u32,
         eastward: bool,
     },
-    /// A ship bubble opened (scenario index in content order).
     BubbleOpened,
     BubbleClosed,
     Breached {
+        ship: u8,
         zone: u16,
         area_cm2: u32,
     },
     BreachSealed {
+        ship: u8,
         zone: u16,
     },
     FireStarted {
+        ship: u8,
         zone: u16,
     },
     FireOut {
+        ship: u8,
         zone: u16,
     },
     ConduitChanged {
+        ship: u8,
         conduit: u16,
         intact: bool,
     },
     DoorChanged {
+        ship: u8,
         door: u16,
         state: u8,
     },
     PowerChanged {
+        ship: u8,
         system: u16,
         on: bool,
     },
     SystemOverheated {
+        ship: u8,
         system: u16,
     },
     SystemRecovered {
+        ship: u8,
         system: u16,
     },
     CrewDied {
+        ship: u8,
         crew: u16,
     },
     CrewBlocked {
+        ship: u8,
         crew: u16,
+    },
+    SystemBroken {
+        ship: u8,
+        system: u16,
+    },
+    SystemRepaired {
+        ship: u8,
+        system: u16,
+    },
+    /// `ship` fired weapon `system`.
+    VolleyFired {
+        ship: u8,
+        system: u16,
+    },
+    /// A volley missed `ship`.
+    VolleyMissed {
+        ship: u8,
+    },
+    /// A volley struck `ship`: `absorbed` by shields and `hull` through, in tenths of a point.
+    VolleyHit {
+        ship: u8,
+        absorbed: u32,
+        hull: u32,
+    },
+    ShieldDown {
+        ship: u8,
+    },
+    /// The fight ended: `winner` is a ship index, or 255 for a draw.
+    CombatEnded {
+        winner: u8,
+    },
+    /// The bubble switched between full fidelity and abstract stepping.
+    FidelityChanged {
+        abstract_mode: bool,
     },
 }
 
 impl EventKind {
     /// `(code, a, b)`: a fixed numbering for hashing. Never renumber a code.
+    /// Ship events add `1000 × ship` to their code.
     fn fields(&self) -> (u64, u64, u64) {
         use EventKind as E;
-        match *self {
-            E::DriftersMet { a, b } => (1, a.into(), b.into()),
-            E::BorderCrossed { drifter, eastward } => (2, drifter.into(), eastward.into()),
-            E::BubbleOpened => (3, 0, 0),
-            E::BubbleClosed => (4, 0, 0),
-            E::Breached { zone, area_cm2 } => (5, zone.into(), area_cm2.into()),
-            E::BreachSealed { zone } => (6, zone.into(), 0),
-            E::FireStarted { zone } => (7, zone.into(), 0),
-            E::FireOut { zone } => (8, zone.into(), 0),
-            E::ConduitChanged { conduit, intact } => (9, conduit.into(), intact.into()),
-            E::DoorChanged { door, state } => (10, door.into(), state.into()),
-            E::PowerChanged { system, on } => (11, system.into(), on.into()),
-            E::SystemOverheated { system } => (12, system.into(), 0),
-            E::SystemRecovered { system } => (13, system.into(), 0),
-            E::CrewDied { crew } => (14, crew.into(), 0),
-            E::CrewBlocked { crew } => (15, crew.into(), 0),
-        }
+        let (code, ship, a, b): (u64, u8, u64, u64) = match *self {
+            E::DriftersMet { a, b } => (1, 0, a.into(), b.into()),
+            E::BorderCrossed { drifter, eastward } => (2, 0, drifter.into(), eastward.into()),
+            E::BubbleOpened => (3, 0, 0, 0),
+            E::BubbleClosed => (4, 0, 0, 0),
+            E::Breached {
+                ship,
+                zone,
+                area_cm2,
+            } => (5, ship, zone.into(), area_cm2.into()),
+            E::BreachSealed { ship, zone } => (6, ship, zone.into(), 0),
+            E::FireStarted { ship, zone } => (7, ship, zone.into(), 0),
+            E::FireOut { ship, zone } => (8, ship, zone.into(), 0),
+            E::ConduitChanged {
+                ship,
+                conduit,
+                intact,
+            } => (9, ship, conduit.into(), intact.into()),
+            E::DoorChanged { ship, door, state } => (10, ship, door.into(), state.into()),
+            E::PowerChanged { ship, system, on } => (11, ship, system.into(), on.into()),
+            E::SystemOverheated { ship, system } => (12, ship, system.into(), 0),
+            E::SystemRecovered { ship, system } => (13, ship, system.into(), 0),
+            E::CrewDied { ship, crew } => (14, ship, crew.into(), 0),
+            E::CrewBlocked { ship, crew } => (15, ship, crew.into(), 0),
+            E::SystemBroken { ship, system } => (16, ship, system.into(), 0),
+            E::SystemRepaired { ship, system } => (17, ship, system.into(), 0),
+            E::VolleyFired { ship, system } => (18, ship, system.into(), 0),
+            E::VolleyMissed { ship } => (19, ship, 0, 0),
+            E::VolleyHit {
+                ship,
+                absorbed,
+                hull,
+            } => (20, ship, absorbed.into(), hull.into()),
+            E::ShieldDown { ship } => (21, ship, 0, 0),
+            E::CombatEnded { winner } => (22, 0, winner.into(), 0),
+            E::FidelityChanged { abstract_mode } => (23, 0, abstract_mode.into(), 0),
+        };
+        (code + 1000 * u64::from(ship), a, b)
     }
 
     fn hash_into(&self, h: &mut StateHasher) {

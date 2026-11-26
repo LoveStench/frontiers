@@ -82,7 +82,7 @@ impl Rig {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn run_seconds(&mut self, seconds: f64) {
         for _ in 0..(seconds / DT) as u64 {
-            self.ship.step(&mut self.events);
+            self.ship.step(DT, &mut self.events);
         }
     }
 
@@ -93,7 +93,7 @@ impl Rig {
             if done(self) {
                 return true;
             }
-            self.ship.step(&mut self.events);
+            self.ship.step(DT, &mut self.events);
         }
         done(self)
     }
@@ -202,7 +202,10 @@ fn ship_fire_burns_oxygen_and_heats_room() {
     rig.act(ShipCommand::StartFire { zone: z });
     rig.run_seconds(30.0);
     calm.run_seconds(30.0);
-    assert!(rig.saw(&EventKind::FireStarted { zone: idx(z) }));
+    assert!(rig.saw(&EventKind::FireStarted {
+        ship: 0,
+        zone: idx(z)
+    }));
     assert!(rig.ship.zones[z].gas.o2 < calm.ship.zones[z].gas.o2);
     assert!(rig.ship.zones[z].gas.co2 > calm.ship.zones[z].gas.co2);
     assert!(rig.ship.zones[z].temp_k > calm.ship.zones[z].temp_k);
@@ -241,7 +244,10 @@ fn ship_crew_puts_out_fire() {
         crew: bo,
         order: Order::FightFire(cargo),
     });
-    assert!(rig.run_until(180.0, |r| r.saw(&EventKind::FireOut { zone: idx(cargo) })));
+    assert!(rig.run_until(180.0, |r| r.saw(&EventKind::FireOut {
+        ship: 0,
+        zone: idx(cargo)
+    })));
 }
 
 #[test]
@@ -330,7 +336,10 @@ fn ship_crew_dies_in_vacuum() {
         zone: cargo,
         area_m2: 0.5,
     });
-    assert!(rig.run_until(120.0, |r| r.saw(&EventKind::CrewDied { crew: idx(bo) })));
+    assert!(rig.run_until(120.0, |r| r.saw(&EventKind::CrewDied {
+        ship: 0,
+        crew: idx(bo)
+    })));
 }
 
 #[test]
@@ -360,7 +369,10 @@ fn ship_crew_patches_breach() {
         order: Order::PatchBreach(cargo),
     });
     assert!(rig.run_until(60.0, |r| {
-        r.saw(&EventKind::BreachSealed { zone: idx(cargo) })
+        r.saw(&EventKind::BreachSealed {
+            ship: 0,
+            zone: idx(cargo),
+        })
     }));
 }
 

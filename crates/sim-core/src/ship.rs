@@ -1,11 +1,16 @@
-//! The full-fidelity ship sim (DESIGN.md §11, ship simulation layers): power,
-//! heat, life support, compartments, damage, fire and crew, stepped at 20 Hz.
-//! Runs only inside the player's bubble or a test; this state schema is the
-//! one Stage 3's abstract combat will share (DESIGN.md §16 item 2).
+//! The ship sim (DESIGN.md §11, ship simulation layers): power, heat, life
+//! support, compartments, damage, fire and crew.
+//!
+//! One state, two steppers (DESIGN.md §16 item 2): the same state is stepped
+//! at 20 Hz in full fidelity, or in coarse steps (`[combat] abstract_step_s`)
+//! when abstract. Every rule is written as a rate over `dt` (flows relax by
+//! `1 - exp(-rate·dt)`, chances fire with that probability), so both step
+//! lengths follow the same expected behaviour.
 
 pub mod atmos;
 mod command;
 mod crew;
+pub mod damage;
 mod fire;
 pub mod layout;
 mod life;
@@ -17,6 +22,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use sim_data::Content;
+use sim_data::systems::Category;
 
 use self::atmos::ZoneState;
 pub use self::command::{ShipCommand, ShipCommandError};
@@ -27,7 +33,7 @@ use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 use crate::time::TICKS_PER_SECOND;
 
-/// Seconds per ship step.
+/// Seconds per full-fidelity ship step.
 #[allow(clippy::cast_precision_loss)]
 pub const DT: f64 = 1.0 / TICKS_PER_SECOND as f64;
 
@@ -66,9 +72,20 @@ pub struct SystemState {
     pub manned: bool,
     /// Stored energy (batteries only), J.
     pub charge_j: f64,
+    /// Damage left before it breaks; 0 is broken until repaired.
+    pub health: f64,
+    /// Power asked for this step (combat systems; others use their `draw_w`), W.
+    pub demand_w: f64,
 }
 
-/// One ship in full fidelity.
+impl SystemState {
+    #[must_use]
+    pub fn broken(&self) -> bool {
+        self.health <= 0.0
+    }
+}
+
+/// One ship. The same state serves both steppers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Ship {
     layout: Arc<Layout>,
@@ -77,11 +94,22 @@ pub struct Ship {
     conduits: Vec<ConduitState>,
     systems: Vec<SystemState>,
     crew: Vec<Crew>,
+    /// Structure points per room.
+    room_hp: Vec<f64>,
     rng: RngStream,
+    /// This ship's index in its bubble; events carry it.
+    tag: u8,
+    /// Length of the step in progress, s (set by `step`; not part of state).
+    #[serde(skip, default = "full_dt")]
+    dt: f64,
+}
+
+fn full_dt() -> f64 {
+    DT
 }
 
 impl Ship {
-    /// Builds the scenario `scenario_id` (ship plus crew) from content.
+    /// Builds the scenario `scenario_id` (ship, swaps and crew) from content.
     pub fn from_scenario(
         content: &Content,
         scenario_id: &str,
@@ -92,7 +120,7 @@ impl Ship {
             .scenarios
             .get(scenario_id)
             .ok_or_else(|| BuildError(format!("unknown scenario `{scenario_id}`")))?;
-        let layout = Layout::build(content, &scenario.ship)?;
+        let layout = Layout::build_with_swaps(content, &scenario.ship, &scenario.systems)?;
         let mut ship = Self::new(layout, seed, stream);
         for def in &scenario.crew {
             ship.crew.push(crew::Crew::from_def(&ship.layout, def)?);
@@ -100,8 +128,8 @@ impl Ship {
         Ok(ship)
     }
 
-    /// A crewless ship with fresh air, closed breakers and full batteries.
-    /// `stream` picks this ship's random stream within the run's seed.
+    /// A crewless ship with fresh air, closed breakers, full batteries and an
+    /// undamaged hull. `stream` picks this ship's random stream within the seed.
     #[must_use]
     pub fn new(layout: Layout, seed: u64, stream: u64) -> Self {
         let key = StreamKey {
@@ -120,10 +148,14 @@ impl Ship {
             ],
             systems: initial_systems(&layout),
             crew: Vec::new(),
+            room_hp: layout.rooms.iter().map(|r| r.hp_max).collect(),
             rng: RngStream::derive(seed, key),
+            tag: 0,
+            dt: DT,
             layout: Arc::new(layout),
         }
     }
+
     #[must_use]
     pub fn layout(&self) -> &Arc<Layout> {
         &self.layout
@@ -154,8 +186,60 @@ impl Ship {
         &self.crew
     }
 
-    /// One 20 Hz step. Events are appended to `events`.
-    pub fn step(&mut self, events: &mut Vec<EventKind>) {
+    #[must_use]
+    pub fn room_hp(&self) -> &[f64] {
+        &self.room_hp
+    }
+
+    /// Remaining hull structure as a share of full, 0..=1.
+    #[must_use]
+    pub fn hull_fraction(&self) -> f64 {
+        let max: f64 = self.layout.rooms.iter().map(|r| r.hp_max).sum();
+        if max > 0.0 {
+            self.room_hp.iter().sum::<f64>() / max
+        } else {
+            0.0
+        }
+    }
+
+    /// This ship's index in its bubble.
+    #[must_use]
+    pub fn tag(&self) -> u8 {
+        self.tag
+    }
+
+    /// Sets the index events from this ship carry.
+    pub fn set_tag(&mut self, tag: u8) {
+        self.tag = tag;
+    }
+
+    /// Living crew members.
+    #[must_use]
+    pub fn crew_alive(&self) -> usize {
+        self.crew.iter().filter(|c| c.alive).count()
+    }
+
+    /// Adds heat to a zone (a weapon's volley, for example), J.
+    pub fn add_heat(&mut self, zone: usize, joules: f64) {
+        if zone < self.zones.len() {
+            let layout = Arc::clone(&self.layout);
+            atmos::add_heat(&layout, &mut self.zones, zone, joules);
+        }
+    }
+
+    /// Sets the power a combat system asks for (weapons, shields, engines).
+    /// Other systems always ask for their `draw_w`.
+    pub fn set_demand(&mut self, system: usize, watts: f64) {
+        if let Some(state) = self.systems.get_mut(system)
+            && is_combat(self.layout.systems[system].def.category)
+        {
+            state.demand_w = watts.max(0.0);
+        }
+    }
+
+    /// One step of `dt` seconds (`DT` in full fidelity). Events are appended.
+    pub fn step(&mut self, dt: f64, events: &mut Vec<EventKind>) {
+        self.dt = dt;
         crew::update_manning(self);
         power::step(self, events);
         life::step(self, events);
@@ -167,20 +251,18 @@ impl Ship {
     /// Doors, links, breaches and wall heat for one step.
     fn step_air(&mut self) {
         let layout = Arc::clone(&self.layout);
-        let a = &layout.tuning.atmosphere;
-        let (door_flow, door_mix) = (
-            atmos::relax(a.door_flow_rate_per_s, DT),
-            atmos::relax(a.door_mix_rate_per_s, DT),
-        );
-        let link = atmos::relax(a.zone_link_rate_per_s, DT);
-        let wall = atmos::relax(a.wall_heat_rate_per_s, DT);
+        let (a, dt) = (&layout.tuning.atmosphere, self.dt);
+        let door_flow = atmos::relax(a.door_flow_rate_per_s, dt);
+        let door_mix = atmos::relax(a.door_mix_rate_per_s, dt);
+        let link = atmos::relax(a.zone_link_rate_per_s, dt);
+        let wall = atmos::relax(a.wall_heat_rate_per_s, dt);
         for (door, state) in layout.doors.iter().zip(&self.doors) {
             match (state, door.b) {
                 (DoorState::Open, Some(b)) => {
                     atmos::exchange(&layout, &mut self.zones, door.a, b, door_flow, door_mix)
                 }
                 (DoorState::Open, None) => {
-                    atmos::vent(&layout, &mut self.zones, door.a, atmos::OPEN_HATCH_M2, DT)
+                    atmos::vent(&layout, &mut self.zones, door.a, atmos::OPEN_HATCH_M2, dt)
                 }
                 (_, Some(b)) => atmos::conduct(&layout, &mut self.zones, door.a, b, wall),
                 (_, None) => {}
@@ -192,7 +274,7 @@ impl Ship {
         for z in 0..self.zones.len() {
             let hole = self.zones[z].breach_m2;
             if hole > 0.0 {
-                atmos::vent(&layout, &mut self.zones, z, hole, DT);
+                atmos::vent(&layout, &mut self.zones, z, hole, dt);
             }
         }
     }
@@ -222,12 +304,26 @@ impl Ship {
                 u64::from(s.powered) | u64::from(s.tripped) << 1 | u64::from(s.manned) << 2,
             );
             h.write_f64(s.charge_j);
+            h.write_f64(s.health);
+            h.write_f64(s.demand_w);
         }
         for c in &self.crew {
             c.hash_into(h);
         }
+        for hp in &self.room_hp {
+            h.write_f64(*hp);
+        }
         self.rng.hash_into(h);
     }
+}
+
+/// Systems whose power demand the combat energy split sets.
+#[must_use]
+pub fn is_combat(category: Category) -> bool {
+    matches!(
+        category,
+        Category::Weapon | Category::Shield | Category::Engine
+    )
 }
 
 fn initial_zones(layout: &Layout) -> Vec<ZoneState> {
@@ -250,16 +346,21 @@ fn initial_doors(layout: &Layout) -> Vec<DoorState> {
 }
 
 fn initial_systems(layout: &Layout) -> Vec<SystemState> {
-    let state = |charge_j: f64| SystemState {
-        powered: false,
-        tripped: false,
-        manned: false,
-        charge_j,
-    };
     layout
         .systems
         .iter()
-        .map(|s| state(s.def.capacity_j))
+        .map(|s| SystemState {
+            powered: false,
+            tripped: false,
+            manned: false,
+            charge_j: s.def.capacity_j,
+            health: s.def.health,
+            demand_w: if is_combat(s.def.category) {
+                0.0
+            } else {
+                s.def.draw_w
+            },
+        })
         .collect()
 }
 
@@ -268,8 +369,8 @@ fn idx(i: usize) -> u16 {
     u16::try_from(i).unwrap_or(u16::MAX)
 }
 
-/// Draws a chance: true with probability `p` (clamped to 0..=1).
-fn chance(rng: &mut RngStream, p: f64) -> bool {
+/// True with probability `p` (clamped to 0..=1).
+pub(crate) fn chance_p(rng: &mut RngStream, p: f64) -> bool {
     const SCALE: u64 = 1 << 32;
     #[allow(
         clippy::cast_precision_loss,
@@ -278,6 +379,12 @@ fn chance(rng: &mut RngStream, p: f64) -> bool {
     )]
     let threshold = (p.clamp(0.0, 1.0) * SCALE as f64) as u64;
     rng.below(SCALE) < threshold
+}
+
+/// True with the probability that an event at `rate` per second happens
+/// within `dt` seconds: `1 - exp(-rate·dt)`. Exact for any step length.
+pub(crate) fn chance(rng: &mut RngStream, rate: f64, dt: f64) -> bool {
+    chance_p(rng, atmos::relax(rate, dt))
 }
 
 #[cfg(test)]
