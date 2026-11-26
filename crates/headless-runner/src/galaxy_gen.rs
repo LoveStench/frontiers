@@ -21,7 +21,7 @@ pub fn gen_one(args: &GenArgs, build: &BuildId) -> Result<(), String> {
     let config = args.run.config(build)?;
     let config = args.shape.apply(config);
     config.validate().map_err(|e| e.to_string())?;
-    let galaxy = Galaxy::generate(&config, &content.galaxy);
+    let galaxy = Galaxy::generate(&config, &content);
     println!("seed     {}", seed::encode(&config, build));
     println!("attempts {}", galaxy.attempts);
     for r in &galaxy.regions {
@@ -36,7 +36,7 @@ pub fn gen_one(args: &GenArgs, build: &BuildId) -> Result<(), String> {
         println!("region   {} ({}, {count} systems)", r.name, r.role.name());
     }
     print_details(&galaxy);
-    print_checks(&galaxy.check(&config, &content.galaxy));
+    print_checks(&galaxy.check(&config, &content));
     Ok(())
 }
 
@@ -89,16 +89,16 @@ pub fn sweep(args: &SweepArgs) -> Result<(), String> {
     for s in 1..=args.seeds {
         let config = args.shape.apply(GenConfig::with_seed(s));
         config.validate().map_err(|e| e.to_string())?;
-        let first = Galaxy::generate_once(&config, &content.galaxy, 0);
-        let first_try_fails = failed_ids(&first.check(&config, &content.galaxy));
+        let first = Galaxy::generate_once(&config, &content, 0);
+        let first_try_fails = failed_ids(&first.check(&config, &content));
         let start = Instant::now();
-        let galaxy = Galaxy::generate(&config, &content.galaxy);
+        let galaxy = Galaxy::generate(&config, &content);
         let micros = start.elapsed().as_micros();
         rows.push(Row {
             seed: s,
             attempts: galaxy.attempts,
             first_try_fails,
-            checks: galaxy.check(&config, &content.galaxy),
+            checks: galaxy.check(&config, &content),
             micros,
         });
     }

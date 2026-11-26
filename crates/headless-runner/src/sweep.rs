@@ -1,0 +1,268 @@
+//! `sweep`: runs many seeds for many years with no player and checks the
+//! Stage 6 economy criteria (DESIGN.md §4): nothing breaks, galaxy trade
+//! never falls below 30% of its peak, and shortages keep appearing on their
+//! own. Writes `out/sweep_years.csv` (one row per seed-year) and
+//! `out/sweep_seeds.csv` (one row per seed) for `tools/analyse_sweep.py`.
+//! Seeds run on several threads; each seed is deterministic on its own.
+
+use std::fmt::Write as _;
+use std::sync::Arc;
+use std::time::Instant;
+
+use sim_core::time::{DAYS_PER_YEAR, HOURS_PER_DAY};
+use sim_core::{GenConfig, Sim};
+use sim_data::Content;
+
+use crate::args::HistoryArgs;
+
+pub const YEARS_CSV: &str = "out/sweep_years.csv";
+pub const SEEDS_CSV: &str = "out/sweep_seeds.csv";
+
+/// Galaxy trade must stay above this % of its peak (§4 criterion 1).
+pub const TRADE_FLOOR_PCT: u64 = 30;
+/// Days ignored at the start while the first traders find their routes.
+pub const WARMUP_DAYS: u64 = 30;
+/// Days averaged when comparing trade with its peak (a month: single bulk
+/// loads make weekly totals lumpy).
+const SMOOTH_DAYS: usize = 30;
+
+/// One year of one seed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct YearRow {
+    pub year: u64,
+    pub trade_per_day: u64,
+    pub shortage_worlds: u32,
+    pub shortages_started: u64,
+    pub people: u64,
+}
+
+/// One seed's run and verdict.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeedRun {
+    pub seed: u64,
+    pub years: Vec<YearRow>,
+    /// Lowest 30-day trade after warm-up, as % of the highest 30-day trade
+    /// reached before it (a slump, not slow early growth, is what counts).
+    pub lowest_trade_pct: u64,
+    /// Shortages that began after the first year.
+    pub later_shortages: u64,
+    pub millis: u128,
+}
+
+impl SeedRun {
+    /// Which criteria the run breaks (empty when it passes).
+    #[must_use]
+    pub fn failures(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.lowest_trade_pct < TRADE_FLOOR_PCT {
+            out.push(format!("trade fell to {}% of peak", self.lowest_trade_pct));
+        }
+        if self.later_shortages == 0 {
+            out.push("no shortages after year 1".to_owned());
+        }
+        if self.years.iter().any(|y| y.people == 0) {
+            out.push("population reached zero".to_owned());
+        }
+        out
+    }
+}
+
+/// Runs the sweep, writes the tables and fails if any seed breaks a criterion.
+pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
+    let content = Arc::new(Content::embedded().map_err(|e| format!("{e:?}"))?);
+    let start = Instant::now();
+    let runs = run_all(args, &content);
+    write_tables(&runs)?;
+    report(&runs, start.elapsed().as_secs())
+}
+
+fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    let seeds: Vec<u64> = (1..=args.seeds).collect();
+    let chunks: Vec<Vec<u64>> = (0..threads)
+        .map(|t| seeds.iter().copied().skip(t).step_by(threads).collect())
+        .collect();
+    let handles: Vec<_> = chunks
+        .into_iter()
+        .map(|chunk| {
+            let content = Arc::clone(content);
+            let years = args.years;
+            std::thread::spawn(move || {
+                chunk
+                    .into_iter()
+                    .map(|s| run_seed(s, years, &content))
+                    .collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    let mut runs: Vec<SeedRun> = handles
+        .into_iter()
+        .flat_map(|h| h.join().unwrap_or_default())
+        .collect();
+    runs.sort_by_key(|r| r.seed);
+    runs
+}
+
+/// Runs one seed day by day, recording each day's trade.
+#[must_use]
+pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
+    let start = Instant::now();
+    let mut run = SeedRun {
+        seed,
+        years: Vec::new(),
+        lowest_trade_pct: 100,
+        later_shortages: 0,
+        millis: 0,
+    };
+    let Ok(mut sim) = Sim::new(GenConfig::with_seed(seed), content) else {
+        return run;
+    };
+    let mut daily: Vec<u64> = Vec::new();
+    let mut first_year_shortages = 0;
+    for year in 0..years {
+        let mut traded = 0;
+        for _ in 0..DAYS_PER_YEAR {
+            sim.step_hours(HOURS_PER_DAY);
+            let day = sim.economy().stats.traded_yesterday;
+            traded += day;
+            daily.push(day);
+        }
+        let s = &sim.economy().stats;
+        if year == 0 {
+            first_year_shortages = s.shortages_started;
+        }
+        run.years.push(YearRow {
+            year: year + 1,
+            trade_per_day: traded / DAYS_PER_YEAR,
+            shortage_worlds: s.shortage_worlds,
+            shortages_started: s.shortages_started,
+            people: s.people,
+        });
+    }
+    let total = sim.economy().stats.shortages_started;
+    run.later_shortages = total.saturating_sub(first_year_shortages);
+    run.lowest_trade_pct = lowest_trade_pct(&daily);
+    run.millis = start.elapsed().as_millis();
+    run
+}
+
+/// The lowest 30-day trade after warm-up, as % of the highest 30-day trade
+/// reached up to then.
+#[must_use]
+pub fn lowest_trade_pct(daily: &[u64]) -> u64 {
+    let skip = usize::try_from(WARMUP_DAYS).unwrap_or(0);
+    let mut peak = 0u64;
+    let mut lowest: Option<u64> = None;
+    for sum in daily
+        .windows(SMOOTH_DAYS)
+        .skip(skip)
+        .map(|w| w.iter().sum::<u64>())
+    {
+        peak = peak.max(sum);
+        if let Some(pct) = (sum * 100).checked_div(peak) {
+            lowest = Some(lowest.map_or(pct, |l| l.min(pct)));
+        }
+    }
+    lowest.unwrap_or(0)
+}
+
+fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
+    let mut years =
+        String::from("seed,year,trade_per_day,shortage_worlds,shortages_started,people\n");
+    let mut seeds = String::from("seed,pass,lowest_trade_pct,later_shortages,millis,failures\n");
+    for r in runs {
+        for y in &r.years {
+            let _ = writeln!(
+                years,
+                "{},{},{},{},{},{}",
+                r.seed, y.year, y.trade_per_day, y.shortage_worlds, y.shortages_started, y.people
+            );
+        }
+        let failures = r.failures();
+        let _ = writeln!(
+            seeds,
+            "{},{},{},{},{},\"{}\"",
+            r.seed,
+            failures.is_empty(),
+            r.lowest_trade_pct,
+            r.later_shortages,
+            r.millis,
+            failures.join("; ")
+        );
+    }
+    std::fs::create_dir_all("out").map_err(|e| e.to_string())?;
+    std::fs::write(YEARS_CSV, years).map_err(|e| e.to_string())?;
+    std::fs::write(SEEDS_CSV, seeds).map_err(|e| e.to_string())
+}
+
+fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
+    let failing: Vec<&SeedRun> = runs.iter().filter(|r| !r.failures().is_empty()).collect();
+    let lowest = runs.iter().map(|r| r.lowest_trade_pct).min().unwrap_or(0);
+    println!(
+        "sweep    {} seeds, {} pass, {seconds} s",
+        runs.len(),
+        runs.len() - failing.len()
+    );
+    println!(
+        "trade    lowest 30-day trade after warm-up: {lowest}% of peak (floor {TRADE_FLOOR_PCT}%)"
+    );
+    println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
+    match failing.first() {
+        None => Ok(()),
+        Some(r) => Err(format!(
+            "{} seeds break a criterion (first: seed {}: {})",
+            failing.len(),
+            r.seed,
+            r.failures().join("; ")
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lowest_trade_pct_steady_trade_is_100() {
+        assert_eq!(lowest_trade_pct(&[50; 60]), 100);
+    }
+
+    #[test]
+    fn lowest_trade_pct_slump_after_warmup_is_seen() {
+        let mut days = vec![100; 200];
+        for d in &mut days[100..130] {
+            *d = 10;
+        }
+        assert_eq!(lowest_trade_pct(&days), 10);
+    }
+
+    #[test]
+    fn lowest_trade_pct_growth_is_not_a_slump() {
+        let days: Vec<u64> = (0..120).map(|d| 10 + d).collect();
+        assert_eq!(lowest_trade_pct(&days), 100);
+    }
+
+    #[test]
+    fn lowest_trade_pct_no_trade_is_zero() {
+        assert_eq!(lowest_trade_pct(&[0; 60]), 0);
+        assert_eq!(lowest_trade_pct(&[]), 0);
+    }
+
+    #[test]
+    fn failures_name_each_broken_criterion() {
+        let run = SeedRun {
+            seed: 1,
+            years: vec![YearRow {
+                year: 1,
+                trade_per_day: 0,
+                shortage_worlds: 0,
+                shortages_started: 0,
+                people: 0,
+            }],
+            lowest_trade_pct: 12,
+            later_shortages: 0,
+            millis: 0,
+        };
+        assert_eq!(run.failures().len(), 3);
+    }
+}
