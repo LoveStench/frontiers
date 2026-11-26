@@ -5,6 +5,7 @@
 pub mod boarding;
 mod content;
 mod content_hash;
+pub mod economy;
 mod error;
 mod files;
 pub mod galaxy;

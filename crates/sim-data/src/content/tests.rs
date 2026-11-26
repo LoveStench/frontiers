@@ -8,6 +8,9 @@ const BOARDING: &str = include_str!("../../../../data/ship/boarding.toml");
 const GENERATION: &str = include_str!("../../../../data/galaxy/generation.toml");
 const WORLD_TYPES: &str = include_str!("../../../../data/galaxy/world_types.toml");
 const NAMES: &str = include_str!("../../../../data/galaxy/names.csv");
+const GOODS: &str = include_str!("../../../../data/economy/goods.toml");
+const INDUSTRIES: &str = include_str!("../../../../data/economy/industries.toml");
+const ECONOMY: &str = include_str!("../../../../data/economy/economy.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -19,6 +22,9 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("galaxy/generation.toml", GENERATION.to_owned()),
         ("galaxy/world_types.toml", WORLD_TYPES.to_owned()),
         ("galaxy/names.csv", NAMES.to_owned()),
+        ("economy/goods.toml", GOODS.to_owned()),
+        ("economy/industries.toml", INDUSTRIES.to_owned()),
+        ("economy/economy.toml", ECONOMY.to_owned()),
     ]
 }
 
@@ -144,4 +150,65 @@ fn content_boarding_unknown_room_is_error() {
         "ship = \"skiff\"\n[boarding]\nentry = \"hangar\"\n".to_owned(),
     ));
     assert!(messages(load(&files)).iter().any(|m| m.contains("hangar")));
+}
+
+fn replaced(path: &str, from: &str, to: &str) -> Vec<(&'static str, String)> {
+    real_files()
+        .into_iter()
+        .map(|(p, t)| {
+            if p == path {
+                (p, t.replace(from, to))
+            } else {
+                (p, t)
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn content_real_files_include_economy() {
+    let content = load(&real_files()).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(content.economy.goods.len(), 19);
+}
+
+#[test]
+fn content_industry_unknown_good_is_error() {
+    let files = replaced(
+        "economy/industries.toml",
+        "specimens = 60",
+        "spesimens = 60",
+    );
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("[types.wasteland] makes names unknown good `spesimens`"))
+    );
+}
+
+#[test]
+fn content_world_type_without_industry_is_error() {
+    let files = replaced("economy/industries.toml", "[types.hub]", "[types.port]");
+    let found = messages(load(&files));
+    assert!(
+        found.iter().any(|m| m.contains("[types.hub] is missing")),
+        "{found:?}"
+    );
+    assert!(
+        found
+            .iter()
+            .any(|m| m.contains("[types.port] is not a world type")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn content_missing_economy_file_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "economy/goods.toml")
+        .collect();
+    assert_eq!(
+        messages(load(&files)),
+        vec!["data/economy/goods.toml: missing (the economy needs it)".to_owned()]
+    );
 }

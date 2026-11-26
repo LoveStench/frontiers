@@ -1,0 +1,51 @@
+# Economy tuning (DESIGN.md §5b). Money and stock are whole numbers.
+
+# What every world's people eat and drink, per million people per day.
+[population]
+needs = { food = 30, water = 30 }
+
+[market]
+# A market wants this many days of its own daily use in stock.
+cover_days = 20
+# Stock stops growing past this many days of its own output (or the wanted
+# stock, if larger); anything beyond is wasted.
+storage_days = 60
+# Price = base price x wanted stock / stock, held within these bounds (%).
+price_floor_pct = 25
+price_ceiling_pct = 400
+# A price this many % above or below last week's counts as rising or falling.
+trend_pct = 3
+# A need is in shortage when stock covers fewer days than this.
+shortage_days = 3
+
+[production]
+# Output when a world's needs are not met at all (% of full output).
+min_output_pct = 40
+# Population change per day, in parts per million, when needs are met at or
+# above `met_for_growth_pct`, or below `met_for_decline_pct`.
+growth_ppm_per_day = 30
+decline_ppm_per_day = 80
+met_for_growth_pct = 90
+met_for_decline_pct = 50
+
+# Starting gaps (§5b-2): every region must lack at least one of these.
+[gaps]
+important = ["machinery", "repair_parts", "food", "fuel", "electronics", "medicine"]
+
+[traders]
+# NPC trade ships per 10 systems (67 gives about 400 for 60 systems).
+per_ten_systems = 67
+capacity = 400
+start_credits = 20000
+# Hours spent docked between trips.
+dock_hours = 6
+# Markets a trader remembers (its own price sightings, newest kept).
+memory = 16
+# A remembered price is trusted this many % less for each day of age.
+stale_pct_per_day = 2
+# Smallest expected margin worth a trip (% of the buying cost).
+min_margin_pct = 15
+# Chance (%) of exploring a random neighbour instead of trading.
+explore_pct = 10
+# A seller keeps this many days of its own use back from sale.
+reserve_days = 2

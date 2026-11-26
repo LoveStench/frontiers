@@ -1,0 +1,43 @@
+# What each world type makes and uses (DESIGN.md §5b-2), per million people
+# per day. Every type in data/galaxy/world_types.toml needs an entry here.
+# - makes: output at full efficiency.
+# - needs: inputs; output falls when they run short (economy.toml).
+# - wants: consumed when on sale, but going without hurts nothing.
+# Every world's people also eat and drink ([population] in economy.toml).
+# Population is in thousands.
+
+[types.industrial]
+population = [2000, 6000]
+makes = { alloys = 20, machinery = 18, electronics = 15, repair_parts = 15, ship_components = 4, munitions = 5, arms = 3 }
+needs = { ore = 40, ice = 25, chemicals = 10, fuel = 15 }
+wants = { luxuries = 3, furs = 2, medicine = 2, aquatic_harvest = 4 }
+
+[types.agricultural]
+population = [1000, 3000]
+makes = { food = 160, furs = 8, medicine = 6, livestock = 5, water = 20 }
+needs = { machinery = 3, repair_parts = 3, fuel = 6 }
+wants = { electronics = 1, luxuries = 1 }
+
+[types.mining]
+population = [300, 1500]
+makes = { ore = 300, ice = 250, fuel = 80, chemicals = 40, water = 60 }
+needs = { machinery = 6, repair_parts = 6 }
+wants = { medicine = 2, luxuries = 1, arms = 1 }
+
+[types.water]
+population = [500, 2000]
+makes = { water = 300, aquatic_harvest = 80, livestock = 15 }
+needs = { machinery = 4, repair_parts = 4 }
+wants = { medicine = 2, electronics = 1 }
+
+[types.hub]
+population = [500, 2000]
+makes = { luxuries = 15 }
+needs = { fuel = 10 }
+wants = { electronics = 6, ship_components = 3, alloys = 6, munitions = 3, arms = 2, furs = 4, medicine = 4, livestock = 4, specimens = 2, aquatic_harvest = 10 }
+
+[types.wasteland]
+population = [50, 300]
+makes = { specimens = 60, ore = 100 }
+needs = { machinery = 10, repair_parts = 10 }
+wants = { arms = 4, medicine = 4 }
