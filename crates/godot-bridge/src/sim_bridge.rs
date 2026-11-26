@@ -14,7 +14,7 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
-use crate::{boarding_dict, combat_dict, galaxy_dict, ship_dict};
+use crate::{boarding_dict, combat_dict, economy_dict, galaxy_dict, ship_dict};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -28,6 +28,10 @@ pub struct SimBridge {
     layout_serial: i64,
     /// Bumped whenever a different galaxy arrives (new game or load).
     galaxy_serial: i64,
+    /// Bumped whenever the economy view changes (at most once a game hour).
+    economy_serial: i64,
+    /// `(id, name)` of every good, in goods order.
+    goods: Vec<(String, String)>,
     base: Base<Node>,
 }
 
@@ -35,7 +39,15 @@ pub struct SimBridge {
 impl INode for SimBridge {
     fn ready(&mut self) {
         let content = match Content::embedded() {
-            Ok(content) => Arc::new(content),
+            Ok(content) => {
+                self.goods = content
+                    .economy
+                    .goods
+                    .iter()
+                    .map(|(id, g)| (id.clone(), g.name.clone()))
+                    .collect();
+                Arc::new(content)
+            }
             Err(errors) => {
                 for e in errors {
                     godot_error!("SimBridge: bad content: {e}");
@@ -426,6 +438,29 @@ impl SimBridge {
         self.read(|s| galaxy_dict::galaxy(&s.galaxy))
     }
 
+    /// Changes whenever `economy_state()` would return something new.
+    #[func]
+    fn economy_serial(&self) -> i64 {
+        self.economy_serial
+    }
+
+    /// Markets and traders (see `economy_dict::economy`); empty before the
+    /// first snapshot.
+    #[func]
+    fn economy_state(&self) -> VarDictionary {
+        self.read(|s| economy_dict::economy(&s.economy))
+    }
+
+    /// `[{id, name}]` for every good, in the order the economy's per-good
+    /// arrays use.
+    #[func]
+    fn goods(&self) -> VarArray {
+        self.goods
+            .iter()
+            .map(|(id, name)| vdict! { "id" => id.as_str(), "name" => name.as_str() }.to_variant())
+            .collect()
+    }
+
     /// The galaxy's §14b rule checks: `[{id, pass, detail}]`.
     #[func]
     fn galaxy_rules(&self) -> VarArray {
@@ -481,6 +516,13 @@ impl SimBridge {
                     .is_some_and(|old| Arc::ptr_eq(&old.galaxy, &snapshot.galaxy))
                 {
                     self.galaxy_serial += 1;
+                }
+                if !self
+                    .snapshot
+                    .as_ref()
+                    .is_some_and(|old| Arc::ptr_eq(&old.economy, &snapshot.economy))
+                {
+                    self.economy_serial += 1;
                 }
                 self.snapshot = Some(*snapshot);
                 self.signals().snapshot_changed().emit();
