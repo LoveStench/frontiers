@@ -59,10 +59,13 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
-      # Both platforms must match the same pinned hash; release mode checks
+      # Both platforms must match the same pinned hashes; release mode checks
       # that optimised builds compute the same state as debug ones.
-      - name: Golden hash (release)
-        run: cargo test -p sim-core --release --test golden_hash
+      - name: Golden hashes (release)
+        run: cargo test -p sim-core --release --test golden_hash --test golden_ship_hash
+
+      - name: Content lint
+        run: cargo run -p headless-runner -- lint
 
       - name: Build GDExtension (release)
         run: |

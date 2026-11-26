@@ -8,4 +8,16 @@ Brief for human artists. Everything in the game now is **placeholder** (procedur
 - Belief versus truth must be visually distinct (live/observed versus believed/stale).
 
 ## Entries
-(none yet)
+
+### Deck plan (Stage 2; dev-only debug view now, the player's command and boarding view later)
+Placeholder: rooms are flat rectangles filled by an overlay colour and drawn in code (`godot/scripts/ship_debug/deck_plan.gd`); the Tiled tileset (`tools/gen_ship_tiles.ps1`) is an editing aid only. Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas.
+
+What a final version needs:
+- **Floor and wall tiles** at 1 tile = 1 m, top-down, readable at roughly 24–48 px per tile, tileable per room type (bridge, quarters, life support, engineering, cargo, airlock).
+- **Room state overlays** (O₂, pressure, temperature, CO₂, power): four bands from good to bad. Bands must differ in lightness as well as hue (colour-blind safe); placeholder runs blue → olive → orange → dark brown. Overlays sit on top of the floor art, not instead of it.
+- **Doors:** open, closed and sealed must read at a glance; airlocks look distinct from inner doors.
+- **Conduits:** power lines with a visible breaker at one end; intact, cut and tripped-breaker states.
+- **Systems:** an icon per system category (reactor, battery, radiator, electrolyser, scrubber, vents, consoles) with powered, unpowered and overheated states.
+- **Hazards:** fire with three or four intensity steps; hull breach (with size); vacuum.
+- **Crew markers:** top-down figures or tokens with a name initial, selected highlight, dead state; room for a health bar.
+- **Hardpoints:** weapon mounts on the hull edge (used from Stage 3).

@@ -443,6 +443,14 @@ Examples: Pirates hire out to anyone with coin; Cromdar ↔ Cult (forces ↔ har
 ### Ship simulation layers [DECIDED]
 - **Layers:** power (reactor, grid with breakers/conduits, batteries, priority shedding); heat (systems produce it, radiators vent it, overheating → shutdowns then fires); life support (per-room O₂, CO₂, pressure, temperature; electrolyzers, scrubbers, tanks, vents); compartments (room graph, doors open/closed/sealed, airlocks, breaches venting to space); damage (hits land on rooms, breaches, electrical shorts, cut conduits); fire (per-room, consumes O₂, spreads through doors, put out by crew, venting or suppression); consumables (fuel, water for O₂, repair parts, ammunition); cargo (mass, holds, environmental conditions, cryo bay); sensors and signatures; crew.
 - **Crew needs:** breathable air, safe pressure and temperature, treatment for injury. **No crew food or drink.** Morale is light and driven by conditions (crowded quarters, deaths, pay).
+- **Ship-sim rules pinned in Stage 2** [DECIDED with the Stage 2 plan; every number lives in `data/ship/*.toml`]:
+  - Each room is one or more **zones** (gas volumes); gas flows through open doors toward equal pressure and mixes; closed doors pass only a little heat. A door to space vents while open.
+  - **Vent ducts** link every zone to life support while the vents are powered; a zone's **damper closes below 60 kPa**, so a breach does not drain the ship through the ducts.
+  - **Power:** a grid is the rooms joined by intact conduits with closed breakers. Consumers are powered **whole or not at all, in priority order**, so shortage sheds the least important first; batteries cover deficits and charge from surplus.
+  - **Unmanned posts** (reactor, electrolyser, helm) run at **half output**.
+  - **Fire** burns O₂ into CO₂ and heat, grows with oxygen, dies below 12 kPa O₂, spreads **only through open doors** (a chance per second scaled by intensity) or by autoignition in very hot rooms; crew put it out, or venting starves it.
+  - **Crew** walk room to room (tile-level positions come with boarding, Stage 4), pass closed doors but not **sealed** ones, and are harmed by low O₂, high CO₂, vacuum, heat and fire.
+  - Not yet simulated: tanks, consumables (water for O₂, fuel, parts), suppression systems, electrical shorts, cargo conditions, sensors. They arrive with the stages that need them.
 - **Hit model (MVP):** a shot hits the **outermost room on the side facing the attacker**; heavy weapons **penetrate inward** to rooms behind it, so layout matters. Known side effect: it favours putting the least useful rooms on the outer edge. Possible later: hits landing from above.
 - **Smuggling:** **hidden/shielded compartments** hide cargo from scans at the cost of power and cargo space; the ship's heat or power signature can give it away.
 
@@ -544,7 +552,7 @@ Still open:
 4. **The player is just a crew with an input source.** No player special cases in sim logic; a scripted player bot uses the same input source.
 5. **The sim/UI boundary.** The sim runs **in-process via GDExtension on its own thread**. The UI sends **commands** into a queue and receives **immutable snapshots and an event stream**. No game rules in GDScript.
 6. **Event log and history compaction.** An **append-only truth log** of typed events with stable IDs, kept separate from belief state. Compaction by age: **full detail for about the last game year, per-decade summaries after that, headline chronicle entries kept forever**. [Thresholds tunable.]
-7. **Ship layout data format.** **Tiled JSON** maps with layers for the tile grid, rooms and zones, doors, hardpoints and conduits, validated by the lint command.
+7. **Ship layout data format.** **Tiled JSON** maps with layers for the tile grid, rooms and zones, doors, hardpoints and conduits, validated by the lint command. Schema: `docs/ship-layout-format.md`.
 8. **NPC individuality granularity.** Opinions of you held at crew/ship level plus named key characters, not every crew member. **[DECIDED: crew-level opinions plus named key characters.]**
 
 **Moderate:**
@@ -565,6 +573,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 42 — Stage 2 ship-sim rules pinned (§11): zones, vent ducts with dampers, whole-or-nothing priority shedding, unmanned posts at half output, fire spread through open doors, crew blocked only by sealed doors. Ship layout schema in `docs/ship-layout-format.md`.
 - Draft 41 — Zoom layers (territory → local group → system → planet → ship, scroll wheel) added to the later pile as [OPEN] (§15b).
 - Draft 40 — Stage 1 details recorded (§16): one clock in 1/20 s ticks, seed string format, save layout and pre-release refusal of other versions.
 - Draft 39 — Renderer decided: Forward+, with the Steam Deck reached by switching effects off (§16).
