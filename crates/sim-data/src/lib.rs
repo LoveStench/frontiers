@@ -2,6 +2,7 @@
 //! Tiled JSON ship layouts). Content is baked into the build (`build.rs`);
 //! `Content::from_dir` reads the working tree for the lint.
 
+pub mod boarding;
 mod content;
 mod content_hash;
 mod error;

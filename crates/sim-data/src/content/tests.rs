@@ -4,6 +4,7 @@ const SKIFF: &str = include_str!("../../../../data/ships/skiff.tmj");
 const SYSTEMS: &str = include_str!("../../../../data/ship/systems.toml");
 const TUNING: &str = include_str!("../../../../data/ship/sim.toml");
 const SCENARIO: &str = include_str!("../../../../data/scenarios/skiff_debug.toml");
+const BOARDING: &str = include_str!("../../../../data/ship/boarding.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -11,6 +12,7 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("ship/systems.toml", SYSTEMS.to_owned()),
         ("ship/sim.toml", TUNING.to_owned()),
         ("scenarios/skiff_debug.toml", SCENARIO.to_owned()),
+        ("ship/boarding.toml", BOARDING.to_owned()),
     ]
 }
 
@@ -95,4 +97,27 @@ fn content_errors_name_the_file() {
 fn stem_in_rejects_nested_paths() {
     assert_eq!(stem_in("ships/a/b.tmj", "ships/", ".tmj"), None);
     assert_eq!(stem_in("ships/skiff.tmj", "ships/", ".tmj"), Some("skiff"));
+}
+
+#[test]
+fn content_missing_boarding_tuning_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "ship/boarding.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("ship/boarding.toml"))
+    );
+}
+
+#[test]
+fn content_boarding_unknown_room_is_error() {
+    let mut files = real_files();
+    files.push((
+        "scenarios/b.toml",
+        "ship = \"skiff\"\n[boarding]\nentry = \"hangar\"\n".to_owned(),
+    ));
+    assert!(messages(load(&files)).iter().any(|m| m.contains("hangar")));
 }
