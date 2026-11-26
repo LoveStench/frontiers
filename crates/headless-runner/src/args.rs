@@ -53,6 +53,10 @@ pub enum Cli {
     BenchCombat {
         fights: u64,
     },
+    /// Benchmark this many seconds of boarding.
+    BenchBoarding {
+        seconds: u64,
+    },
     /// Validate the content in this directory.
     Lint {
         dir: String,
@@ -73,6 +77,13 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "bench" => parse_run_args(rest).map(Cli::Bench),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
+        "bench-boarding" => {
+            let mut seconds = DEFAULT_SHIP_SECONDS;
+            for (flag, value) in pairs(rest, &["--seconds"])? {
+                seconds = number(flag, value)?;
+            }
+            Ok(Cli::BenchBoarding { seconds })
+        }
         "lint" => parse_lint(rest),
         "help" | "--help" | "-h" => Ok(Cli::Help),
         other => Err(format!("unknown command `{other}`")),

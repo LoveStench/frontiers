@@ -3,6 +3,7 @@
 //! The UI sends commands in and receives snapshots and events out. The sim
 //! runs on its own thread (`sim_thread`); `SimBridge` is the node GDScript uses.
 
+pub mod boarding_dict;
 pub mod combat_dict;
 pub mod ship_dict;
 pub mod sim_bridge;

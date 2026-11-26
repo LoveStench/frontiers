@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use godot::prelude::*;
+use sim_core::boarding::OfficerInput;
 use sim_core::combat::CombatCommand;
 use sim_core::event::{Event, EventKind};
 use sim_core::ship::ShipCommand;
@@ -13,7 +14,7 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
-use crate::{combat_dict, ship_dict};
+use crate::{boarding_dict, combat_dict, ship_dict};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -276,6 +277,55 @@ impl SimBridge {
     }
 
     #[func]
+    fn has_boarding(&self) -> bool {
+        self.snapshot.as_ref().is_some_and(|s| s.boarding.is_some())
+    }
+
+    /// The boarding (see `boarding_dict::boarding`); empty when there is none.
+    #[func]
+    fn boarding_state(&self) -> VarDictionary {
+        self.snapshot
+            .as_ref()
+            .and_then(|s| s.boarding.as_ref())
+            .map(boarding_dict::boarding)
+            .unwrap_or_default()
+    }
+
+    /// Ship time in the bubble, ticks (runs while galaxy time is stopped).
+    #[func]
+    fn ship_ticks(&self) -> i64 {
+        self.read(|s| to_i64(s.ship_ticks))
+    }
+
+    /// The officer's input this frame. `weapon` is -1 for no switch.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn boarding_input(
+        &self,
+        move_dir: Vector2,
+        aim: f64,
+        fire: bool,
+        reload: bool,
+        grenade: bool,
+        medkit: bool,
+        use_: bool,
+        weapon: i64,
+    ) {
+        let input = OfficerInput {
+            move_x: f64::from(move_dir.x),
+            move_y: f64::from(move_dir.y),
+            aim,
+            fire,
+            reload,
+            grenade,
+            medkit,
+            use_,
+            weapon: u8::try_from(weapon).ok(),
+        };
+        self.send(Request::Command(Command::Boarding(input)));
+    }
+
+    #[func]
     fn is_abstract(&self) -> bool {
         self.snapshot.as_ref().is_some_and(|s| s.abstract_mode)
     }
@@ -451,6 +501,9 @@ fn event_to_dict(event: &Event) -> VarDictionary {
 /// `(kind, ship, index key, index, value)` for ship, combat and bubble events.
 fn ship_event_parts(kind: &EventKind) -> (&'static str, u8, &'static str, i64, i64) {
     use EventKind as E;
+    if let Some(parts) = boarding_event_parts(kind) {
+        return parts;
+    }
     match *kind {
         E::BubbleOpened => ("bubble_opened", 0, "", 0, 0),
         E::BubbleClosed => ("bubble_closed", 0, "", 0, 0),
@@ -485,9 +538,29 @@ fn ship_event_parts(kind: &EventKind) -> (&'static str, u8, &'static str, i64, i
         E::ShieldDown { ship } => ("shield_down", ship, "", 0, 0),
         E::CombatEnded { winner } => ("combat_ended", 0, "", 0, winner.into()),
         E::FidelityChanged { abstract_mode } => ("fidelity", 0, "", 0, abstract_mode.into()),
-        E::DriftersMet { .. } | E::BorderCrossed { .. } => ("other", 0, "", 0, 0),
+        _ => ("other", 0, "", 0, 0),
     }
 }
+/// Boarding events: `unit` 0 is the officer, 1 + i is enemy i.
+fn boarding_event_parts(kind: &EventKind) -> Option<(&'static str, u8, &'static str, i64, i64)> {
+    use EventKind as E;
+    Some(match *kind {
+        E::ShotFired { unit } => ("shot", 0, "unit", unit.into(), 0),
+        E::UnitHit { unit, damage } => ("unit_hit", 0, "unit", unit.into(), damage.into()),
+        E::UnitKilled { unit } => ("unit_killed", 0, "unit", unit.into(), 0),
+        E::ShieldBroken => ("shield_broken", 0, "", 0, 0),
+        E::ReloadStarted { weapon } => ("reload", 0, "weapon", weapon.into(), 0),
+        E::MedkitUsed => ("medkit", 0, "", 0, 0),
+        E::GrenadeThrown => ("grenade_thrown", 0, "", 0, 0),
+        E::GrenadeExploded { zone } => ("grenade_exploded", 0, "zone", zone.into(), 0),
+        E::Used => ("used", 0, "", 0, 0),
+        E::Surrendered => ("surrendered", 0, "", 0, 0),
+        E::BoardingCleared => ("boarding_cleared", 0, "", 0, 0),
+        E::OfficerDown => ("officer_down", 0, "", 0, 0),
+        _ => return None,
+    })
+}
+
 /// Whether any bubble ship's layout differs between two snapshots (by identity).
 fn layout_changed(old: Option<&Snapshot>, new: &Snapshot) -> bool {
     let old = old.map_or(&[][..], |s| &s.ships[..]);
