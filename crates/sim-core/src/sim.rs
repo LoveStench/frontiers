@@ -6,6 +6,8 @@
 //! galaxy's hourly and daily steps (the economy from Stage 6) will run when the
 //! clock crosses their boundaries. Nothing in the galaxy moves yet.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use sim_data::Content;
 
@@ -24,7 +26,8 @@ use crate::time::{TICKS_PER_HOUR, Tick};
 pub struct Sim {
     config: GenConfig,
     clock: Tick,
-    galaxy: Galaxy,
+    /// Shared so snapshots can hand it to the UI without copying.
+    galaxy: Arc<Galaxy>,
     log: EventLog,
     /// The ship running in full fidelity, if any (the player's bubble).
     bubble: Option<Bubble>,
@@ -46,7 +49,7 @@ impl Sim {
         Ok(Self {
             config,
             clock: Tick::ZERO,
-            galaxy,
+            galaxy: Arc::new(galaxy),
             log,
             bubble: None,
         })
@@ -74,6 +77,12 @@ impl Sim {
     #[must_use]
     pub fn galaxy(&self) -> &Galaxy {
         &self.galaxy
+    }
+
+    /// The galaxy, shared (cheap to clone).
+    #[must_use]
+    pub fn galaxy_shared(&self) -> Arc<Galaxy> {
+        Arc::clone(&self.galaxy)
     }
 
     /// The bubble, if one is open.

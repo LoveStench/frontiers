@@ -192,3 +192,22 @@ fn host_bubble_save_load_restores_ship() {
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(h.snapshot().state_hash, saved.state_hash);
 }
+
+#[test]
+fn host_snapshot_carries_the_galaxy_and_its_checks() {
+    let s = host().snapshot();
+    assert_eq!(s.galaxy.systems.len(), 60);
+    assert_eq!(s.galaxy_checks.len(), 8);
+    assert!(s.galaxy_checks.iter().all(|c| c.pass));
+}
+
+#[test]
+fn host_snapshots_share_one_galaxy_until_a_new_game() {
+    let mut h = host();
+    let (a, b) = (h.snapshot(), h.snapshot());
+    assert!(Arc::ptr_eq(&a.galaxy, &b.galaxy));
+    let seed = seed::encode(&GenConfig::with_seed(6), &BuildId::current(9));
+    h.apply(Command::NewGame(seed))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!Arc::ptr_eq(&a.galaxy, &h.snapshot().galaxy));
+}

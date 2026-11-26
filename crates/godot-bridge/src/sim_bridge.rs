@@ -14,7 +14,7 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
-use crate::{boarding_dict, combat_dict, ship_dict};
+use crate::{boarding_dict, combat_dict, galaxy_dict, ship_dict};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -26,6 +26,8 @@ pub struct SimBridge {
     snapshot: Option<Snapshot>,
     /// Bumped whenever the bubble ship's layout changes (opened, loaded, closed).
     layout_serial: i64,
+    /// Bumped whenever a different galaxy arrives (new game or load).
+    galaxy_serial: i64,
     base: Base<Node>,
 }
 
@@ -395,6 +397,40 @@ impl SimBridge {
     fn seed_string(&self) -> GString {
         GString::from(&self.read(|s| s.seed.clone()))
     }
+
+    /// The seed string for seed number `number` with the current galaxy's
+    /// shape (system and region counts); empty before the first snapshot.
+    #[func]
+    fn seed_for_number(&self, number: i64) -> GString {
+        let build = BuildId::current(sim_data::CONTENT_HASH);
+        let current = self.read(|s| s.seed.clone());
+        let Ok(config) = sim_core::seed::decode(&current, &build) else {
+            return GString::new();
+        };
+        let config = GenConfig {
+            seed: number.cast_unsigned(),
+            ..config
+        };
+        GString::from(&sim_core::seed::encode(&config, &build))
+    }
+
+    /// Changes whenever `galaxy_state()` would return a different galaxy.
+    #[func]
+    fn galaxy_serial(&self) -> i64 {
+        self.galaxy_serial
+    }
+
+    /// The galaxy (see `galaxy_dict::galaxy`); empty before the first snapshot.
+    #[func]
+    fn galaxy_state(&self) -> VarDictionary {
+        self.read(|s| galaxy_dict::galaxy(&s.galaxy))
+    }
+
+    /// The galaxy's §14b rule checks: `[{id, pass, detail}]`.
+    #[func]
+    fn galaxy_rules(&self) -> VarArray {
+        self.read(|s| galaxy_dict::rules(&s.galaxy_checks))
+    }
 }
 
 impl SimBridge {
@@ -438,6 +474,13 @@ impl SimBridge {
             Output::Snapshot(snapshot) => {
                 if layout_changed(self.snapshot.as_ref(), &snapshot) {
                     self.layout_serial += 1;
+                }
+                if !self
+                    .snapshot
+                    .as_ref()
+                    .is_some_and(|old| Arc::ptr_eq(&old.galaxy, &snapshot.galaxy))
+                {
+                    self.galaxy_serial += 1;
                 }
                 self.snapshot = Some(*snapshot);
                 self.signals().snapshot_changed().emit();
