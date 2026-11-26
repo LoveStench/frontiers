@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use sim_data::Content;
 use sim_data::systems::SystemDef;
-use sim_data::tiled::{Bow, DoorEnd, DoorKind, DoorStart, RoomDef, ShipLayoutDef, SystemPlacement};
+use sim_data::tiled::{
+    Bow, DoorEnd, DoorKind, DoorStart, RoomDef, ShipLayoutDef, SystemPlacement, TileKind,
+};
 use sim_data::tuning::ShipTuning;
 
 /// Why a ship could not be built from content.
@@ -125,6 +127,8 @@ pub struct Layout {
     pub bow: (i32, i32),
     /// Room index per tile (row-major), -1 outside any room.
     pub room_grid: Vec<i32>,
+    /// Tile kinds (row-major): 0 space, 1 floor, 2 wall or hull.
+    pub tiles: Vec<u8>,
 }
 
 impl Layout {
@@ -159,6 +163,15 @@ impl Layout {
             tuning,
             bow: bow_step(def.bow),
             room_grid: room_grid(def),
+            tiles: def
+                .tiles
+                .iter()
+                .map(|t| match t {
+                    TileKind::Space => 0,
+                    TileKind::Floor => 1,
+                    TileKind::Wall => 2,
+                })
+                .collect(),
         };
         layout.doors = build_doors(def, &layout)?;
         layout.conduits = build_conduits(def, &layout)?;
@@ -172,6 +185,40 @@ impl Layout {
             .iter()
             .position(|r| r.id == id)
             .ok_or_else(|| BuildError(format!("unknown room `{id}`")))
+    }
+
+    /// Tile kind at a tile coordinate (0 space, 1 floor, 2 wall); space outside the map.
+    #[must_use]
+    pub fn tile(&self, x: i32, y: i32) -> u8 {
+        self.cell(x, y)
+            .map_or(0, |i| self.tiles.get(i).copied().unwrap_or(0))
+    }
+
+    /// Room at a tile coordinate, if any.
+    #[must_use]
+    pub fn room_at(&self, x: i32, y: i32) -> Option<usize> {
+        let i = self.cell(x, y)?;
+        usize::try_from(*self.room_grid.get(i)?).ok()
+    }
+
+    /// The door whose centre lies in this tile, if any.
+    #[must_use]
+    pub fn door_at(&self, x: i32, y: i32) -> Option<usize> {
+        #[allow(clippy::cast_possible_truncation)]
+        self.doors
+            .iter()
+            .position(|d| libm::floor(d.pos.0) as i32 == x && libm::floor(d.pos.1) as i32 == y)
+    }
+
+    fn cell(&self, x: i32, y: i32) -> Option<usize> {
+        let (w, h) = (
+            i32::try_from(self.width).ok()?,
+            i32::try_from(self.height).ok()?,
+        );
+        if x < 0 || y < 0 || x >= w || y >= h {
+            return None;
+        }
+        usize::try_from(y * w + x).ok()
     }
 
     /// The zone of `room` nearest to `pos`.

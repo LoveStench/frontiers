@@ -4,6 +4,7 @@
 //! about Godot, threads or system time. Stage 1 holds the determinism core
 //! and a toy world that exercises it.
 
+pub mod boarding;
 pub mod bubble;
 pub mod build_id;
 pub mod combat;

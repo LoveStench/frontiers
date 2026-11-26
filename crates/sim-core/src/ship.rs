@@ -26,6 +26,7 @@ use sim_data::systems::Category;
 
 use self::atmos::ZoneState;
 pub use self::command::{ShipCommand, ShipCommandError};
+pub(crate) use self::crew::harm_per_s as crew_harm;
 pub use self::crew::{Crew, Order};
 use self::layout::{BuildError, Layout};
 use crate::event::EventKind;
@@ -225,6 +226,30 @@ impl Ship {
             let layout = Arc::clone(&self.layout);
             atmos::add_heat(&layout, &mut self.zones, zone, joules);
         }
+    }
+
+    /// Restores a system to full health (a boarding engineer's repair).
+    pub fn repair_system(&mut self, system: usize, events: &mut Vec<EventKind>) {
+        if let Some(state) = self.systems.get_mut(system) {
+            let was_broken = state.broken();
+            state.health = self.layout.systems[system].def.health;
+            if was_broken {
+                events.push(EventKind::SystemRepaired {
+                    ship: self.tag,
+                    system: idx(system),
+                });
+            }
+        }
+    }
+
+    /// The zone at a position (tiles), if it is inside a room.
+    #[must_use]
+    pub fn zone_at(&self, pos: (f64, f64)) -> Option<usize> {
+        #[allow(clippy::cast_possible_truncation)]
+        let room = self
+            .layout
+            .room_at(libm::floor(pos.0) as i32, libm::floor(pos.1) as i32)?;
+        Some(self.layout.nearest_zone(room, pos))
     }
 
     /// Sets the power a combat system asks for (weapons, shields, engines).

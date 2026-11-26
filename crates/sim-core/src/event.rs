@@ -110,6 +110,33 @@ pub enum EventKind {
     FidelityChanged {
         abstract_mode: bool,
     },
+    /// Boarding: `unit` 0 is the officer, 1 + i is enemy i.
+    ShotFired {
+        unit: u8,
+    },
+    /// Boarding: `damage` in tenths of a point.
+    UnitHit {
+        unit: u8,
+        damage: u32,
+    },
+    UnitKilled {
+        unit: u8,
+    },
+    ShieldBroken,
+    ReloadStarted {
+        weapon: u8,
+    },
+    MedkitUsed,
+    GrenadeThrown,
+    /// `zone` is `u16::MAX` outside any room.
+    GrenadeExploded {
+        zone: u16,
+    },
+    /// The officer used a door, airlock or breaker.
+    Used,
+    Surrendered,
+    BoardingCleared,
+    OfficerDown,
 }
 
 impl EventKind {
@@ -117,6 +144,9 @@ impl EventKind {
     /// Ship events add `1000 × ship` to their code.
     fn fields(&self) -> (u64, u64, u64) {
         use EventKind as E;
+        if let Some(f) = self.boarding_fields().or_else(|| self.combat_fields()) {
+            return f;
+        }
         let (code, ship, a, b): (u64, u8, u64, u64) = match *self {
             E::DriftersMet { a, b } => (1, 0, a.into(), b.into()),
             E::BorderCrossed { drifter, eastward } => (2, 0, drifter.into(), eastward.into()),
@@ -143,18 +173,49 @@ impl EventKind {
             E::CrewBlocked { ship, crew } => (15, ship, crew.into(), 0),
             E::SystemBroken { ship, system } => (16, ship, system.into(), 0),
             E::SystemRepaired { ship, system } => (17, ship, system.into(), 0),
-            E::VolleyFired { ship, system } => (18, ship, system.into(), 0),
-            E::VolleyMissed { ship } => (19, ship, 0, 0),
+            // Combat and boarding events are numbered in combat_fields and oarding_fields.
+            _ => (0, 0, 0, 0),
+        };
+        (code + 1000 * u64::from(ship), a, b)
+    }
+
+    /// Codes 18..=23: combat events.
+    fn combat_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        let ship_code = |code: u64, ship: u8| code + 1000 * u64::from(ship);
+        Some(match *self {
+            E::VolleyFired { ship, system } => (ship_code(18, ship), system.into(), 0),
+            E::VolleyMissed { ship } => (ship_code(19, ship), 0, 0),
             E::VolleyHit {
                 ship,
                 absorbed,
                 hull,
-            } => (20, ship, absorbed.into(), hull.into()),
-            E::ShieldDown { ship } => (21, ship, 0, 0),
-            E::CombatEnded { winner } => (22, 0, winner.into(), 0),
-            E::FidelityChanged { abstract_mode } => (23, 0, abstract_mode.into(), 0),
-        };
-        (code + 1000 * u64::from(ship), a, b)
+            } => (ship_code(20, ship), absorbed.into(), hull.into()),
+            E::ShieldDown { ship } => (ship_code(21, ship), 0, 0),
+            E::CombatEnded { winner } => (22, winner.into(), 0),
+            E::FidelityChanged { abstract_mode } => (23, abstract_mode.into(), 0),
+            _ => return None,
+        })
+    }
+
+    /// Codes 24..=35: boarding events (no ship index; one boarding at a time).
+    fn boarding_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::ShotFired { unit } => (24, unit.into(), 0),
+            E::UnitHit { unit, damage } => (25, unit.into(), damage.into()),
+            E::UnitKilled { unit } => (26, unit.into(), 0),
+            E::ShieldBroken => (27, 0, 0),
+            E::ReloadStarted { weapon } => (28, weapon.into(), 0),
+            E::MedkitUsed => (29, 0, 0),
+            E::GrenadeThrown => (30, 0, 0),
+            E::GrenadeExploded { zone } => (31, zone.into(), 0),
+            E::Used => (32, 0, 0),
+            E::Surrendered => (33, 0, 0),
+            E::BoardingCleared => (34, 0, 0),
+            E::OfficerDown => (35, 0, 0),
+            _ => return None,
+        })
     }
 
     fn hash_into(&self, h: &mut StateHasher) {
