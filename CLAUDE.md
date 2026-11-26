@@ -113,4 +113,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 47). Build order approved (`docs/build-order.md`). Stages 0-4 merged (tags `stage-00` to `stage-04`). Current: Stage 5 (galaxy generation and data pipeline) on `stage/05-galaxy-gen`. Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 47). Build order approved (`docs/build-order.md`). Stages 0-5 merged (tags `stage-00` to `stage-05`). Next: Stage 6 (economy at scale). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
