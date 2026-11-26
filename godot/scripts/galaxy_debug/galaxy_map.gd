@@ -1,11 +1,13 @@
 class_name GalaxyMap
 extends Control
 ## Draws the galaxy (from SimBridge.galaxy_state) for the dev god view:
-## regions, lanes, systems, chokepoints and water worlds. Drag to pan, wheel
-## to zoom, click a system to select it. Placeholder procedural art (see
-## docs/art-bible.md).
+## regions, lanes, systems, chokepoints and water worlds; from Stage 6 the
+## trade ships (SimBridge.economy_state) and shortages. Drag to pan, wheel to
+## zoom, click a system or a ship to select it. Placeholder procedural art
+## (see docs/art-bible.md).
 
 signal system_selected(system: int)
+signal trader_selected(trader: int)
 
 ## Region colours by region index (differ in lightness as well as hue).
 const REGION_COLOURS: Array[Color] = [
@@ -26,6 +28,9 @@ const CLICK_SLOP: float = 4.0
 @export var selected_colour: Color = Color("#ffd54a")
 @export var water_colour: Color = Color("#8ec5ff")
 @export var text_colour: Color = Color("#c4cad3")
+@export var shortage_colour: Color = Color("#ff6b5a")
+@export var trader_colour: Color = Color("#e6e8eb")
+@export var freighter_colour: Color = Color("#9aa1ac")
 @export var system_radius_px: float = 5.0
 @export var pick_radius_px: float = 10.0
 
@@ -45,7 +50,16 @@ var show_names: bool = true:
 	set(value):
 		show_names = value
 		queue_redraw()
+var show_traders: bool = true:
+	set(value):
+		show_traders = value
+		queue_redraw()
+var show_shortages: bool = false:
+	set(value):
+		show_shortages = value
+		queue_redraw()
 var selected: int = -1
+var selected_trader: int = -1
 ## Map units to pixels: pixels = map * zoom + offset.
 var zoom: float = 1.0
 var offset: Vector2 = Vector2.ZERO
@@ -56,6 +70,9 @@ var _water_systems: Dictionary = { }
 var _world_dots: Dictionary = { }
 ## How far each region's systems reach from its centre (map units).
 var _region_reach: Array[float] = []
+var _traders: Array = []
+## Systems with a world short of something.
+var _short_systems: Dictionary = { }
 var _press_at: Vector2 = Vector2.ZERO
 var _dragging: bool = false
 
@@ -77,8 +94,23 @@ func set_galaxy(galaxy: Dictionary) -> void:
 			_world_dots[system] = []
 		_world_dots[system].append(GalaxyMap.world_colour(w.get("kind", "")))
 	_region_reach = _reaches(galaxy)
+	_traders = []
+	_short_systems.clear()
 	selected = -1
+	selected_trader = -1
 	fit_view()
+
+
+## Shows the latest markets and traders (from SimBridge.economy_state).
+func set_economy(economy: Dictionary) -> void:
+	_traders = economy.get("traders", [])
+	_short_systems.clear()
+	var markets: Array = economy.get("markets", [])
+	var worlds: Array = _galaxy.get("worlds", [])
+	for w: int in mini(markets.size(), worlds.size()):
+		if int(markets[w].get("short", 0)) != 0:
+			_short_systems[worlds[w].get("system", -1)] = true
+	queue_redraw()
 
 
 func _reaches(galaxy: Dictionary) -> Array[float]:
@@ -136,6 +168,38 @@ func select(system: int) -> void:
 	system_selected.emit(system)
 
 
+func select_trader(trader: int) -> void:
+	selected_trader = trader
+	queue_redraw()
+	trader_selected.emit(trader)
+
+
+## Where a trader is on the map (map units): along its lane, or at its
+## system while docked.
+func trader_pos(trader: Dictionary) -> Vector2:
+	var systems: Array = _galaxy.get("systems", [])
+	var from: Vector2 = systems[trader.get("from", 0)].get("pos", Vector2.ZERO)
+	var to: Vector2 = systems[trader.get("to", 0)].get("pos", Vector2.ZERO)
+	return from.lerp(to, trader.get("progress", 0) / 1000.0)
+
+
+## The moving trader nearest a local pixel within the pick radius, or -1.
+func trader_at(px: Vector2) -> int:
+	if not show_traders:
+		return -1
+	var best: int = -1
+	var best_d: float = pick_radius_px
+	for i: int in _traders.size():
+		var t: Dictionary = _traders[i]
+		if t.get("from", 0) == t.get("to", 0):
+			continue
+		var d: float = to_px(trader_pos(t)).distance_to(px)
+		if d <= best_d:
+			best = i
+			best_d = d
+	return best
+
+
 ## Zooms by `factor` keeping the map point under `px` still.
 func zoom_at(px: Vector2, factor: float) -> void:
 	var anchor: Vector2 = to_map(px)
@@ -169,10 +233,18 @@ func _on_button(button: InputEventMouseButton) -> void:
 			if button.pressed:
 				_press_at = button.position
 			elif button.position.distance_to(_press_at) <= CLICK_SLOP:
-				select(system_at(button.position))
+				_click(button.position)
 		_:
 			return
 	accept_event()
+
+
+## A click picks a system, else a ship, else clears the selection.
+func _click(px: Vector2) -> void:
+	var system: int = system_at(px)
+	var trader: int = trader_at(px) if system < 0 else -1
+	select_trader(trader)
+	select(system)
 
 
 func region_colour(region: int) -> Color:
@@ -189,6 +261,8 @@ func _draw() -> void:
 		_draw_regions()
 	_draw_lanes()
 	_draw_systems()
+	if show_traders:
+		_draw_traders()
 	if show_names:
 		_draw_names()
 
@@ -233,8 +307,10 @@ func _draw_lanes() -> void:
 		var to: Vector2 = to_px(systems[b].get("pos", Vector2.ZERO))
 		var picked: bool = selected >= 0 and (a == selected or b == selected)
 		var crossing: bool = systems[a].get("region", -1) < 0 or systems[b].get("region", -1) < 0
-		var colour: Color = selected_colour if picked else (
-			unclaimed_colour if crossing else lane_colour
+		var colour: Color = (
+			selected_colour
+			if picked
+			else (unclaimed_colour if crossing else lane_colour)
 		)
 		draw_line(from, to, colour, 3.0 if picked else 1.5, true)
 		if picked or show_lane_hours:
@@ -255,6 +331,8 @@ func _draw_systems() -> void:
 			draw_arc(at, system_radius_px * 2.0, 0.0, TAU, 24, water_colour, 2.0, true)
 		if show_world_types:
 			_draw_world_dots(i, at)
+		if show_shortages and _short_systems.has(i):
+			draw_arc(at, system_radius_px * 2.6, 0.0, TAU, 24, shortage_colour, 2.0, true)
 		if i == selected:
 			draw_arc(at, system_radius_px * 3.0, 0.0, TAU, 32, selected_colour, 2.0, true)
 
@@ -277,6 +355,27 @@ func _draw_world_dots(system: int, at: Vector2) -> void:
 	for n: int in colours.size():
 		var dot: Vector2 = at + Vector2(-8.0 + n * 4.0, system_radius_px + 5.0)
 		draw_circle(dot, 1.6, colours[n])
+
+
+## A small triangle per moving trader, pointing the way it travels.
+func _draw_traders() -> void:
+	var systems: Array = _galaxy.get("systems", [])
+	for i: int in _traders.size():
+		var t: Dictionary = _traders[i]
+		if t.get("from", 0) == t.get("to", 0):
+			continue
+		var to: Vector2 = to_px(systems[t.get("to", 0)].get("pos", Vector2.ZERO))
+		var at: Vector2 = to_px(trader_pos(t))
+		var ahead: Vector2 = (to - at).normalized() if to != at else Vector2.RIGHT
+		var side: Vector2 = ahead.orthogonal() * 3.0
+		var colour: Color = freighter_colour if t.get("bulk", false) else trader_colour
+		if i == selected_trader:
+			colour = selected_colour
+		var tip: Vector2 = at + ahead * 5.0
+		draw_colored_polygon(
+			PackedVector2Array([tip, at - ahead * 3.0 + side, at - ahead * 3.0 - side]),
+			colour,
+		)
 
 
 static func world_colour(kind: String) -> Color:
