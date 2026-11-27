@@ -2,7 +2,7 @@ use sim_data::Content;
 
 use super::chart::Chart;
 use super::trader::{Cargo, LocalMarket, Outlook, Pilot, Place, Plan, Sighting};
-use super::world::daily;
+use super::world::{Rates, WorldEconomy, daily};
 use super::*;
 use crate::config::GenConfig;
 use crate::time::HOURS_PER_DAY;
@@ -510,4 +510,49 @@ fn routes_path_follows_the_line() {
     assert_eq!(r.path(0, 2), vec![1, 2]);
     assert_eq!(r.hours(0, 2), 20);
     assert!(r.path(1, 1).is_empty());
+}
+
+/// A world that does not make food or water, its people's needs stocked
+/// at `pct` % of the wanted stock (and everything else plentiful).
+fn importer_stocked_at(pct: u64) -> (WorldEconomy, Rates) {
+    let (_, e) = setup(3);
+    let (food, water) = (good("food"), good("water"));
+    let i = e
+        .worlds
+        .iter()
+        .position(|w| {
+            let r = &e.rates[usize::from(w.kind)];
+            r.makes[food] == 0 && r.makes[water] == 0
+        })
+        .unwrap_or_else(|| panic!("no importer"));
+    let mut w = e.worlds[i].clone();
+    let r = e.rates[usize::from(w.kind)].clone();
+    for g in 0..w.stock.len() {
+        let full = w.target(g).max(1) * 2;
+        w.stock[g] = if r.needs[g] > r.inputs[g] {
+            w.target(g) * pct / 100
+        } else {
+            full
+        };
+    }
+    (w, r)
+}
+
+#[test]
+fn world_fed_and_well_stocked_grows() {
+    let c = content();
+    let (mut w, r) = importer_stocked_at(90);
+    let before = w.people;
+    w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.people > before);
+}
+
+#[test]
+fn world_fed_but_running_down_its_stock_does_not_grow() {
+    let c = content();
+    let (mut w, r) = importer_stocked_at(20);
+    let before = w.people;
+    w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.fed_pct >= c.economy.tuning.production.met_for_growth_pct);
+    assert_eq!(w.people, before);
 }

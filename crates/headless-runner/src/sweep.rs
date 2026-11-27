@@ -46,6 +46,10 @@ pub struct SeedRun {
     pub lowest_trade_pct: u64,
     /// Shortages that began after the first year.
     pub later_shortages: u64,
+    /// After the first year: world-days whose people were dying of hunger,
+    /// per mille of all world-days, and the worst single world's share.
+    pub hungry_permille: u64,
+    pub worst_world_hungry_permille: u64,
     pub millis: u128,
 }
 
@@ -112,6 +116,8 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
         years: Vec::new(),
         lowest_trade_pct: 100,
         later_shortages: 0,
+        hungry_permille: 0,
+        worst_world_hungry_permille: 0,
         millis: 0,
     };
     let Ok(mut sim) = Sim::new(GenConfig::with_seed(seed), content) else {
@@ -119,31 +125,63 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
     };
     let mut daily: Vec<u64> = Vec::new();
     let mut first_year_shortages = 0;
+    let mut hungry_days = vec![0u64; sim.galaxy().worlds.len()];
     for year in 0..years {
-        let mut traded = 0;
-        for _ in 0..DAYS_PER_YEAR {
-            sim.step_hours(HOURS_PER_DAY);
-            let day = sim.economy().stats.traded_yesterday;
-            traded += day;
-            daily.push(day);
-        }
-        let s = &sim.economy().stats;
+        let row = run_year(&mut sim, year, &mut daily, &mut hungry_days);
         if year == 0 {
-            first_year_shortages = s.shortages_started;
+            first_year_shortages = row.shortages_started;
         }
-        run.years.push(YearRow {
-            year: year + 1,
-            trade_per_day: traded / DAYS_PER_YEAR,
-            shortage_worlds: s.shortage_worlds,
-            shortages_started: s.shortages_started,
-            people: s.people,
-        });
+        run.years.push(row);
     }
     let total = sim.economy().stats.shortages_started;
     run.later_shortages = total.saturating_sub(first_year_shortages);
     run.lowest_trade_pct = lowest_trade_pct(&daily);
+    let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
+    (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
     run.millis = start.elapsed().as_millis();
     run
+}
+
+/// One year day by day: records each day's trade and, after the first
+/// year, which worlds went hungry.
+fn run_year(sim: &mut Sim, year: u64, daily: &mut Vec<u64>, hungry_days: &mut [u64]) -> YearRow {
+    let mut traded = 0;
+    for _ in 0..DAYS_PER_YEAR {
+        sim.step_hours(HOURS_PER_DAY);
+        let day = sim.economy().stats.traded_yesterday;
+        traded += day;
+        daily.push(day);
+        if year > 0 {
+            count_hungry(hungry_days, &sim.economy().hungry_worlds());
+        }
+    }
+    let s = &sim.economy().stats;
+    YearRow {
+        year: year + 1,
+        trade_per_day: traded / DAYS_PER_YEAR,
+        shortage_worlds: s.shortage_worlds,
+        shortages_started: s.shortages_started,
+        people: s.people,
+    }
+}
+
+fn count_hungry(days: &mut [u64], hungry: &[bool]) {
+    for (d, h) in days.iter_mut().zip(hungry) {
+        *d += u64::from(*h);
+    }
+}
+
+/// (all worlds' hungry days, the worst world's) per mille of `counted`
+/// days each.
+#[must_use]
+pub fn hunger_permille(hungry_days: &[u64], counted: u64) -> (u64, u64) {
+    if counted == 0 || hungry_days.is_empty() {
+        return (0, 0);
+    }
+    let total: u64 = hungry_days.iter().sum();
+    let worst = hungry_days.iter().copied().max().unwrap_or(0);
+    let world_days = counted * hungry_days.len() as u64;
+    (total * 1000 / world_days, worst * 1000 / counted)
 }
 
 /// The lowest 30-day trade after warm-up, as % of the highest 30-day trade
@@ -169,7 +207,9 @@ pub fn lowest_trade_pct(daily: &[u64]) -> u64 {
 fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
     let mut years =
         String::from("seed,year,trade_per_day,shortage_worlds,shortages_started,people\n");
-    let mut seeds = String::from("seed,pass,lowest_trade_pct,later_shortages,millis,failures\n");
+    let mut seeds = String::from(
+        "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,millis,failures\n",
+    );
     for r in runs {
         for y in &r.years {
             let _ = writeln!(
@@ -181,11 +221,13 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         let failures = r.failures();
         let _ = writeln!(
             seeds,
-            "{},{},{},{},{},\"{}\"",
+            "{},{},{},{},{},{},{},\"{}\"",
             r.seed,
             failures.is_empty(),
             r.lowest_trade_pct,
             r.later_shortages,
+            r.hungry_permille,
+            r.worst_world_hungry_permille,
             r.millis,
             failures.join("; ")
         );
@@ -205,6 +247,19 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
     );
     println!(
         "trade    lowest 30-day trade after warm-up: {lowest}% of peak (floor {TRADE_FLOOR_PCT}%)"
+    );
+    let mut hungry: Vec<u64> = runs.iter().map(|r| r.hungry_permille).collect();
+    let mut worst: Vec<u64> = runs.iter().map(|r| r.worst_world_hungry_permille).collect();
+    hungry.sort_unstable();
+    worst.sort_unstable();
+    let mid = |v: &[u64]| v.get(v.len() / 2).copied().unwrap_or(0);
+    let top = |v: &[u64]| v.last().copied().unwrap_or(0);
+    println!(
+        "hunger   world-days hungry: median {} per mille, worst seed {}; worst world: median {}, worst {}",
+        mid(&hungry),
+        top(&hungry),
+        mid(&worst),
+        top(&worst)
     );
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
     match failing.first() {
@@ -249,6 +304,17 @@ mod tests {
     }
 
     #[test]
+    fn hunger_permille_counts_all_worlds_and_the_worst() {
+        assert_eq!(hunger_permille(&[0, 10, 30], 100), (133, 300));
+    }
+
+    #[test]
+    fn hunger_permille_nothing_counted_is_zero() {
+        assert_eq!(hunger_permille(&[5, 5], 0), (0, 0));
+        assert_eq!(hunger_permille(&[], 10), (0, 0));
+    }
+
+    #[test]
     fn failures_name_each_broken_criterion() {
         let run = SeedRun {
             seed: 1,
@@ -261,6 +327,8 @@ mod tests {
             }],
             lowest_trade_pct: 12,
             later_shortages: 0,
+            hungry_permille: 0,
+            worst_world_hungry_permille: 0,
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);

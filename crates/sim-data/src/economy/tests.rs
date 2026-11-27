@@ -156,3 +156,15 @@ fn tuning_zero_player_memory_is_error() {
             .any(|m| m.contains("player.memory must be above 0"))
     );
 }
+
+#[test]
+fn tuning_grow_cover_over_100_is_error() {
+    let text = TUNING.replace("grow_with_cover_pct = 50", "grow_with_cover_pct = 150");
+    let mut errors = Errors::default();
+    parse_tuning("economy/economy.toml", &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("percentages must be 100 or less"))
+    );
+}

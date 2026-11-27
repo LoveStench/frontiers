@@ -162,7 +162,7 @@ impl WorldEconomy {
         }
         self.met_pct = input_met.min(people_met);
         self.fed_pct = people_met;
-        self.grow(p);
+        self.grow(rates, p);
         self.refresh(rates, m);
     }
 
@@ -189,9 +189,9 @@ impl WorldEconomy {
         (inputs, people)
     }
 
-    fn grow(&mut self, p: &ProductionTuning) {
+    fn grow(&mut self, rates: &Rates, p: &ProductionTuning) {
         let change = |ppm: u32| self.people * u64::from(ppm) / 1_000_000;
-        if self.fed_pct >= p.met_for_growth_pct {
+        if self.fed_pct >= p.met_for_growth_pct && self.stocked_for_growth(rates, p) {
             self.people += change(p.growth_ppm_per_day);
         } else if self.fed_pct < p.met_for_decline_pct {
             self.people = self
@@ -199,6 +199,14 @@ impl WorldEconomy {
                 .saturating_sub(change(p.decline_ppm_per_day))
                 .max(1000);
         }
+    }
+
+    /// Whether every one of the people's own needs is stocked at or above
+    /// `grow_with_cover_pct` of the wanted stock.
+    fn stocked_for_growth(&self, rates: &Rates, p: &ProductionTuning) -> bool {
+        (0..self.stock.len())
+            .filter(|&g| rates.needs[g] > rates.inputs[g])
+            .all(|g| self.stock[g] * 100 >= self.target(g) * u64::from(p.grow_with_cover_pct))
     }
 
     /// How this world wants good `g`.

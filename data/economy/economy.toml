@@ -31,6 +31,10 @@ growth_ppm_per_day = 30
 decline_ppm_per_day = 80
 met_for_growth_pct = 90
 met_for_decline_pct = 50
+# ...and grows only while food and water are stocked at this % of the
+# wanted stock or more: a world levels off below what it can be supplied
+# with instead of growing into famine again and again.
+grow_with_cover_pct = 50
 
 # Starting gaps (§5b-2): every region must lack at least one of these.
 [gaps]

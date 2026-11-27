@@ -80,6 +80,11 @@ pub struct ProductionTuning {
     pub decline_ppm_per_day: u32,
     pub met_for_growth_pct: u32,
     pub met_for_decline_pct: u32,
+    /// The population grows only while each of its own needs (food, water)
+    /// is stocked at or above this % of the wanted stock, so a world levels
+    /// off below what it can be supplied with instead of cycling through
+    /// famine (DESIGN.md §5b-3).
+    pub grow_with_cover_pct: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -215,7 +220,10 @@ pub fn parse_tuning(file: &str, text: &str, errors: &mut Errors) -> Option<Econo
             "market prices need floor <= 100% <= ceiling <= need ceiling",
         );
     }
-    if t.production.min_output_pct > 100 || t.traders.explore_pct > 100 {
+    if t.production.min_output_pct > 100
+        || t.traders.explore_pct > 100
+        || t.production.grow_with_cover_pct > 100
+    {
         errors.push(file, "percentages must be 100 or less");
     }
     Some(t)
