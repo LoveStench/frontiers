@@ -1,4 +1,5 @@
 use super::*;
+use crate::event::EventKind;
 
 fn content() -> Arc<Content> {
     Arc::new(Content::embedded().unwrap_or_else(|e| panic!("{e:?}")))
@@ -232,4 +233,98 @@ fn host_economy_view_changes_after_an_hour() {
     let before = h.snapshot();
     h.run_hours(1);
     assert!(!Arc::ptr_eq(&before.economy, &h.snapshot().economy));
+}
+
+/// The player's docked system and a world there with spare of a good.
+fn player_spare(h: &Host) -> (u16, u8) {
+    let view = h.snapshot().economy;
+    let sys = view.player.as_ref().and_then(|p| p.docked).unwrap_or(0);
+    let galaxy = h.sim().galaxy();
+    for (w, world) in galaxy.worlds.iter().enumerate() {
+        let m = &view.markets[w];
+        if world.system != sys {
+            continue;
+        }
+        if let Some(g) = (0..m.stock.len()).find(|&g| m.stock[g] > m.target[g]) {
+            return (u16::try_from(w).unwrap_or(0), u8::try_from(g).unwrap_or(0));
+        }
+    }
+    panic!("nothing spare");
+}
+
+#[test]
+fn host_trade_while_paused_shows_in_the_next_snapshot() {
+    let mut h = host();
+    let before = h.snapshot().economy.player.clone();
+    let (world, good) = player_spare(&h);
+    let order = Order::Buy {
+        world,
+        good,
+        qty: 1,
+    };
+    assert_eq!(h.apply(Command::Trade(order)), Ok(()));
+    let after = h.snapshot().economy.player.clone();
+    let (before, after) = (
+        before.unwrap_or_else(|| panic!()),
+        after.unwrap_or_else(|| panic!()),
+    );
+    assert!(after.credits < before.credits);
+    assert_eq!(after.hold.len(), 1);
+}
+
+#[test]
+fn host_trade_logs_a_traded_event() {
+    let mut h = host();
+    h.take_new_events();
+    let (world, good) = player_spare(&h);
+    let order = Order::Buy {
+        world,
+        good,
+        qty: 1,
+    };
+    assert_eq!(h.apply(Command::Trade(order)), Ok(()));
+    let events = h.take_new_events();
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        EventKind::Traded { world: w, good: g, qty: 1, sold: false, .. } if w == world && g == good
+    )));
+}
+
+#[test]
+fn host_refused_trade_is_a_trade_error() {
+    let mut h = host();
+    let result = h.apply(Command::Trade(Order::Stop));
+    assert_eq!(result, Err(HostError::Trade(OrderError::NotTravelling)));
+}
+
+#[test]
+fn host_travel_then_run_logs_departure_and_arrival() {
+    let mut h = host();
+    h.take_new_events();
+    let view = h.snapshot().economy;
+    let p = view.player.as_ref().unwrap_or_else(|| panic!("no player"));
+    let here = p.docked.unwrap_or(0);
+    let to = h
+        .sim()
+        .galaxy()
+        .lanes_of(here)
+        .map(|(o, _)| o)
+        .find(|o| p.charted[usize::from(*o)])
+        .unwrap_or_else(|| panic!("no charted neighbour"));
+    assert_eq!(
+        h.apply(Command::Trade(Order::TravelTo { system: to })),
+        Ok(())
+    );
+    h.run_hours(30);
+    let events = h.take_new_events();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Departed { to: t, .. } if t == to))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Arrived { system, .. } if system == to))
+    );
 }

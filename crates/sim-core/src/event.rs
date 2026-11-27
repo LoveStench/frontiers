@@ -132,6 +132,26 @@ pub enum EventKind {
     Surrendered,
     BoardingCleared,
     OfficerDown,
+    /// A command-piloted trader bought (`sold` false) or sold `qty` of `good`
+    /// at `world`. Planner trades are not logged (too many; §5b-4).
+    Traded {
+        trader: u32,
+        world: u16,
+        good: u8,
+        qty: u32,
+        sold: bool,
+    },
+    /// A command-piloted trader left `from` for `to` (the route's end).
+    Departed {
+        trader: u32,
+        from: u16,
+        to: u16,
+    },
+    /// A command-piloted trader docked at the end of its route.
+    Arrived {
+        trader: u32,
+        system: u16,
+    },
 }
 
 impl EventKind {
@@ -139,7 +159,11 @@ impl EventKind {
     /// Ship events add `1000 × ship` to their code.
     fn fields(&self) -> (u64, u64, u64) {
         use EventKind as E;
-        if let Some(f) = self.boarding_fields().or_else(|| self.combat_fields()) {
+        if let Some(f) = self
+            .boarding_fields()
+            .or_else(|| self.combat_fields())
+            .or_else(|| self.trade_fields())
+        {
             return f;
         }
         let (code, ship, a, b): (u64, u8, u64, u64) = match *self {
@@ -189,6 +213,29 @@ impl EventKind {
             E::ShieldDown { ship } => (ship_code(21, ship), 0, 0),
             E::CombatEnded { winner } => (22, winner.into(), 0),
             E::FidelityChanged { abstract_mode } => (23, abstract_mode.into(), 0),
+            _ => return None,
+        })
+    }
+
+    /// Codes 37..=39: command-piloted trader events.
+    fn trade_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::Traded {
+                trader,
+                world,
+                good,
+                qty,
+                sold,
+            } => (
+                37,
+                u64::from(trader) << 32 | u64::from(world) << 8 | u64::from(good),
+                u64::from(qty) << 1 | u64::from(sold),
+            ),
+            E::Departed { trader, from, to } => {
+                (38, trader.into(), u64::from(from) << 16 | u64::from(to))
+            }
+            E::Arrived { trader, system } => (39, trader.into(), system.into()),
             _ => return None,
         })
     }

@@ -4,9 +4,14 @@
 //! numbers (§16). No world or trader reads another's state except through
 //! the trader's own sightings (beliefs only, §16 item 3).
 
+pub mod chart;
 pub mod market;
+pub mod orders;
+mod player;
+pub mod player_view;
 mod routes;
 pub mod trader;
+pub mod trading;
 pub mod view;
 pub mod world;
 
@@ -17,8 +22,10 @@ use sim_data::economy::{MarketTuning, ProductionTuning, TraderTuning};
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
+use chart::Chart;
 pub use routes::Routes;
-use trader::{Cargo, LocalMarket, Outlook, Place, Plan, Trader};
+use trader::{LocalMarket, Pilot, Place, Trader};
+use trading::TradeNote;
 use world::{Rates, WorldEconomy};
 
 /// Stream subsystem tags. Never reuse or renumber.
@@ -60,6 +67,16 @@ pub struct Economy {
     bulk_goods: u32,
     system_worlds: Vec<Vec<u16>>,
     neighbours: Vec<Vec<u16>>,
+    /// Lanes out of each system: (other end, hours).
+    lanes: Vec<Vec<(u16, u32)>>,
+    /// Latest trades at each system, oldest first.
+    pub recent: Vec<Vec<TradeNote>>,
+    /// The trader the player commands, if any.
+    pub player: Option<usize>,
+    player_memory: u32,
+    /// Events from command-piloted traders, drained into the log by the sim.
+    #[serde(skip)]
+    pub(crate) events: Vec<crate::event::EventKind>,
 }
 
 impl Economy {
@@ -83,23 +100,21 @@ impl Economy {
             trading: e.tuning.traders,
             routes: Routes::of(galaxy),
             world_system: galaxy.worlds.iter().map(|w| w.system).collect(),
-            bulk_goods: e
-                .goods
-                .values()
-                .enumerate()
-                .filter(|(_, g)| g.tier == "common")
-                .fold(0, |bits, (n, _)| bits | 1 << n),
+            bulk_goods: common_goods(content),
             system_worlds: system_worlds(galaxy),
-            neighbours: (0..galaxy.systems.len())
-                .filter_map(|s| u16::try_from(s).ok())
-                .map(|s| galaxy.lanes_of(s).map(|(o, _)| o).collect())
-                .collect(),
+            neighbours: neighbours(galaxy),
+            lanes: lanes_out(galaxy),
+            recent: vec![Vec::new(); galaxy.systems.len()],
+            player: None,
+            player_memory: e.tuning.player.memory,
+            events: Vec::new(),
         };
         let bases = economy.bases.clone();
         for w in &mut economy.worlds {
             w.reprice_all(&bases, &economy.market);
         }
         economy.place_traders(galaxy.systems.len(), seed, &mut rng);
+        economy.add_player(galaxy, seed);
         economy.stats.people = economy.worlds.iter().map(|w| w.people).sum();
         economy
     }
@@ -110,11 +125,14 @@ impl Economy {
             let system = u16::try_from(crate::galaxy::index(rng, systems)).unwrap_or(0);
             let until = rng.below(u64::from(self.trading.dock_hours) + 1);
             let mut t = Trader {
+                pilot: Pilot::Planner,
                 bulk: rng.below(100) < u64::from(self.trading.bulk_pct),
                 place: Place::Docked { system, until },
                 hold: Vec::new(),
                 credits: u64::from(self.trading.start_credits),
                 memory: Vec::new(),
+                memory_cap: self.trading.memory,
+                chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
             };
             let here = &self.system_worlds[usize::from(system)];
@@ -146,164 +164,41 @@ impl Economy {
     }
 
     fn step_trader(&mut self, i: usize, hour: u64) {
-        match &mut self.traders[i].place {
+        match &self.traders[i].place {
             Place::Travelling {
-                from,
-                to,
-                depart,
-                arrive,
-                rest,
+                to, arrive, rest, ..
             } if hour >= *arrive => {
+                let at = *to;
                 if rest.is_empty() {
-                    let at = *to;
                     self.dock(i, at, hour);
                 } else {
-                    let next = rest.remove(0);
-                    *arrive = hour + u64::from(self.routes.hours(*to, next));
-                    (*from, *to, *depart) = (*to, next, hour);
+                    self.next_hop(i, at, hour);
                 }
             }
             Place::Docked { system, until } if hour >= *until => {
                 let at = *system;
-                self.plan(i, at, hour);
+                self.plan_and_go(i, at, hour);
             }
             _ => {}
         }
     }
 
-    /// Arrives at `system`: sells any cargo, looks at the markets, waits.
-    fn dock(&mut self, i: usize, system: u16, hour: u64) {
-        self.sell(i, system);
-        let here = &self.system_worlds[usize::from(system)];
-        let local = local_markets(&self.worlds, here);
-        self.traders[i].observe(system, self.day, &local, self.trading.memory);
-        self.traders[i].place = Place::Docked {
-            system,
-            until: hour + u64::from(self.trading.dock_hours),
-        };
-    }
-
-    /// Sells every lot here that some world buys; lots nobody here buys
-    /// stay in the hold.
-    fn sell(&mut self, i: usize, system: u16) {
-        let lots = self.traders[i].hold.clone();
-        for c in lots {
-            self.sell_lot(i, system, c);
-        }
-    }
-
-    /// Sells lot `c` at its destination world if it is here and buying,
-    /// otherwise at the best-paying world here that buys it.
-    fn sell_lot(&mut self, i: usize, system: u16, c: Cargo) {
-        let g = usize::from(c.good);
-        let here = &self.system_worlds[usize::from(system)];
-        let buys = |w: &u16| self.worlds[usize::from(*w)].target(g) > 0;
-        let buyer = here
-            .iter()
-            .find(|w| **w == c.sell_at && buys(w))
-            .or_else(|| {
-                here.iter()
-                    .filter(|w| buys(w))
-                    .max_by_key(|w| self.worlds[usize::from(**w)].price[g])
-            })
-            .copied();
-        let Some(w) = buyer else { return };
-        let world = &mut self.worlds[usize::from(w)];
-        let qty = u64::from(c.qty);
-        let earned = market::sell_value(
-            world.demand(g, &self.bases),
-            world.stock[g],
-            qty,
-            &self.market,
-        );
-        world.stock[g] += qty;
-        world.reprice(g, &self.bases, &self.market);
-        self.traders[i].credits += earned;
-        self.traders[i].unload(c.good, c.qty);
-        self.stats.traded_today += qty;
-    }
-
-    fn plan(&mut self, i: usize, system: u16, hour: u64) {
-        let here = &self.system_worlds[usize::from(system)];
-        let local = local_markets(&self.worlds, here);
-        let outlook = Outlook {
-            here: system,
-            day: self.day,
-            local: &local,
-            neighbours: &self.neighbours[usize::from(system)],
-            routes: &self.routes,
-            tuning: &self.trading,
-            bulk_goods: self.bulk_goods,
-            bases: &self.bases,
-            market: &self.market,
-        };
-        let plan = self.traders[i].plan(&outlook);
-        drop(local);
-        let dest = match plan {
-            Plan::Buy {
-                world,
-                good,
-                qty,
-                sell_at,
-                system: to,
-            } => {
-                self.buy(i, (world, good, qty), sell_at);
-                Some(to)
-            }
-            Plan::Carry {
-                sell_at,
-                system: to,
-            } => {
-                for c in &mut self.traders[i].hold {
-                    c.sell_at = sell_at;
-                }
-                Some(to)
-            }
-            Plan::Fetch { system: to } | Plan::Explore { system: to } => Some(to),
-            Plan::Wait => None,
-        };
-        self.travel(i, system, dest, hour);
-    }
-
-    /// Buys up to `qty` of `good` at `world`, as much as the credits cover.
-    fn buy(&mut self, i: usize, (w, good, qty): (u16, u8, u32), sell_at: u16) {
-        let g = usize::from(good);
-        let world = &mut self.worlds[usize::from(w)];
-        let demand = world.demand(g, &self.bases);
-        let credits = self.traders[i].credits;
-        let mut qty = u64::from(qty);
-        let mut cost = market::buy_cost(demand, world.stock[g], qty, &self.market);
-        while cost > credits && qty > 0 {
-            qty = qty * 9 / 10;
-            cost = market::buy_cost(demand, world.stock[g], qty, &self.market);
-        }
-        if qty == 0 {
+    /// Passes through `at` (charting it) onto the next lane of the route.
+    fn next_hop(&mut self, i: usize, at: u16, hour: u64) {
+        let Place::Travelling { rest, .. } = &mut self.traders[i].place else {
             return;
-        }
-        world.stock[g] -= qty;
-        world.reprice(g, &self.bases, &self.market);
+        };
+        let next = rest.remove(0);
+        let rest = std::mem::take(rest);
+        let hours = self.lane_hours(at, next);
         let t = &mut self.traders[i];
-        t.credits -= cost;
-        t.load(good, u32::try_from(qty).unwrap_or(u32::MAX), cost, sell_at);
-    }
-
-    /// Sets off along the route to `dest`, or waits a dock period.
-    fn travel(&mut self, i: usize, from: u16, dest: Option<u16>, hour: u64) {
-        let path = dest.map(|d| self.routes.path(from, d)).unwrap_or_default();
-        let Some((&to, rest)) = path.split_first() else {
-            let until = hour + u64::from(self.trading.dock_hours.max(1));
-            self.traders[i].place = Place::Docked {
-                system: from,
-                until,
-            };
-            return;
-        };
-        self.traders[i].place = Place::Travelling {
-            from,
-            to,
+        t.chart.add(at);
+        t.place = Place::Travelling {
+            from: at,
+            to: next,
             depart: hour,
-            arrive: hour + u64::from(self.routes.hours(from, to)),
-            rest: rest.to_vec(),
+            arrive: hour + u64::from(hours),
+            rest,
         };
     }
 
@@ -370,6 +265,14 @@ impl Economy {
 
     pub fn hash_into(&self, h: &mut StateHasher) {
         h.write_u64(u64::from(self.day));
+        for list in &self.recent {
+            for n in list {
+                h.write_u64(n.hour);
+                h.write_u64(u64::from(n.trader) << 32 | u64::from(n.qty));
+                h.write_u64(u64::from(n.world) << 32 | u64::from(n.good) << 1 | u64::from(n.sold));
+                h.write_u64(u64::from(n.price_before) << 32 | u64::from(n.price_after));
+            }
+        }
         for w in &self.worlds {
             w.hash_into(h);
         }
@@ -426,6 +329,32 @@ fn local_markets<'a>(worlds: &'a [WorldEconomy], here: &[u16]) -> Vec<LocalMarke
                 needed: world.needed,
             }
         })
+        .collect()
+}
+
+/// Goods of the common tier (what bulk freighters carry), as a bitset.
+fn common_goods(content: &Content) -> u32 {
+    content
+        .economy
+        .goods
+        .values()
+        .enumerate()
+        .filter(|(_, g)| g.tier == "common")
+        .fold(0, |bits, (n, _)| bits | 1 << n)
+}
+
+fn neighbours(galaxy: &Galaxy) -> Vec<Vec<u16>> {
+    lanes_out(galaxy)
+        .iter()
+        .map(|l| l.iter().map(|(o, _)| *o).collect())
+        .collect()
+}
+
+/// Lanes out of each system: (other end, hours).
+fn lanes_out(galaxy: &Galaxy) -> Vec<Vec<(u16, u32)>> {
+    (0..galaxy.systems.len())
+        .filter_map(|s| u16::try_from(s).ok())
+        .map(|s| galaxy.lanes_of(s).collect())
         .collect()
 }
 

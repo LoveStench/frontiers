@@ -1,6 +1,7 @@
 use sim_data::Content;
 
-use super::trader::Sighting;
+use super::chart::Chart;
+use super::trader::{Cargo, LocalMarket, Outlook, Pilot, Place, Plan, Sighting};
 use super::world::daily;
 use super::*;
 use crate::config::GenConfig;
@@ -38,8 +39,14 @@ fn good(name: &str) -> usize {
 #[test]
 fn economy_new_places_about_400_traders_for_60_systems() {
     let (_, e) = setup(1);
-    assert_eq!(e.traders.len(), 402);
-    assert!(e.traders.iter().all(|t| !t.memory.is_empty()));
+    let npcs: Vec<&Trader> = e
+        .traders
+        .iter()
+        .filter(|t| t.pilot == Pilot::Planner)
+        .collect();
+    assert_eq!(npcs.len(), 402);
+    assert!(npcs.iter().all(|t| !t.memory.is_empty()));
+    assert_eq!(e.traders.len(), 403, "the NPCs plus the player");
 }
 
 #[test]
@@ -197,6 +204,7 @@ fn market_tuning() -> sim_data::economy::MarketTuning {
 
 fn trader(memory: Vec<Sighting>) -> Trader {
     Trader {
+        pilot: Pilot::Planner,
         bulk: false,
         place: Place::Docked {
             system: 0,
@@ -205,6 +213,8 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         hold: Vec::new(),
         credits: 100_000,
         memory,
+        memory_cap: 16,
+        chart: Chart::all(3),
         rng: RngStream::derive(1, key(99, 0)),
     }
 }

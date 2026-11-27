@@ -16,6 +16,7 @@ use crate::bubble::Bubble;
 use crate::combat::CombatCommand;
 use crate::config::{ConfigError, GenConfig};
 use crate::economy::Economy;
+use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
@@ -157,6 +158,21 @@ impl Sim {
         result
     }
 
+    /// Carries out a trade order for the player's trader, at the current
+    /// game hour (outside a bubble the clock rests on an hour boundary).
+    pub fn apply_trade(&mut self, order: Order) -> Result<(), OrderError> {
+        let player = self.economy.player.ok_or(OrderError::NotCommanded)?;
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        let result = self.economy.order(player, order, hour);
+        self.drain_economy_events();
+        result
+    }
+
+    fn drain_economy_events(&mut self) {
+        let events = std::mem::take(&mut self.economy.events);
+        self.log_all(events);
+    }
+
     /// Changes a side's combat orders.
     pub fn apply_combat(&mut self, side: usize, command: CombatCommand) -> Result<(), String> {
         let bubble = self.bubble.as_mut().ok_or("No ship is open.")?;
@@ -225,6 +241,7 @@ impl Sim {
     /// The hourly step (traders), and the daily step (worlds) at midnight.
     fn strategic_step(&mut self) {
         self.economy.step_hour(self.clock.0 / TICKS_PER_HOUR);
+        self.drain_economy_events();
         if self.clock.is_day_boundary() {
             self.economy.step_day();
         }
