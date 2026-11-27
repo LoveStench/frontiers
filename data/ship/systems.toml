@@ -117,3 +117,121 @@ damage = 22.0
 range_m = 2500.0
 accuracy_at_max = 0.6
 volley_heat_j = 120_000.0
+
+# --- Warship systems (Stage 8c placeholders for fleet classes) ---
+
+[reactor_mk2]
+category = "reactor"
+output_w = 16000.0
+heat_w = 3500.0
+post = "engineering"
+max_temp_k = 370.0
+
+[reactor_mk3]
+category = "reactor"
+output_w = 32000.0
+heat_w = 6500.0
+post = "engineering"
+max_temp_k = 380.0
+
+[radiator_mk2]
+category = "radiator"
+draw_w = 700.0
+priority = 1
+cooling_w = 9000.0
+
+[shield_mk2]
+category = "shield"
+draw_w = 3000.0
+priority = 2
+heat_w = 400.0
+shield_hp = 90.0
+shield_regen_per_s = 4.0
+
+[shield_mk3]
+category = "shield"
+draw_w = 6000.0
+priority = 2
+heat_w = 800.0
+shield_hp = 180.0
+shield_regen_per_s = 7.0
+
+[engine_mk2]
+category = "engine"
+draw_w = 3000.0
+priority = 2
+heat_w = 600.0
+thrust_m_s = 30.0
+turn_deg_s = 10.0
+
+[engine_mk3]
+category = "engine"
+draw_w = 5000.0
+priority = 2
+heat_w = 1000.0
+thrust_m_s = 20.0
+turn_deg_s = 6.0
+
+[mass_driver_m]
+category = "weapon"
+draw_w = 1400.0
+priority = 2
+heat_w = 200.0
+post = "gunnery"
+
+[mass_driver_m.weapon]
+family = "kinetic"
+charge_s = 8.0
+damage = 30.0
+penetration = 2
+ammo = 40
+range_m = 4000.0
+accuracy_at_max = 0.45
+volley_heat_j = 60_000.0
+
+[laser_m]
+category = "weapon"
+draw_w = 2500.0
+priority = 2
+heat_w = 500.0
+post = "gunnery"
+
+[laser_m.weapon]
+family = "energy"
+charge_s = 6.0
+damage = 40.0
+range_m = 3500.0
+accuracy_at_max = 0.55
+volley_heat_j = 220_000.0
+
+[rail_l]
+category = "weapon"
+draw_w = 3500.0
+priority = 2
+heat_w = 400.0
+post = "gunnery"
+
+[rail_l.weapon]
+family = "kinetic"
+charge_s = 12.0
+damage = 70.0
+penetration = 3
+ammo = 30
+range_m = 6000.0
+accuracy_at_max = 0.4
+volley_heat_j = 120_000.0
+
+[laser_l]
+category = "weapon"
+draw_w = 5000.0
+priority = 2
+heat_w = 900.0
+post = "gunnery"
+
+[laser_l.weapon]
+family = "energy"
+charge_s = 9.0
+damage = 85.0
+range_m = 5000.0
+accuracy_at_max = 0.5
+volley_heat_j = 400_000.0

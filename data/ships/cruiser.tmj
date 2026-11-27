@@ -1,0 +1,3007 @@
+{
+ "compressionlevel": -1,
+ "height": 15,
+ "width": 33,
+ "infinite": false,
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "tiledversion": "1.11.0",
+ "version": "1.10",
+ "type": "map",
+ "tilewidth": 32,
+ "tileheight": 32,
+ "nextlayerid": 7,
+ "nextobjectid": 81,
+ "properties": [
+  {
+   "name": "bow",
+   "type": "string",
+   "value": "west"
+  },
+  {
+   "name": "class",
+   "type": "string",
+   "value": "cruiser"
+  },
+  {
+   "name": "label",
+   "type": "string",
+   "value": "Cruiser"
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "source": "ship_tiles.tsj"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "tiles",
+   "type": "tilelayer",
+   "width": 33,
+   "height": 15,
+   "data": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 2,
+   "name": "rooms",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 1,
+     "name": "bridge",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 64,
+     "y": 64,
+     "width": 160,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "bridge"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Bridge"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "port_battery",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 256,
+     "y": 64,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "weapons"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Port battery"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "port_secondary",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 416,
+     "y": 64,
+     "width": 96,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "weapons"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Port secondary"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "quarters",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 544,
+     "y": 64,
+     "width": 192,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "quarters"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Quarters"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "life_support",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 768,
+     "y": 64,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "life_support"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Life support"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "engineering",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 64,
+     "y": 192,
+     "width": 224,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Engineering"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "shield_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 320,
+     "y": 192,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "shields"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Shields"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "drive_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 480,
+     "y": 192,
+     "width": 160,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "engines"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Drives"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "medbay",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 672,
+     "y": 192,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "medbay"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Medbay"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "crew_deck",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 832,
+     "y": 192,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "quarters"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Crew deck"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "starboard_battery",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 64,
+     "y": 320,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "weapons"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Starboard battery"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "starboard_secondary",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 224,
+     "y": 320,
+     "width": 96,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "weapons"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Starboard secondary"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "turret_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 352,
+     "y": 320,
+     "width": 96,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "weapons"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Turret"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "armory",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 480,
+     "y": 320,
+     "width": 128,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "armory"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Armory"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "cargo",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 640,
+     "y": 320,
+     "width": 192,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "cargo"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Cargo"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "airlock",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 864,
+     "y": 320,
+     "width": 64,
+     "height": 96,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "airlock"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Airlock"
+      },
+      {
+       "name": "zones",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 3,
+   "name": "doors",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 44,
+     "name": "door_bridge_port_battery",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 240.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "bridge"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "port_battery"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "door_port_battery_port_secondary",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 400.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "port_battery"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "port_secondary"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 46,
+     "name": "door_port_secondary_quarters",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 528.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "port_secondary"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "quarters"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "door_quarters_life_support",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 752.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "quarters"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "life_support"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 48,
+     "name": "door_engineering_shield_room",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 304.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "shield_room"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 49,
+     "name": "door_shield_room_drive_room",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 464.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "shield_room"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "drive_room"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "name": "door_drive_room_medbay",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 656.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "drive_room"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "medbay"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 51,
+     "name": "door_medbay_crew_deck",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 816.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "medbay"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "crew_deck"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "door_starboard_battery_starboard_secondary",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 208.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "starboard_battery"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "starboard_secondary"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 53,
+     "name": "door_starboard_secondary_turret_room",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 336.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "starboard_secondary"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "turret_room"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 54,
+     "name": "door_turret_room_armory",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 464.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "turret_room"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "armory"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 55,
+     "name": "door_armory_cargo",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 624.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "armory"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "cargo"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 56,
+     "name": "door_cargo_airlock",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 848.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "cargo"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "airlock"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 57,
+     "name": "door_bridge_engineering",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 176.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "bridge"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 58,
+     "name": "door_quarters_drive_room",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 560.0,
+     "y": 176.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "quarters"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "drive_room"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 59,
+     "name": "door_engineering_starboard_battery",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 144.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "starboard_battery"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 60,
+     "name": "door_engineering_starboard_secondary",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 272.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "starboard_secondary"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 61,
+     "name": "door_shield_room_turret_room",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 400.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "shield_room"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "turret_room"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 62,
+     "name": "door_drive_room_armory",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 560.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "drive_room"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "armory"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 63,
+     "name": "door_medbay_cargo",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 752.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "medbay"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "cargo"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 64,
+     "name": "door_crew_deck_airlock",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 912.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "crew_deck"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "airlock"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "door"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "open"
+      }
+     ]
+    },
+    {
+     "id": 65,
+     "name": "door_airlock_outer",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 944.0,
+     "y": 368.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "a",
+       "type": "string",
+       "value": "airlock"
+      },
+      {
+       "name": "b",
+       "type": "string",
+       "value": "space"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "airlock"
+      },
+      {
+       "name": "state",
+       "type": "string",
+       "value": "closed"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 4,
+   "name": "systems",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 2,
+     "name": "helm",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 80.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "helm_console"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "bridge"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "fore_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 144.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "rail_l"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "bridge"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_fore_gun"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "port_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 272.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "laser_l"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "port_battery"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_port_gun"
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "port_light",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 432.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "mass_driver_m"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "port_secondary"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_port_light"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "quarters_sys",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 560.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "quarters_systems"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "quarters"
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "electrolyser",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 784.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "electrolyser_mk1"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "life_support"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "scrubber",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 848.0,
+     "y": 80.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "scrubber_mk1"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "life_support"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "vents",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 784.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "vents_mk1"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "life_support"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "reactor",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 80.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "reactor_mk3"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "battery",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 144.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "battery_mk1"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "battery_b",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 208.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "battery_mk1"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "radiator",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 272.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "radiator_mk2"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "radiator_b",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 112.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "radiator_mk2"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "radiator_c",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "radiator_mk2"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "engineering"
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "shield_gen",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 336.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "shield_mk3"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "shield_room"
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "engines",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 496.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "engine_mk3"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "drive_room"
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "crew_sys",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 848.0,
+     "y": 208.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "quarters_systems"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "crew_deck"
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "starboard_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 80.0,
+     "y": 336.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "laser_l"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "starboard_battery"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_starboard_gun"
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "starboard_light",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 240.0,
+     "y": 336.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "mass_driver_m"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "starboard_secondary"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_starboard_light"
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "name": "aft_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 368.0,
+     "y": 336.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "laser_s"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "turret_room"
+      },
+      {
+       "name": "hardpoint",
+       "type": "string",
+       "value": "hardpoint_aft_gun"
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "cargo_climate",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 656.0,
+     "y": 336.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "cargo_climate"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "cargo"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 5,
+   "name": "conduits",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 66,
+     "name": "conduit_bridge",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -32.0,
+       "y": -128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "bridge"
+      }
+     ]
+    },
+    {
+     "id": 67,
+     "name": "conduit_port_battery",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 144.0,
+       "y": -128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "port_battery"
+      }
+     ]
+    },
+    {
+     "id": 68,
+     "name": "conduit_port_secondary",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 288.0,
+       "y": -128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "port_secondary"
+      }
+     ]
+    },
+    {
+     "id": 69,
+     "name": "conduit_quarters",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 464.0,
+       "y": -128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "quarters"
+      }
+     ]
+    },
+    {
+     "id": 70,
+     "name": "conduit_life_support",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 656.0,
+       "y": -128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "life_support"
+      }
+     ]
+    },
+    {
+     "id": 71,
+     "name": "conduit_shield_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 208.0,
+       "y": 0.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "shield_room"
+      }
+     ]
+    },
+    {
+     "id": 72,
+     "name": "conduit_drive_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 384.0,
+       "y": 0.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "drive_room"
+      }
+     ]
+    },
+    {
+     "id": 73,
+     "name": "conduit_medbay",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 560.0,
+       "y": 0.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "medbay"
+      }
+     ]
+    },
+    {
+     "id": 74,
+     "name": "conduit_crew_deck",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 720.0,
+       "y": 0.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "crew_deck"
+      }
+     ]
+    },
+    {
+     "id": 75,
+     "name": "conduit_starboard_battery",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -48.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "starboard_battery"
+      }
+     ]
+    },
+    {
+     "id": 76,
+     "name": "conduit_starboard_secondary",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 96.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "starboard_secondary"
+      }
+     ]
+    },
+    {
+     "id": 77,
+     "name": "conduit_turret_room",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 224.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "turret_room"
+      }
+     ]
+    },
+    {
+     "id": 78,
+     "name": "conduit_armory",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 368.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "armory"
+      }
+     ]
+    },
+    {
+     "id": 79,
+     "name": "conduit_cargo",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 560.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "cargo"
+      }
+     ]
+    },
+    {
+     "id": 80,
+     "name": "conduit_airlock",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 176.0,
+     "y": 240.0,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 720.0,
+       "y": 128.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "from",
+       "type": "string",
+       "value": "engineering"
+      },
+      {
+       "name": "to",
+       "type": "string",
+       "value": "airlock"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 6,
+   "name": "hardpoints",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 3,
+     "name": "hardpoint_fore_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 48.0,
+     "y": 112.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "forward"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "bridge"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "large"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "hardpoint_port_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 320.0,
+     "y": 48.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "broadside"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "port_battery"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "large"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "hardpoint_port_light",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 464.0,
+     "y": 48.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "broadside"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "port_secondary"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "medium"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "hardpoint_starboard_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 128.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "broadside"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "starboard_battery"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "large"
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "hardpoint_starboard_light",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 272.0,
+     "y": 304.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "broadside"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "starboard_secondary"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "medium"
+      }
+     ]
+    },
+    {
+     "id": 38,
+     "name": "hardpoint_aft_gun",
+     "type": "",
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "x": 400.0,
+     "y": 432.0,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "arc",
+       "type": "string",
+       "value": "turret"
+      },
+      {
+       "name": "room",
+       "type": "string",
+       "value": "turret_room"
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "value": "small"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  }
+ ]
+}
