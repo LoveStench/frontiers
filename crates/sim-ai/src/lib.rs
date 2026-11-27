@@ -4,6 +4,7 @@
 
 pub mod faction;
 pub mod navy;
+pub mod pirate;
 pub mod trader;
 pub mod war;
 

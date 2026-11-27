@@ -83,6 +83,10 @@ pub struct Economy {
     /// the sim hands their news to any faction hub there.
     #[serde(skip)]
     pub(crate) arrivals: Vec<(usize, u16)>,
+    /// Traders that set out along a lane this hour, with the system they
+    /// left (pirates there may raid them).
+    #[serde(skip)]
+    pub(crate) departures: Vec<(usize, u16)>,
     /// Work out the hour's plans on several threads. Results are identical
     /// either way (plans read only start-of-phase state); the headless
     /// sweep leaves it off because it already runs a sim per core.
@@ -120,6 +124,7 @@ impl Economy {
             player_memory: e.tuning.player.memory,
             events: Vec::new(),
             arrivals: Vec::new(),
+            departures: Vec::new(),
             parallel: false,
         };
         let bases = economy.bases.clone();
@@ -145,6 +150,7 @@ impl Economy {
                 credits: u64::from(self.trading.start_credits),
                 memory: Vec::new(),
                 memory_cap: self.trading.memory,
+                avoid: Vec::new(),
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
             };
@@ -179,6 +185,7 @@ impl Economy {
     /// order; those reaching the end of their route dock (and planners sell).
     pub(crate) fn step_moves(&mut self, hour: u64) {
         self.arrivals.clear();
+        self.departures.clear();
         for i in 0..self.traders.len() {
             if let Place::Travelling {
                 to, arrive, rest, ..
@@ -205,6 +212,7 @@ impl Economy {
         let next = rest.remove(0);
         let rest = std::mem::take(rest);
         let hours = self.lane_hours(at, next);
+        self.departures.push((i, at));
         let t = &mut self.traders[i];
         t.chart.add(at);
         t.place = Place::Travelling {
@@ -298,6 +306,12 @@ impl Economy {
     }
 
     /// The system of every world, by world index (public geography).
+    #[must_use]
+    pub fn system_count(&self) -> usize {
+        self.system_worlds.len()
+    }
+
+    /// Each world's system, by world index.
     #[must_use]
     pub fn world_systems(&self) -> &[u16] {
         &self.world_system

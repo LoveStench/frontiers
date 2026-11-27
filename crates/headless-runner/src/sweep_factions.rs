@@ -9,6 +9,9 @@ use sim_core::factions::INDEPENDENT;
 /// At most this % of seeds may see a major fall (hold no worlds at the end;
 /// defeat is in the design, its fates come in 8d).
 pub const FALLEN_MAX_PCT: u64 = 15;
+/// Pirates must not take over trade: raids per trade ship per year, in
+/// tenths, at most this (about 1-2% of laden departures).
+pub const RAIDS_MAX_X10: u64 = 50;
 /// No faction may hold more than this % of all worlds at the end.
 pub const LARGEST_MAX_PCT: u64 = 60;
 /// At least this % of worlds stay independent.
@@ -42,6 +45,7 @@ const SIGNED: u64 = 45;
 const LAPSED: u64 = 47;
 const BROKEN: u64 = 48;
 const SUCCEEDED: u64 = 49;
+const RAIDED: u64 = 56;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FactionRow {
@@ -64,6 +68,13 @@ pub struct FactionRow {
     /// War goods' prices on days at war, % of their prices on days at
     /// peace (0 if the seed saw no war or no peace).
     pub war_price_pct: u64,
+    /// Trade ships raided by pirates over the run, and per trade ship per
+    /// year in tenths.
+    pub raids: u64,
+    pub raid_rate_x10: u64,
+    /// Pirate cells and ships at the end.
+    pub pirate_cells: u64,
+    pub pirate_ships: u64,
 }
 
 /// Watches a run day by day for war: how long wars last and what war
@@ -151,11 +162,15 @@ impl FactionRow {
             ships_lost: count(sim, SHIPS_LOST),
             longest_war_days: watch.longest,
             war_price_pct: watch.price_pct(),
+            raids: count(sim, RAIDED),
+            raid_rate_x10: raid_rate_x10(sim),
+            pirate_cells: sim.pirates().cells.len() as u64,
+            pirate_ships: u64::from(sim.pirates().ships()),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to war_price_pct).
+    /// order of its header (largest_faction_pct to pirate_ships).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -172,6 +187,10 @@ impl FactionRow {
             self.ships_lost,
             u64::from(self.longest_war_days),
             self.war_price_pct,
+            self.raids,
+            self.raid_rate_x10,
+            self.pirate_cells,
+            self.pirate_ships,
         ]
         .iter()
         .map(u64::to_string)
@@ -198,8 +217,28 @@ impl FactionRow {
         if self.signed < PACTS_MIN {
             out.push("no pacts signed".to_owned());
         }
+        if self.pirate_cells == 0 {
+            out.push("pirates died out".to_owned());
+        }
+        if self.raid_rate_x10 > RAIDS_MAX_X10 {
+            out.push(format!(
+                "pirates raid each trade ship {}.{} times a year (most {}.{})",
+                self.raid_rate_x10 / 10,
+                self.raid_rate_x10 % 10,
+                RAIDS_MAX_X10 / 10,
+                RAIDS_MAX_X10 % 10
+            ));
+        }
         out
     }
+}
+
+/// Raids per trade ship per year so far, in tenths.
+fn raid_rate_x10(sim: &Sim) -> u64 {
+    let ship_years = sim.economy().traders.len() as u64 * u64::from(sim.economy().day) / 365;
+    (count(sim, RAIDED) * 10)
+        .checked_div(ship_years)
+        .unwrap_or(0)
 }
 
 /// Events of kind `code` over the whole run (compacted and recent).
@@ -231,6 +270,7 @@ mod tests {
             smallest_worlds: 10,
             independent_pct: 20,
             signed: 2,
+            pirate_cells: 3,
             ..FactionRow::default()
         }
     }
@@ -246,9 +286,20 @@ mod tests {
             largest_pct: LARGEST_MAX_PCT + 1,
             independent_pct: INDEPENDENT_MIN_PCT - 1,
             signed: 0,
+            pirate_cells: 0,
+            raid_rate_x10: RAIDS_MAX_X10 + 1,
             ..row()
         };
-        assert_eq!(r.failures().len(), 3);
+        assert_eq!(r.failures().len(), 5);
+    }
+
+    #[test]
+    fn failures_raid_rate_at_limit_passes() {
+        let r = FactionRow {
+            raid_rate_x10: RAIDS_MAX_X10,
+            ..row()
+        };
+        assert!(r.failures().is_empty(), "{:?}", r.failures());
     }
 
     #[test]

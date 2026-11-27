@@ -45,6 +45,25 @@ pub struct FleetsContent {
     pub classes: BTreeMap<String, ClassDef>,
     #[serde(rename = "fleets")]
     pub tuning: FleetTuning,
+    pub pirates: PirateTuning,
+}
+
+/// Innate pirate cells: havens, raiding, fencing and upkeep.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PirateTuning {
+    pub cells: u32,
+    pub start_ships: u32,
+    /// The class pirate ships are (a key in `classes`).
+    pub class: String,
+    pub raid_reach_hours: u32,
+    pub stay_days: u32,
+    pub raid_chance_pct: u32,
+    pub raid_take_pct: u32,
+    pub fence_pct: u32,
+    pub upkeep_per_ship: u64,
+    pub respawn_days: u32,
+    pub avoid_days: u32,
 }
 
 /// Parses and checks `fleets.toml` (numbers only; names are checked later).
@@ -84,7 +103,25 @@ pub fn parse(file: &str, text: &str, errors: &mut Errors) -> Option<FleetsConten
     if positive.contains(&0) {
         errors.push(file, "[fleets] values must all be above 0");
     }
+    check_pirates(file, &f, errors);
     Some(f)
+}
+
+/// The pirate class exists and percentages run 0-100.
+fn check_pirates(file: &str, f: &FleetsContent, errors: &mut Errors) {
+    let p = &f.pirates;
+    if !f.classes.contains_key(&p.class) {
+        errors.push(
+            file,
+            format!("[pirates] class `{}` is not a class", p.class),
+        );
+    }
+    if [p.raid_chance_pct, p.raid_take_pct, p.fence_pct]
+        .iter()
+        .any(|v| *v > 100)
+    {
+        errors.push(file, "[pirates] percentages run 0-100");
+    }
 }
 
 /// Every class's scenario and goods exist.
@@ -141,6 +178,22 @@ mod tests {
     fn fleets_zero_tuning_is_error() {
         let text = FLEETS.replace("ships_max = 6", "ships_max = 0");
         assert!(messages(&text).iter().any(|m| m.contains("[fleets]")));
+    }
+
+    #[test]
+    fn pirates_unknown_class_is_error() {
+        let text = FLEETS.replace("class = \"corvette\"", "class = \"galleon\"");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("class `galleon`"))
+        );
+    }
+
+    #[test]
+    fn pirates_percentage_over_100_is_error() {
+        let text = FLEETS.replace("raid_take_pct = 50", "raid_take_pct = 150");
+        assert!(messages(&text).iter().any(|m| m.contains("percentages")));
     }
 
     #[test]

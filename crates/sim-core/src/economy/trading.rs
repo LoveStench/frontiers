@@ -272,6 +272,7 @@ impl Economy {
         let Some((&to, rest)) = path.split_first() else {
             return;
         };
+        self.departures.push((i, from));
         self.traders[i].place = Place::Travelling {
             from,
             to,

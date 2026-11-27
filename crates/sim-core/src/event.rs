@@ -244,6 +244,23 @@ pub enum EventKind {
         lost_a: u8,
         lost_b: u8,
     },
+    /// Pirate cell `cell` formed with its haven on world `haven`.
+    PirateCellFormed {
+        cell: u16,
+        haven: u16,
+    },
+    /// Pirate cell `cell` raided trader `trader` leaving `system`, taking
+    /// loot worth `value` at its haven.
+    TraderRaided {
+        cell: u16,
+        trader: u32,
+        system: u16,
+        value: u64,
+    },
+    /// Pirate cell `cell` lost its last ship.
+    PirateCellGone {
+        cell: u16,
+    },
 }
 
 impl EventKind {
@@ -351,7 +368,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 44..=54: faction, fleet and war events.
+    /// Codes 44..=54: faction, fleet and war events (then pirates).
     fn faction_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         let pair = |a: u8, b: u8| u64::from(a) << 8 | u64::from(b);
@@ -390,6 +407,26 @@ impl EventKind {
                 u64::from(system) << 16 | pair(a, b),
                 pair(lost_a, lost_b),
             ),
+            _ => return self.pirate_fields(),
+        })
+    }
+
+    /// Codes 55..=57: pirate events.
+    fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::PirateCellFormed { cell, haven } => (55, cell.into(), haven.into()),
+            E::TraderRaided {
+                cell,
+                trader,
+                system,
+                value,
+            } => (
+                56,
+                u64::from(cell) << 48 | u64::from(system) << 32 | u64::from(trader),
+                value,
+            ),
+            E::PirateCellGone { cell } => (57, cell.into(), 0),
             _ => return None,
         })
     }

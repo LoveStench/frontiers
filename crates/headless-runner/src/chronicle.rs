@@ -25,6 +25,7 @@ pub fn chronicle(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
     print_decades(&sim.history().decades);
     print_beliefs(&sim);
     print_factions(&sim);
+    print_pirates(&sim);
     let bytes = save::encode(&sim, build).map_err(|e| e.to_string())?.len();
     println!(
         "\nsave   {} KB ({} of {} events held in full detail)",
@@ -241,8 +242,47 @@ fn war_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
                 name(b)
             )
         }
+        _ => return pirate_headline(kind, sim),
+    })
+}
+
+/// Headlines about pirate cells forming and falling (raids are too many).
+fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    Some(match *kind {
+        EventKind::PirateCellFormed { cell, haven } => {
+            format!(
+                "Pirate cell {cell} makes its haven at {}.",
+                world_name(sim, haven)
+            )
+        }
+        EventKind::PirateCellGone { cell } => format!("Pirate cell {cell} loses its last ship."),
         _ => return None,
     })
+}
+
+/// A world's name, with its system ("?" if unknown).
+fn world_name(sim: &Sim, world: u16) -> String {
+    let g = sim.galaxy();
+    g.worlds.get(usize::from(world)).map_or_else(
+        || "?".to_owned(),
+        |w| format!("{} ({})", w.name, g.systems[usize::from(w.system)].name),
+    )
+}
+
+/// Each pirate cell: its haven, where it lies in wait, ships and purse.
+fn print_pirates(sim: &Sim) {
+    let p = sim.pirates();
+    println!("\nPirates ({} ships):", p.ships());
+    for c in &p.cells {
+        println!(
+            "  cell {}: haven {}, waiting at {}, {} ships, {} credits",
+            c.id,
+            world_name(sim, c.haven),
+            sim.galaxy().systems[usize::from(c.system)].name,
+            c.ships,
+            c.credits
+        );
+    }
 }
 
 /// One line per fleet of faction `owner`: its ships and where it stands.

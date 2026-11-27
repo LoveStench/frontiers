@@ -25,6 +25,7 @@ use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::history::History;
+use crate::pirates::Pirates;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
 use crate::war::{self, Wars};
@@ -49,6 +50,8 @@ pub struct Sim {
     /// Every faction's fleets and the ships being built.
     military: Military,
     wars: Wars,
+    /// Pirate cells and their havens.
+    pirates: Pirates,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -67,6 +70,7 @@ impl Sim {
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
         let cores = factions::cores(&galaxy, &factions);
+        let pirates = Pirates::new(content, config.seed, economy.bases());
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -86,6 +90,7 @@ impl Sim {
             faction_tuning: content.faction_tuning,
             military: Military::new(content, config.seed),
             wars: Wars::default(),
+            pirates,
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -288,6 +293,7 @@ impl Sim {
         self.economy.step_hour(hour);
         self.military.move_hour(&self.economy, hour);
         self.battles();
+        self.raids();
         self.deliver_news();
         self.drain_economy_events();
         if self.clock.is_day_boundary() {
@@ -299,6 +305,7 @@ impl Sim {
             self.watch_hubs();
             self.faction_day();
             self.military_day();
+            self.pirate_day();
             self.compact_history();
         }
     }
@@ -349,6 +356,27 @@ impl Sim {
                     .strength_of(u8::try_from(f).unwrap_or(u8::MAX))
             })
             .collect()
+    }
+
+    /// The hour's pirate raids (on the hour's departures, then cleared).
+    fn raids(&mut self) {
+        let mut events = Vec::new();
+        self.pirates.raid_hour(&mut self.economy, &mut events);
+        self.economy.departures.clear();
+        self.log_all(events);
+    }
+
+    /// The pirates' day: cells form, pay, grow or starve, and move on.
+    fn pirate_day(&mut self) {
+        let mut events = Vec::new();
+        self.pirates.day(&self.economy, &self.control, &mut events);
+        self.log_all(events);
+    }
+
+    /// Pirate cells and their havens.
+    #[must_use]
+    pub fn pirates(&self) -> &Pirates {
+        &self.pirates
     }
 
     /// The hour's battles between fleets of factions at war.
@@ -509,6 +537,7 @@ impl Sim {
         }
         self.military.hash_into(&mut h);
         self.wars.hash_into(&mut h);
+        self.pirates.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {

@@ -49,3 +49,32 @@ starve_days = 14
 # A fleet resupplies at a world its owner controls within this many hours
 # along lanes no enemy fleet sits on.
 supply_reach_hours = 72
+
+[pirates]
+# Innate pirate cells at the start (§7b pirates; Stage 8c basics), each
+# with a haven on an independent world in unclaimed space and this many
+# ships of `class`.
+cells = 3
+start_ships = 2
+class = "corvette"
+# Systems within this many hours of its haven a cell may raid; it lies in
+# wait in one of them (picked at random) for `stay_days`, then moves on.
+raid_reach_hours = 60
+stay_days = 7
+# A trade ship leaving a system where pirates lie in wait (setting out or
+# passing through) is raided with this chance (%), losing this % of each
+# lot it carries; the cell fences the loot at its haven (it goes on that
+# market) for this % of its value there.
+raid_chance_pct = 10
+raid_take_pct = 50
+fence_pct = 50
+# A pirate ship costs this many credits a day (food, fuel and crew bought
+# quietly); a cell that cannot pay loses a ship every `fleets.starve_days`.
+# A cell starts with one ship's price (its class's build goods at base
+# prices); with more than twice that to spare it buys another ship, up to
+# `fleets.ships_max`. A cell with no ships is gone.
+upkeep_per_ship = 150
+# While fewer than `cells` remain, a new cell forms this many days apart.
+respawn_days = 1095
+# A trade ship avoids a system for this many days after being raided there.
+avoid_days = 90

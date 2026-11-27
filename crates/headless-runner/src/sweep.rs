@@ -146,6 +146,12 @@ fn factions_line(runs: &[SeedRun]) -> String {
         show(stats(|f| f.ships_lost)),
         show(stats(|f| u64::from(f.longest_war_days))),
         show(stats(|f| f.war_price_pct)),
+    ) + &format!(
+        "\npirates  (min/median/max) raids {}, per trade ship-year x10 {}, cells at end {}, ships at end {}",
+        show(stats(|f| f.raids)),
+        show(stats(|f| f.raid_rate_x10)),
+        show(stats(|f| f.pirate_cells)),
+        show(stats(|f| f.pirate_ships)),
     )
 }
 
@@ -311,7 +317,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
-         war_price_pct,millis,failures\n",
+         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,millis,failures\n",
     );
     for r in runs {
         for y in &r.years {
@@ -466,6 +472,7 @@ mod tests {
             smallest_worlds: 10,
             independent_pct: 20,
             signed: 2,
+            pirate_cells: 3,
             ..FactionRow::default()
         }
     }

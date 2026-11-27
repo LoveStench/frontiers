@@ -47,6 +47,9 @@ pub struct Me<'a> {
     pub cargo: Option<Cargo>,
     /// Its sightings, oldest first.
     pub memory: &'a [Sighting],
+    /// Systems it steers clear of until a day (raided there): (system,
+    /// until day).
+    pub avoid: &'a [(u16, u32)],
 }
 
 /// The best trade found so far: (score, plan).
@@ -276,11 +279,18 @@ impl Me<'_> {
         let mut out = Vec::with_capacity(self.memory.len());
         for s in self.memory.iter().filter(|s| s.system != o.here) {
             let hours = o.routes.hours(o.here, s.system);
-            if hours != NO_ROUTE {
+            if hours != NO_ROUTE && !self.avoids(s.system, o.day) {
                 out.push(View::of(s, hours, o, goods));
             }
         }
         out
+    }
+
+    /// Whether it steers clear of `system` on `day`.
+    fn avoids(&self, system: u16, day: u32) -> bool {
+        self.avoid
+            .iter()
+            .any(|&(s, until)| s == system && until > day)
     }
 
     /// Goods some market here has surplus of and this ship may carry, as a
