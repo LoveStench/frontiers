@@ -43,3 +43,6 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 6 | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 415 s | ≤10 min for 100 × 100 years (§16) | OVER for 100 years (projected ~14 min); info |
 | 2026-11-27 | 6 | Galaxy tab with markets and trade ships, x10 (debug extension) | 5.8 ms mean, 5.9 ms p95 | 16.6 ms (p95) | OK |
 | 2026-11-27 | 6 | Ship / Combat / Boarding tabs re-run after Stage 6 (debug extension) | p95 2.5 / 2.4 / 3.3 ms | 16.6 ms (p95) | OK |
+| 2026-11-27 | 6+ | Whole sim after the planner speed-up (`perf/trader-planning`), 5 years | 20,650 hours/s (48 µs/hour) | 14,600 × 1.3 = 18,980 hours/s | OK (about 9% headroom; parallel planning held in reserve) |
+| 2026-11-27 | 6+ | Economy split after the speed-up, 1 year | traders 50 µs/hour, worlds 81 µs/day | — | info |
+| 2026-11-27 | 6+ | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 249 s | ≤10 min for 100 × 100 years (§16) | OK (projected ~8.3 min for 100 years) |

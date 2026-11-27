@@ -121,7 +121,7 @@ Why this size:
 ### 5b-3. Economy simulation (Stage 6) [DECIDED]
 All of it is integers and data in `data/economy/`; `headless-runner sweep` checks it over many seeds.
 
-**Goods:** the 19 core goods from the list above. Exotic and illicit goods arrive with the factions that make them.
+**Goods:** the 19 core goods from the list above. Content may define at most 32 (the sim keeps per-good flags in a 32-bit set; lint enforces it). Exotic and illicit goods arrive with the factions that make them.
 
 **Worlds**
 - **Population** is drawn from a range set by the world's type.
@@ -156,7 +156,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 
 **Result:** 100 of 100 seeds pass.
 
-**Cost:** about 72 µs per game hour for the whole economy. On the throttled profile the sim reaches 14,869 hours/s against the 14,600 budget, which passes but without the 1.3× reference-CPU margin (see `docs/performance.md`).
+**Cost:** about 50 µs per game hour for the whole economy after the planner was tightened (views only for goods a search can use, no per-market allocations). On the throttled profile the sim reaches about 20,650 hours/s, above the 14,600 budget with the 1.3× reference-CPU margin (18,980); see `docs/performance.md`. Parallel planning is not needed yet; it stays the next step if later stages push the cost back over.
 ## 5c. Reputation, alignment & news [DECIDED unless tagged]
 
 ### Pipeline
@@ -645,6 +645,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 49 — Goods capped at 32 by lint (§5b-3); economy cost updated after the planner speed-up, which brings the sim inside the reference-CPU margin without parallel planning.
 - Draft 48 — Stage 6 economy pinned (§5b-3): integer markets with a need ceiling, worlds sell only surplus, production and population rules, about 400 traders (half bulk freighters) planning from their own sightings with arrival estimates and fetch runs, starting gaps and the supply rule, sweep criteria.
 - Draft 47 — Stage 5 galaxy generator pinned (§14b): seed shape (60–120 systems, 5–6 regions), region roles, corridors through no-man's-land, measured chokepoints, world and water placement, the rule checks and rerolls.
 - Draft 46 — Stage 4 boarding rules pinned (§9b): officer kit and suit, hitscan shots that can cut conduits, doors locking without power, enemy behaviour and the engineer, surrender on the captain's death.
