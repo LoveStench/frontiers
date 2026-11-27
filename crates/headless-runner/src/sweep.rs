@@ -16,6 +16,7 @@ use sim_core::{GenConfig, Sim};
 use sim_data::Content;
 
 use crate::args::HistoryArgs;
+use crate::sweep_factions::FactionRow;
 
 pub const YEARS_CSV: &str = "out/sweep_years.csv";
 pub const SEEDS_CSV: &str = "out/sweep_seeds.csv";
@@ -60,6 +61,8 @@ pub struct SeedRun {
     /// per mille of all world-days, and the worst single world's share.
     pub hungry_permille: u64,
     pub worst_world_hungry_permille: u64,
+    /// Faction outcomes at the end (Stage 8b).
+    pub factions: FactionRow,
     pub millis: u128,
 }
 
@@ -89,6 +92,7 @@ impl SeedRun {
                 self.worst_world_hungry_permille
             ));
         }
+        out.extend(self.factions.failures());
         out
     }
 }
@@ -109,6 +113,32 @@ pub fn galaxy_failures(runs: &[SeedRun]) -> Vec<String> {
         ));
     }
     out
+}
+
+/// Medians and extremes of the faction outcomes, as one line.
+fn factions_line(runs: &[SeedRun]) -> String {
+    let stats = |f: fn(&FactionRow) -> u64| {
+        let mut v: Vec<u64> = runs.iter().map(|r| f(&r.factions)).collect();
+        v.sort_unstable();
+        let mid = v.get(v.len() / 2).copied().unwrap_or(0);
+        (
+            v.first().copied().unwrap_or(0),
+            mid,
+            v.last().copied().unwrap_or(0),
+        )
+    };
+    let show = |(lo, mid, hi): (u64, u64, u64)| format!("{lo}/{mid}/{hi}");
+    format!(
+        "factions (min/median/max) largest {}%, smallest {} worlds, independent {}%, changed hands {}, pacts signed {}, lapsed {}, broken {}, successions {}",
+        show(stats(|f| f.largest_pct)),
+        show(stats(|f| f.smallest_worlds)),
+        show(stats(|f| f.independent_pct)),
+        show(stats(|f| f.changed_hands)),
+        show(stats(|f| f.signed)),
+        show(stats(|f| f.lapsed)),
+        show(stats(|f| f.broken)),
+        show(stats(|f| f.successions)),
+    )
 }
 
 /// The median seed's (world-days hungry, worst world) per mille.
@@ -171,6 +201,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
         later_shortages: 0,
         hungry_permille: 0,
         worst_world_hungry_permille: 0,
+        factions: FactionRow::default(),
         millis: 0,
     };
     let Ok(mut sim) = Sim::new(GenConfig::with_seed(seed), content) else {
@@ -191,6 +222,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
     run.lowest_trade_pct = lowest_trade_pct(&daily);
     let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
     (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
+    run.factions = FactionRow::of(&sim);
     run.millis = start.elapsed().as_millis();
     run
 }
@@ -261,7 +293,9 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
     let mut years =
         String::from("seed,year,trade_per_day,shortage_worlds,shortages_started,people\n");
     let mut seeds = String::from(
-        "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,millis,failures\n",
+        "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
+         largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
+         pacts_lapsed,pacts_broken,successions,millis,failures\n",
     );
     for r in runs {
         for y in &r.years {
@@ -274,13 +308,21 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         let failures = r.failures();
         let _ = writeln!(
             seeds,
-            "{},{},{},{},{},{},{},\"{}\"",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},\"{}\"",
             r.seed,
             failures.is_empty(),
             r.lowest_trade_pct,
             r.later_shortages,
             r.hungry_permille,
             r.worst_world_hungry_permille,
+            r.factions.largest_pct,
+            r.factions.smallest_worlds,
+            r.factions.independent_pct,
+            r.factions.changed_hands,
+            r.factions.signed,
+            r.factions.lapsed,
+            r.factions.broken,
+            r.factions.successions,
             r.millis,
             failures.join("; ")
         );
@@ -314,6 +356,7 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
         mid(&worst),
         top(&worst)
     );
+    println!("{}", factions_line(runs));
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
     if let Some(r) = failing.first() {
         return Err(format!(
@@ -387,6 +430,7 @@ mod tests {
             later_shortages: 0,
             hungry_permille: 0,
             worst_world_hungry_permille: 0,
+            factions: healthy(),
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
@@ -401,7 +445,19 @@ mod tests {
             later_shortages: 1,
             hungry_permille: hungry,
             worst_world_hungry_permille: worst,
+            factions: healthy(),
             millis: 0,
+        }
+    }
+
+    /// Faction outcomes that pass every criterion.
+    fn healthy() -> FactionRow {
+        FactionRow {
+            largest_pct: 40,
+            smallest_worlds: 10,
+            independent_pct: 20,
+            signed: 2,
+            ..FactionRow::default()
         }
     }
 

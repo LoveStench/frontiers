@@ -10,6 +10,8 @@ fn seen(world: u16, day: u32, short: u32) -> Sighting {
         needed: 0,
         people: 1000,
         short,
+        met_pct: 100,
+        influence: Vec::new(),
     }
 }
 

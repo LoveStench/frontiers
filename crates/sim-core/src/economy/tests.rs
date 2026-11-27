@@ -166,6 +166,8 @@ impl Owned {
             needed: 0,
             people: 1000,
             short: 0,
+            met_pct: 100,
+            influence: &[],
         }
     }
 }
@@ -192,6 +194,8 @@ fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
         needed: 0,
         people: 1000,
         short: 0,
+        met_pct: 100,
+        influence: Vec::new(),
     }
 }
 

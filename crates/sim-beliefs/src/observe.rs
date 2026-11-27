@@ -23,6 +23,12 @@ pub struct Sighting {
     pub people: u64,
     /// Goods it was short of, as a bitset (news, §5c).
     pub short: u32,
+    /// How well its needs were met, % (visible: empty shelves, idle
+    /// works, hungry people).
+    pub met_pct: u32,
+    /// Each faction's influence there (by faction index), as anyone
+    /// visiting sees it (flags, officials, garrisons; §7b territory).
+    pub influence: Vec<u16>,
 }
 
 /// One lot in a trader's own hold.
@@ -54,6 +60,10 @@ pub struct LocalMarket<'a> {
     pub people: u64,
     /// Goods it is short of, as a bitset.
     pub short: u32,
+    /// How well its needs were met yesterday, %.
+    pub met_pct: u32,
+    /// Each faction's influence there, by faction index.
+    pub influence: &'a [u16],
 }
 
 impl LocalMarket<'_> {
@@ -72,23 +82,29 @@ impl LocalMarket<'_> {
 }
 
 /// Remembers today's markets at `here` in `memory`, keeping the newest
-/// `cap` sightings. A newer sighting of a world replaces the old one (whose
-/// buffers it reuses) and goes last, since memory order breaks ties in
-/// planning.
+/// `cap` sightings. A newer sighting of a world replaces the old one and
+/// goes last, since memory order breaks ties in planning; a world new to a
+/// full memory pushes out the oldest sighting (the first on a tie). Either
+/// way the sighting it replaces lends it its buffers.
 pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalMarket], cap: u32) {
+    let keep = usize::try_from(cap).unwrap_or(usize::MAX);
     for m in local {
-        let (mut stock, mut target) = match memory.iter().position(|s| s.world == m.world) {
-            Some(i) => {
-                let old = memory.remove(i);
-                (old.stock, old.target)
-            }
-            None => (Vec::new(), Vec::new()),
+        let replaced = match memory.iter().position(|s| s.world == m.world) {
+            Some(i) => Some(memory.remove(i)),
+            None if keep > 0 && memory.len() >= keep => oldest(memory).map(|i| memory.remove(i)),
+            None => None,
         };
+        let (mut stock, mut target, mut influence) = replaced.map_or_else(
+            || (Vec::new(), Vec::new(), Vec::new()),
+            |old| (old.stock, old.target, old.influence),
+        );
         let small = |v: &u64| u32::try_from(*v).unwrap_or(u32::MAX);
         stock.clear();
         stock.extend(m.stock.iter().map(small));
         target.clear();
         target.extend(m.target.iter().map(small));
+        influence.clear();
+        influence.extend_from_slice(m.influence);
         memory.push(Sighting {
             world: m.world,
             system: here,
@@ -98,14 +114,35 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
             needed: m.needed,
             people: m.people,
             short: m.short,
+            met_pct: m.met_pct,
+            influence,
         });
     }
-    let keep = usize::try_from(cap).unwrap_or(usize::MAX);
     while memory.len() > keep {
-        let oldest = (0..memory.len()).min_by_key(|&i| memory[i].day);
-        if let Some(i) = oldest {
+        if let Some(i) = oldest(memory) {
             memory.remove(i);
         }
+    }
+}
+
+/// The oldest sighting in `memory` (the first on a tie).
+fn oldest(memory: &[Sighting]) -> Option<usize> {
+    (0..memory.len()).min_by_key(|&i| memory[i].day)
+}
+
+impl Sighting {
+    /// Becomes a copy of `other`, reusing its own buffers.
+    pub fn copy_from(&mut self, other: &Self) {
+        self.world = other.world;
+        self.system = other.system;
+        self.day = other.day;
+        self.stock.clone_from(&other.stock);
+        self.target.clone_from(&other.target);
+        self.needed = other.needed;
+        self.people = other.people;
+        self.short = other.short;
+        self.met_pct = other.met_pct;
+        self.influence.clone_from(&other.influence);
     }
 }
 

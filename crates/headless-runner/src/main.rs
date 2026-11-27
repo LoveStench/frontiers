@@ -12,6 +12,7 @@ mod galaxy_gen;
 mod hunger;
 mod lint;
 mod sweep;
+mod sweep_factions;
 
 use std::process::ExitCode;
 

@@ -12,7 +12,10 @@ use std::path::Path;
 use crate::boarding::{self, BoardingTuning};
 use crate::economy::EconomyContent;
 use crate::error::{ContentError, Errors};
-use crate::factions::{self, FACTIONS_FILE, FactionDef, HISTORY_FILE, HistoryTuning};
+use crate::factions::{
+    self, FACTION_TUNING_FILE, FACTIONS_FILE, FactionDef, FactionTuning, HISTORY_FILE,
+    HistoryTuning,
+};
 use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
@@ -37,6 +40,7 @@ pub struct Content {
     pub galaxy: GalaxyContent,
     pub economy: EconomyContent,
     pub factions: BTreeMap<String, FactionDef>,
+    pub faction_tuning: FactionTuning,
     pub history: HistoryTuning,
 }
 
@@ -84,7 +88,8 @@ impl Content {
         let Some(economy) = std::mem::take(&mut loaded.economy).finish(&mut errors) else {
             return Err(errors.into_vec());
         };
-        let Some((factions, history)) = loaded.factions_and_history(&mut errors) else {
+        let Some((factions, faction_tuning, history)) = loaded.factions_and_history(&mut errors)
+        else {
             return Err(errors.into_vec());
         };
         if !loaded.saw_systems {
@@ -99,6 +104,7 @@ impl Content {
             galaxy,
             economy,
             factions,
+            faction_tuning,
             history,
         };
         content.cross_check(&mut errors);
@@ -239,24 +245,30 @@ struct Loaded {
     names: Option<NameTables>,
     economy: economy_files::EconomyParts,
     factions: Option<BTreeMap<String, FactionDef>>,
+    faction_tuning: Option<FactionTuning>,
     history: Option<HistoryTuning>,
 }
 
 impl Loaded {
-    /// The faction definitions and history tuning, or an error for each
-    /// missing file.
+    /// The faction definitions and tuning and the history tuning, or an
+    /// error for each missing file.
     fn factions_and_history(
         &mut self,
         errors: &mut Errors,
-    ) -> Option<(BTreeMap<String, FactionDef>, HistoryTuning)> {
-        let (factions, history) = (self.factions.take(), self.history.take());
-        if factions.is_none() {
-            errors.push(FACTIONS_FILE, "missing (factions are required)");
+    ) -> Option<(BTreeMap<String, FactionDef>, FactionTuning, HistoryTuning)> {
+        let factions = self.factions.take();
+        let tuning = self.faction_tuning.take();
+        let history = self.history.take();
+        for (file, missing) in [
+            (FACTIONS_FILE, factions.is_none()),
+            (FACTION_TUNING_FILE, tuning.is_none()),
+            (HISTORY_FILE, history.is_none()),
+        ] {
+            if missing {
+                errors.push(file, "missing (factions and history need it)");
+            }
         }
-        if history.is_none() {
-            errors.push(HISTORY_FILE, "missing (history tuning is required)");
-        }
-        Some((factions?, history?))
+        Some((factions?, tuning?, history?))
     }
 
     /// The galaxy content, or an error for each missing file.
@@ -287,6 +299,8 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
     }
     if path == FACTIONS_FILE {
         loaded.factions = Some(factions::parse_factions(path, text, errors));
+    } else if path == FACTION_TUNING_FILE {
+        loaded.faction_tuning = factions::parse_tuning(path, text, errors);
     } else if path == HISTORY_FILE {
         loaded.history = factions::parse_history(path, text, errors);
     } else if path == SYSTEMS_FILE {

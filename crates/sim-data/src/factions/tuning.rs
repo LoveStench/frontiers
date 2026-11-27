@@ -1,0 +1,266 @@
+//! Faction tuning (`factions/tuning.toml`, DESIGN.md §7b, §8): influence,
+//! treasuries, the costs of actions, pacts, leaders and desperation.
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::Errors;
+
+pub const FACTION_TUNING_FILE: &str = "factions/tuning.toml";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FactionTuning {
+    pub decide_every_days: u32,
+    pub actions_per_decision: u32,
+    pub influence: InfluenceTuning,
+    pub treasury: TreasuryTuning,
+    pub expand: ExpandTuning,
+    pub consolidate: ConsolidateTuning,
+    pub pacts: PactTuning,
+    pub leaders: LeaderTuning,
+    pub desperation: DesperationTuning,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct InfluenceTuning {
+    pub max: u32,
+    pub control: u32,
+    /// A ruler keeps control while at this or more and no one reaches
+    /// `control`.
+    pub keep: u32,
+    pub home_start: u32,
+    pub fade_per_week: u32,
+    pub settle_to: u32,
+    pub settle_per_week: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TreasuryTuning {
+    pub start: u64,
+    /// Credits a day per million people at full welfare.
+    pub levy: u64,
+    /// Per controlled world per day.
+    pub upkeep: u64,
+    /// Per controlled world per day, for each hour of travel from the hub.
+    pub upkeep_per_hour: u64,
+    /// Influence lost a week on each held world while upkeep goes unpaid.
+    pub unrest_per_week: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpandTuning {
+    pub gain: u32,
+    pub cost: u64,
+    pub cost_per_hour: u64,
+    pub reach_hours: u32,
+    /// % of the gain into a world another faction controls.
+    pub contest_gain_pct: u32,
+    /// % of the gain into a world in its controller's home region.
+    pub core_gain_pct: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConsolidateTuning {
+    pub gain: u32,
+    pub cost: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PactTuning {
+    pub years: [u32; 2],
+    pub accept: i32,
+    pub break_cost: i32,
+    pub grudge: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeaderTuning {
+    pub lifespan_years: [u32; 2],
+    pub candidates: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DesperationTuning {
+    pub reserve_days: u64,
+    pub reckless: u32,
+}
+
+impl FactionTuning {
+    /// Daily upkeep of a world `hours` of travel from the hub.
+    #[must_use]
+    pub fn world_upkeep(&self, hours: u32) -> u64 {
+        let t = &self.treasury;
+        t.upkeep
+            .saturating_add(t.upkeep_per_hour.saturating_mul(u64::from(hours)))
+    }
+
+    /// Daily levy from a world of `people` whose needs are met `met_pct`.
+    #[must_use]
+    pub fn levy(&self, people: u64, met_pct: u32) -> u64 {
+        people * self.treasury.levy * u64::from(met_pct.min(100)) / 100_000_000
+    }
+}
+
+/// Parses and checks `factions/tuning.toml`.
+pub fn parse_tuning(file: &str, text: &str, errors: &mut Errors) -> Option<FactionTuning> {
+    let t: FactionTuning = match toml::from_str(text) {
+        Ok(t) => t,
+        Err(e) => {
+            errors.push(file, e.to_string());
+            return None;
+        }
+    };
+    check(file, &t, errors);
+    Some(t)
+}
+
+fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
+    let i = &t.influence;
+    let positive = [
+        ("decide_every_days", u64::from(t.decide_every_days)),
+        ("actions_per_decision", u64::from(t.actions_per_decision)),
+        ("influence.max", u64::from(i.max)),
+        ("expand.gain", u64::from(t.expand.gain)),
+        ("consolidate.gain", u64::from(t.consolidate.gain)),
+        ("leaders.candidates", u64::from(t.leaders.candidates)),
+    ];
+    for (name, value) in positive {
+        if value == 0 {
+            errors.push(file, format!("{name} must be above 0"));
+        }
+    }
+    check_influence(file, t, errors);
+    for (name, [lo, hi]) in [
+        ("pacts.years", t.pacts.years),
+        ("leaders.lifespan_years", t.leaders.lifespan_years),
+    ] {
+        if lo == 0 || lo > hi {
+            errors.push(file, format!("{name} = [{lo}, {hi}]: needs 0 < min <= max"));
+        }
+    }
+    if t.desperation.reckless > 100 {
+        errors.push(file, "desperation.reckless runs 0-100");
+    }
+}
+
+/// Influence thresholds fit inside `max`, and the gain percentages are %.
+fn check_influence(file: &str, t: &FactionTuning, errors: &mut Errors) {
+    let i = &t.influence;
+    if i.control > i.max || i.home_start > i.max || i.settle_to > i.max {
+        errors.push(
+            file,
+            "influence.control, home_start and settle_to must be at most max",
+        );
+    }
+    if i.keep > i.control {
+        errors.push(file, "influence.keep must be at most control");
+    }
+    if t.expand.contest_gain_pct > 100 || t.expand.core_gain_pct > 100 {
+        errors.push(file, "expand.contest_gain_pct and core_gain_pct run 0-100");
+    }
+    if i.control * 2 <= i.max {
+        errors.push(
+            file,
+            "influence.control must be over half of max (one controller at a time)",
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TUNING: &str = include_str!("../../../../data/factions/tuning.toml");
+
+    fn messages(text: &str) -> Vec<String> {
+        let mut errors = Errors::default();
+        parse_tuning(FACTION_TUNING_FILE, text, &mut errors);
+        errors.into_vec().into_iter().map(|e| e.message).collect()
+    }
+
+    fn real() -> FactionTuning {
+        let mut errors = Errors::default();
+        parse_tuning(FACTION_TUNING_FILE, TUNING, &mut errors).expect("tuning")
+    }
+
+    #[test]
+    fn world_upkeep_grows_with_distance_from_the_hub() {
+        let t = real();
+        assert_eq!(t.world_upkeep(0), t.treasury.upkeep);
+        assert_eq!(
+            t.world_upkeep(10),
+            t.treasury.upkeep + 10 * t.treasury.upkeep_per_hour
+        );
+        assert_eq!(
+            t.world_upkeep(u32::MAX),
+            t.world_upkeep(u32::MAX - 1).max(t.world_upkeep(u32::MAX))
+        );
+    }
+
+    #[test]
+    fn levy_scales_with_people_and_welfare() {
+        let t = real();
+        assert_eq!(t.levy(1_000_000, 100), t.treasury.levy);
+        assert_eq!(t.levy(1_000_000, 50), t.treasury.levy / 2);
+        assert_eq!(t.levy(1_000_000, 150), t.treasury.levy);
+    }
+
+    #[test]
+    fn tuning_real_file_parses_cleanly() {
+        let mut errors = Errors::default();
+        let t = parse_tuning(FACTION_TUNING_FILE, TUNING, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(t.map(|t| t.decide_every_days), Some(7));
+    }
+
+    #[test]
+    fn tuning_control_at_half_or_less_is_error() {
+        let text = TUNING.replace("control = 600", "control = 500");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("over half of max"))
+        );
+    }
+
+    #[test]
+    fn tuning_control_above_max_is_error() {
+        let text = TUNING.replace("control = 600", "control = 1200");
+        assert!(messages(&text).iter().any(|m| m.contains("at most max")));
+    }
+
+    #[test]
+    fn tuning_keep_above_control_is_error() {
+        let text = TUNING.replace("keep = 500", "keep = 700");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("keep must be at most control"))
+        );
+    }
+
+    #[test]
+    fn tuning_zero_gain_is_error() {
+        let text = TUNING.replace("gain = 120", "gain = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("expand.gain")));
+    }
+
+    #[test]
+    fn tuning_backwards_range_is_error() {
+        let text = TUNING.replace("years = [5, 12]", "years = [12, 5]");
+        assert!(messages(&text).iter().any(|m| m.contains("pacts.years")));
+    }
+
+    #[test]
+    fn tuning_unknown_field_is_error() {
+        let text = TUNING.replace("[treasury]", "[treasury]\ngold = 1");
+        assert!(!messages(&text).is_empty());
+    }
+}

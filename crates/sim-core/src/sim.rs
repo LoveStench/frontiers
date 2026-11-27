@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use sim_data::Content;
+use sim_data::factions::FactionTuning;
 
 use crate::boarding::OfficerInput;
 use crate::bubble::Bubble;
@@ -38,6 +39,11 @@ pub struct Sim {
     galaxy: Arc<Galaxy>,
     economy: Economy,
     factions: Vec<Faction>,
+    /// Each world's controller (faction index, `factions::INDEPENDENT`).
+    control: Vec<u8>,
+    /// The faction whose home region each world is in (or `INDEPENDENT`).
+    cores: Vec<u8>,
+    faction_tuning: FactionTuning,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -52,8 +58,10 @@ impl Sim {
     pub fn new(config: GenConfig, content: &Content) -> Result<Self, ConfigError> {
         config.validate()?;
         let galaxy = Galaxy::generate(&config, content);
-        let economy = Economy::new(&galaxy, content, config.seed);
-        let factions = factions::place(&galaxy, content);
+        let mut economy = Economy::new(&galaxy, content, config.seed);
+        let mut factions = factions::place(&galaxy, content, config.seed);
+        let control = start_factions(&galaxy, &mut economy, &mut factions, content);
+        let cores = factions::cores(&galaxy, &factions);
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -68,6 +76,9 @@ impl Sim {
             galaxy: Arc::new(galaxy),
             economy,
             factions,
+            cores,
+            control,
+            faction_tuning: content.faction_tuning,
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -276,6 +287,7 @@ impl Sim {
             let famines = self.famines.daily(&hungry, self.economy.day);
             self.log_all(famines);
             self.watch_hubs();
+            self.faction_day();
             self.compact_history();
         }
     }
@@ -293,8 +305,28 @@ impl Sim {
     fn watch_hubs(&mut self) {
         let today = self.economy.day;
         for f in &mut self.factions {
-            factions::watch_hub(f, &self.economy.local(f.hub), today);
+            let hub = f.hub;
+            factions::watch(f, hub, &self.economy.local(hub), today);
         }
+    }
+
+    /// Levies, decisions, pacts, leaders and worlds changing hands.
+    fn faction_day(&mut self) {
+        let mut events = Vec::new();
+        factions::daily(
+            &mut self.factions,
+            &mut self.economy,
+            (&mut self.control, &self.cores),
+            &self.faction_tuning,
+            &mut events,
+        );
+        self.log_all(events);
+    }
+
+    /// Each world's controller (faction index, `factions::INDEPENDENT`).
+    #[must_use]
+    pub fn control(&self) -> &[u8] {
+        &self.control
     }
 
     /// Every 30 days, folds events older than the full-detail window into
@@ -351,14 +383,50 @@ impl Sim {
     }
 }
 
-/// Whether an event belongs in the chronicle: the galaxy's creation and
-/// famines starting and ending (not one recurring at a world that had a
-/// famine within `famine_repeat_years`).
+/// Factions claim their home regions and look at their own markets; returns
+/// each world's controller.
+fn start_factions(
+    galaxy: &Galaxy,
+    economy: &mut Economy,
+    factions: &mut [Faction],
+    content: &Content,
+) -> Vec<u8> {
+    let t = &content.faction_tuning;
+    factions::claim_homes(galaxy, economy, factions, t);
+    let control: Vec<u8> = economy
+        .worlds
+        .iter()
+        .map(|w| factions::controller(&w.influence, t))
+        .collect();
+    for (f, faction) in factions.iter_mut().enumerate() {
+        let held = control.iter().filter(|&&c| usize::from(c) == f).count();
+        faction.peak_worlds = u32::try_from(held).unwrap_or(0);
+        for (s, sys) in galaxy.systems.iter().enumerate() {
+            let Ok(system) = u16::try_from(s) else {
+                continue;
+            };
+            if sys.region == Some(faction.region) {
+                factions::watch(faction, system, &economy.local(system), 0);
+            }
+        }
+    }
+    control
+}
+
+/// Whether an event belongs in the chronicle: the galaxy's creation,
+/// worlds changing hands, pacts signed, lapsed or broken, leaders
+/// succeeding, and famines starting and ending (not one recurring at a
+/// world that had a famine within `famine_repeat_years`).
 #[must_use]
 pub fn is_headline(kind: &EventKind) -> bool {
     matches!(
         kind,
         EventKind::GalaxyGenerated { .. }
+            | EventKind::WorldChangedHands { .. }
+            | EventKind::PactSigned { .. }
+            | EventKind::PactLapsed { .. }
+            | EventKind::PactBroken { .. }
+            | EventKind::LeaderSucceeded { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..

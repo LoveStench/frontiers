@@ -177,6 +177,42 @@ pub enum EventKind {
         /// As for the famine's start.
         recurring: bool,
     },
+    /// Control of `world` passed from faction `from` to `to` (faction
+    /// indices; `factions::INDEPENDENT` for no one).
+    WorldChangedHands {
+        world: u16,
+        from: u8,
+        to: u8,
+    },
+    /// Factions `a` and `b` (a < b) made a pact.
+    PactSigned {
+        a: u8,
+        b: u8,
+    },
+    /// Their pact ran its term and both renewed it.
+    PactRenewed {
+        a: u8,
+        b: u8,
+    },
+    /// Their pact ran its term and one side let it go.
+    PactLapsed {
+        a: u8,
+        b: u8,
+    },
+    /// Faction `by` broke its pact with `with`.
+    PactBroken {
+        by: u8,
+        with: u8,
+    },
+    /// Faction `faction`'s leader died and was succeeded by a leader of
+    /// archetype `archetype` named `name` (indices into the faction's
+    /// leader definitions); `desperate` when a weak candidate could win.
+    LeaderSucceeded {
+        faction: u8,
+        archetype: u16,
+        name: u16,
+        desperate: bool,
+    },
 }
 
 impl EventKind {
@@ -194,6 +230,7 @@ impl EventKind {
             .boarding_fields()
             .or_else(|| self.combat_fields())
             .or_else(|| self.trade_fields())
+            .or_else(|| self.faction_fields())
         {
             return f;
         }
@@ -278,6 +315,30 @@ impl EventKind {
                 43,
                 u64::from(world) << 1 | u64::from(recurring),
                 days.into(),
+            ),
+            _ => return None,
+        })
+    }
+
+    /// Codes 44..=49: faction events.
+    fn faction_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        let pair = |a: u8, b: u8| u64::from(a) << 8 | u64::from(b);
+        Some(match *self {
+            E::WorldChangedHands { world, from, to } => (44, world.into(), pair(from, to)),
+            E::PactSigned { a, b } => (45, pair(a, b), 0),
+            E::PactRenewed { a, b } => (46, pair(a, b), 0),
+            E::PactLapsed { a, b } => (47, pair(a, b), 0),
+            E::PactBroken { by, with } => (48, pair(by, with), 0),
+            E::LeaderSucceeded {
+                faction,
+                archetype,
+                name,
+                desperate,
+            } => (
+                49,
+                u64::from(faction) << 1 | u64::from(desperate),
+                u64::from(archetype) << 16 | u64::from(name),
             ),
             _ => return None,
         })

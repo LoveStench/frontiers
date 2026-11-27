@@ -10,14 +10,21 @@ fn sim() -> Sim {
 }
 
 #[test]
-fn factions_view_at_start_lists_the_majors_knowing_nothing() {
-    let v = FactionsView::of(&sim());
+fn factions_view_at_start_lists_the_majors_knowing_only_their_home_region() {
+    let s = sim();
+    let v = FactionsView::of(&s);
     assert_eq!(v.factions.len(), 3);
-    assert!(
-        v.factions
-            .iter()
-            .all(|f| f.worlds.iter().all(Option::is_none))
-    );
+    for (f, view) in v.factions.iter().enumerate() {
+        let home = Some(s.factions()[f].region);
+        let known: Vec<usize> = (0..view.worlds.len())
+            .filter(|&w| view.worlds[w].is_some())
+            .collect();
+        assert!(!known.is_empty());
+        for w in known {
+            let system = s.galaxy().worlds[w].system;
+            assert_eq!(s.galaxy().systems[usize::from(system)].region, home);
+        }
+    }
 }
 
 #[test]

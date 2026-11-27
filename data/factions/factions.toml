@@ -1,16 +1,67 @@
-# Factions (DESIGN.md §7, §14c). Stage 8a: the major powers that hold
-# beliefs and have a hub (§5c news). `home` is the region role they start
-# in; with two `home_edge` factions they take the edge regions in id order.
-# Pirates have no hub; they arrive in Stage 8c with havens.
+# Factions (DESIGN.md §7, §7b, §8, §14c). The major powers: each holds
+# beliefs and has a news hub (§5c), and from Stage 8b chooses actions,
+# holds influence over worlds and makes pacts. `home` is the region role
+# it starts in; with two `home_edge` factions they take the edge regions in
+# id order. Pirates have no hub; they arrive in Stage 8c with havens.
+#
+# drives: what it wants, as weights (0-100) on the shared actions:
+#   expand (push influence into worlds it does not hold),
+#   consolidate (shore up worlds it holds against rivals),
+#   pact (make deals with other factions).
+# principle (0-100): how rarely it breaks a deal; mercenary factions break
+#   one when the gain beats the cost, principled ones almost never (§7b).
+# affinity (-100 to 100): how it feels about each other faction (§8.3).
+# leaders: the archetypes its leaders are drawn from (§14c). A leader's
+#   tilt is added to the drives while they rule; each new leader draws
+#   every tilt between 0 and the value given (keeping its sign).
 
 [factions.federation]
 name = "Federation of Sol"
 home = "home_central"
+drives = { expand = 35, consolidate = 55, pact = 75 }
+principle = 90
+affinity = { merchants = 40, cromdar = -60 }
+
+[[factions.federation.leaders]]
+archetype = "Cautious diplomat"
+names = ["Ines Varga", "Tomas Okafor", "Lena Marsh", "Arjun Pell", "Mira Castellane"]
+tilt = { pact = 15, expand = -10 }
+
+[[factions.federation.leaders]]
+archetype = "Frontier admiral"
+names = ["Rafe Ostrander", "Kaya Mbeki", "Dorian Hale", "Sunniva Brekke"]
+tilt = { expand = 15, pact = -5 }
 
 [factions.merchants]
 name = "Merchants of the Glacier"
 home = "home_edge"
+drives = { expand = 65, consolidate = 35, pact = 60 }
+principle = 30
+affinity = { federation = 20, cromdar = 0 }
+
+[[factions.merchants.leaders]]
+archetype = "Glacier magnate"
+names = ["Borg Halvorsen", "Ulla Frostmark", "Gunnar Ice-Ledger", "Petra Vint"]
+tilt = { expand = 20, consolidate = -10 }
+
+[[factions.merchants.leaders]]
+archetype = "Careful broker"
+names = ["Sigrun Kald", "Eskil Thaw", "Ylva Rimeholt"]
+tilt = { pact = 15, expand = -5 }
 
 [factions.cromdar]
 name = "The Brutal Regime of Cromdar"
 home = "home_edge"
+drives = { expand = 70, consolidate = 60, pact = 20 }
+principle = 15
+affinity = { federation = -70, merchants = 10 }
+
+[[factions.cromdar.leaders]]
+archetype = "Warlord"
+names = ["Grask the Unbent", "Vorr Ironjaw", "Malkha Skullbright", "Druun Ashmaw"]
+tilt = { expand = 20, pact = -10 }
+
+[[factions.cromdar.leaders]]
+archetype = "Iron quartermaster"
+names = ["Teshk Coldledger", "Ormak Grimtally", "Hezra Blackmanifest"]
+tilt = { consolidate = 20, expand = -5 }

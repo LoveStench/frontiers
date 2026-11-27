@@ -1,0 +1,300 @@
+//! A faction's decisions, carried out (DESIGN.md §7b, §8.2): `sim-core`
+//! builds each faction's view from its own records and its beliefs, calls
+//! `sim_ai::faction` (beliefs only, §16 item 3), and applies what it
+//! chose. Also pacts: proposals the other side accepts or refuses on its
+//! own view, breaks that leave a grudge, expiry with renewal, and partners
+//! sharing what they know.
+
+use sim_ai::faction::{self, Action, Outlook, Pact};
+use sim_data::factions::FactionTuning;
+
+use super::{Faction, PactState, realm};
+use crate::economy::Economy;
+use crate::event::EventKind;
+
+/// Days in a year, for pact lengths.
+const YEAR_DAYS: u32 = 365;
+
+/// What a faction's view is built from, besides the faction itself.
+pub struct World<'a> {
+    pub economy: &'a Economy,
+    pub control: &'a [u8],
+    /// The faction whose home region each world is in.
+    pub cores: &'a [u8],
+    pub tuning: &'a FactionTuning,
+    pub today: u32,
+}
+
+/// Faction `f`'s own records (influence everywhere, worlds held) and pacts
+/// in the planner's form.
+pub struct Records {
+    own: Vec<u16>,
+    held: Vec<bool>,
+    reach: Vec<u32>,
+    pressure: Vec<u16>,
+    /// Worlds held and their daily upkeep.
+    realm: (u64, u64),
+    pacts: Vec<Pact>,
+    feelings: Vec<i32>,
+}
+
+impl Records {
+    pub fn of(factions: &[Faction], f: usize, w: &World) -> Self {
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        let held = w.control.iter().filter(|&&c| c == me).count() as u64;
+        let (_, upkeep) =
+            realm::day_accounts(w.economy, w.control, (me, factions[f].hub), w.tuning);
+        let held_worlds: Vec<bool> = w.control.iter().map(|&c| c == me).collect();
+        let systems = w.economy.world_systems();
+        Self {
+            realm: (held, upkeep),
+            reach: faction::reach_table(&held_worlds, systems, w.economy.routes()),
+            own: w
+                .economy
+                .worlds
+                .iter()
+                .map(|x| x.influence.get(f).copied().unwrap_or(0))
+                .collect(),
+            held: held_worlds,
+            pressure: pressure(w, me),
+            pacts: factions[f]
+                .pacts
+                .iter()
+                .map(|p| Pact {
+                    with: p.with,
+                    until_day: p.until_day,
+                })
+                .collect(),
+            feelings: factions[f].feelings(),
+        }
+    }
+
+    /// The faction's whole view.
+    pub fn outlook<'a>(&'a self, faction: &'a Faction, f: usize, w: &'a World) -> Outlook<'a> {
+        Outlook {
+            me: u8::try_from(f).unwrap_or(u8::MAX),
+            hub: faction.hub,
+            day: w.today,
+            treasury: faction.treasury,
+            reserve: reserve(self.realm.1, w.tuning),
+            own: &self.own,
+            held: &self.held,
+            reach: &self.reach,
+            pressure: &self.pressure,
+            known: &faction.beliefs.worlds,
+            world_system: w.economy.world_systems(),
+            core_of: w.cores,
+            routes: w.economy.routes(),
+            pacts: &self.pacts,
+            affinity: &self.feelings,
+            drives: faction.effective_drives(),
+            principle: faction.principle,
+            desperation: desperation(faction, self.realm, w.tuning),
+            tuning: w.tuning,
+        }
+    }
+}
+
+/// On each world faction `me` holds, the strongest other faction's
+/// influence (its governors report it); 0 elsewhere.
+fn pressure(w: &World, me: u8) -> Vec<u16> {
+    w.economy
+        .worlds
+        .iter()
+        .zip(w.control)
+        .map(|(x, &c)| {
+            let others = x.influence.iter().enumerate();
+            let strongest = others
+                .filter(|&(g, _)| g != usize::from(me))
+                .map(|(_, &i)| i)
+                .max();
+            if c == me { strongest.unwrap_or(0) } else { 0 }
+        })
+        .collect()
+}
+
+/// Credits a faction keeps back: half its desperation line (`upkeep` a
+/// day for `reserve_days`), so spending alone never makes it desperate.
+#[must_use]
+pub fn reserve(upkeep: u64, t: &FactionTuning) -> u64 {
+    upkeep * t.desperation.reserve_days / 2
+}
+
+/// 0-100: how short of money (under `reserve_days` of upkeep) or of worlds
+/// (fewer than its peak) the faction is, whichever is worse.
+#[must_use]
+pub fn desperation(faction: &Faction, (count, upkeep): (u64, u64), t: &FactionTuning) -> u32 {
+    let reserve = upkeep * t.desperation.reserve_days;
+    let money = if reserve > faction.treasury {
+        (reserve - faction.treasury) * 100 / reserve
+    } else {
+        0
+    };
+    let peak = u64::from(faction.peak_worlds);
+    let lost = if peak > count {
+        (peak - count) * 200 / peak
+    } else {
+        0
+    };
+    u32::try_from(money.max(lost).min(100)).unwrap_or(100)
+}
+
+/// Faction `f` decides; returns its actions (the faction's RNG moves on).
+pub fn choose(factions: &mut [Faction], f: usize, w: &World) -> Vec<Action> {
+    let records = Records::of(factions, f, w);
+    let mut rng = factions[f].rng.clone();
+    let actions = faction::decide(&records.outlook(&factions[f], f, w), &mut rng);
+    factions[f].rng = rng;
+    actions
+}
+
+/// Pays for faction `f`'s expand or consolidate action from its treasury;
+/// returns the world and the influence to add there (scaled by its
+/// leader's strength), or `None` if it cannot pay or the action spends
+/// nothing.
+pub fn pay_for(factions: &mut [Faction], f: usize, a: Action, w: &World) -> Option<(u16, u32)> {
+    let records = Records::of(factions, f, w);
+    let outlook = records.outlook(&factions[f], f, w);
+    let (world, gain) = match a {
+        Action::Expand { world } => {
+            let ruler = w.control[usize::from(world)];
+            let rival = (ruler != super::INDEPENDENT && usize::from(ruler) != f).then_some(ruler);
+            (
+                world,
+                faction::gain_into(&outlook, usize::from(world), rival),
+            )
+        }
+        Action::Consolidate { world } => (world, w.tuning.consolidate.gain),
+        Action::ProposePact { .. } | Action::BreakPact { .. } => return None,
+    };
+    let cost = faction::cost_of(&outlook, a);
+    factions[f].treasury = factions[f].treasury.checked_sub(cost)?;
+    Some((world, factions[f].leader.scale(gain)))
+}
+
+/// Faction `f` offers a pact to `other`, which accepts if its own view
+/// scores one high enough. Returns the event, if signed.
+pub fn propose(factions: &mut [Faction], f: usize, other: u8, w: &World) -> Option<EventKind> {
+    let o = usize::from(other);
+    if o >= factions.len() || o == f || factions[f].pacts.iter().any(|p| p.with == other) {
+        return None;
+    }
+    let me = u8::try_from(f).ok()?;
+    let records = Records::of(factions, o, w);
+    if !faction::accepts(&records.outlook(&factions[o], o, w), me) {
+        return None;
+    }
+    let years = crate::galaxy::range(&mut factions[f].rng, w.tuning.pacts.years);
+    let until_day = w.today + years * YEAR_DAYS;
+    factions[f].pacts.push(PactState {
+        with: other,
+        until_day,
+    });
+    factions[o].pacts.push(PactState {
+        with: me,
+        until_day,
+    });
+    Some(EventKind::PactSigned {
+        a: me.min(other),
+        b: me.max(other),
+    })
+}
+
+/// Faction `f` breaks its pact with `other`; `other` bears a grudge, the
+/// bigger for each time `f` has done it before (up to 200).
+pub fn break_pact(
+    factions: &mut [Faction],
+    f: usize,
+    other: u8,
+    t: &FactionTuning,
+) -> Option<EventKind> {
+    let o = usize::from(other);
+    let me = u8::try_from(f).ok()?;
+    let had = factions[f].pacts.iter().any(|p| p.with == other);
+    if !had || o >= factions.len() {
+        return None;
+    }
+    factions[f].pacts.retain(|p| p.with != other);
+    factions[o].pacts.retain(|p| p.with != me);
+    let wronged = &mut factions[o];
+    wronged.betrayals[f] += 1;
+    let times = i32::try_from(wronged.betrayals[f]).unwrap_or(i32::MAX);
+    wronged.grudges[f] = (wronged.grudges[f] + t.pacts.grudge.saturating_mul(times)).min(200);
+    Some(EventKind::PactBroken {
+        by: me,
+        with: other,
+    })
+}
+
+/// Pacts that have run their term: renewed if both sides still want one,
+/// otherwise they lapse.
+pub fn expire_pacts(factions: &mut [Faction], w: &World, events: &mut Vec<EventKind>) {
+    for f in 0..factions.len() {
+        let due: Vec<u8> = factions[f]
+            .pacts
+            .iter()
+            .filter(|p| usize::from(p.with) > f && p.until_day <= w.today)
+            .map(|p| p.with)
+            .collect();
+        for other in due {
+            events.push(renew_or_lapse(factions, f, other, w));
+        }
+    }
+}
+
+fn renew_or_lapse(factions: &mut [Faction], f: usize, other: u8, w: &World) -> EventKind {
+    let o = usize::from(other);
+    let me = u8::try_from(f).unwrap_or(u8::MAX);
+    let wants = |of: usize, with: u8| {
+        let records = Records::of(factions, of, w);
+        faction::pact_score(&records.outlook(&factions[of], of, w), with) >= w.tuning.pacts.accept
+    };
+    if wants(f, other) && wants(o, me) {
+        let years = crate::galaxy::range(&mut factions[f].rng, w.tuning.pacts.years);
+        let until = w.today + years * YEAR_DAYS;
+        for (a, b) in [(f, other), (o, me)] {
+            for p in factions[a].pacts.iter_mut().filter(|p| p.with == b) {
+                p.until_day = until;
+            }
+        }
+        EventKind::PactRenewed { a: me, b: other }
+    } else {
+        factions[f].pacts.retain(|p| p.with != other);
+        factions[o].pacts.retain(|p| p.with != me);
+        EventKind::PactLapsed { a: me, b: other }
+    }
+}
+
+/// Partners share everything they know (DESIGN.md §7b: maps and news are
+/// shared automatically under pacts).
+pub fn share_beliefs(factions: &mut [Faction], today: u32) {
+    for f in 0..factions.len() {
+        let partners: Vec<usize> = factions[f]
+            .pacts
+            .iter()
+            .map(|p| usize::from(p.with))
+            .filter(|&o| o > f && o < factions.len())
+            .collect();
+        for o in partners {
+            let mine: Vec<_> = factions[f]
+                .beliefs
+                .worlds
+                .iter()
+                .flatten()
+                .cloned()
+                .collect();
+            let theirs: Vec<_> = factions[o]
+                .beliefs
+                .worlds
+                .iter()
+                .flatten()
+                .cloned()
+                .collect();
+            factions[o].beliefs.learn_all(&mine, today);
+            factions[f].beliefs.learn_all(&theirs, today);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

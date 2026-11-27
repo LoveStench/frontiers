@@ -2,6 +2,7 @@
 //! item 3). Depends only on `sim-beliefs` and `sim-data`: it cannot name a
 //! world, market, trader or fleet, so it cannot read ground truth.
 
+pub mod faction;
 pub mod trader;
 
 #[cfg(test)]

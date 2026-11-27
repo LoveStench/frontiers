@@ -289,6 +289,18 @@ impl Economy {
         self.world_system[w]
     }
 
+    /// The system of every world, by world index (public geography).
+    #[must_use]
+    pub fn world_systems(&self) -> &[u16] {
+        &self.world_system
+    }
+
+    /// Travel times between systems (public geography).
+    #[must_use]
+    pub fn routes(&self) -> &Routes {
+        &self.routes
+    }
+
     /// Hours along the quickest lanes from system `a` to `b` (`NO_ROUTE`
     /// if none). For tools; planners use the routes their charts allow.
     #[must_use]
@@ -367,6 +379,8 @@ fn local_markets<'a>(
                 needed: world.needed,
                 people: world.people,
                 short: short.get(usize::from(w)).copied().unwrap_or(0),
+                met_pct: world.met_pct,
+                influence: &world.influence,
             }
         })
         .collect()

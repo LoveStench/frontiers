@@ -23,13 +23,15 @@ fn seen(world: u16, day: u32) -> Sighting {
         needed: 0,
         people: 10,
         short: 0,
+        met_pct: 100,
+        influence: Vec::new(),
     }
 }
 
 #[test]
 fn place_puts_each_major_on_its_home_region_capital() {
     let g = galaxy();
-    let f = place(&g, &content());
+    let f = place(&g, &content(), 1);
     let ids: Vec<&str> = f.iter().map(|f| f.id.as_str()).collect();
     assert_eq!(ids, ["cromdar", "federation", "merchants"]);
     for faction in &f {
@@ -49,7 +51,7 @@ fn place_puts_each_major_on_its_home_region_capital() {
 
 #[test]
 fn place_starts_knowing_nothing() {
-    let f = place(&galaxy(), &content());
+    let f = place(&galaxy(), &content(), 1);
     assert!(
         f.iter()
             .all(|f| f.beliefs.worlds.iter().all(Option::is_none))
@@ -64,14 +66,14 @@ fn place_skips_a_faction_with_no_free_home() {
             r.role = RegionRole::Independent;
         }
     }
-    let f = place(&g, &content());
+    let f = place(&g, &content(), 1);
     let ids: Vec<&str> = f.iter().map(|f| f.id.as_str()).collect();
     assert_eq!(ids, ["federation"]);
 }
 
 #[test]
 fn deliver_teaches_only_factions_with_a_hub_there() {
-    let mut f = place(&galaxy(), &content());
+    let mut f = place(&galaxy(), &content(), 1);
     let hub = f[1].hub;
     deliver(&mut f, hub, &[seen(3, 7)], 9);
     assert!(f[1].beliefs.worlds[3].is_some());
@@ -80,7 +82,7 @@ fn deliver_teaches_only_factions_with_a_hub_there() {
 
 #[test]
 fn deliver_elsewhere_teaches_nobody() {
-    let mut f = place(&galaxy(), &content());
+    let mut f = place(&galaxy(), &content(), 1);
     let elsewhere = (0..u16::MAX)
         .find(|s| f.iter().all(|f| f.hub != *s))
         .unwrap_or(0);
