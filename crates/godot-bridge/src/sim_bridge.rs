@@ -7,6 +7,7 @@ use std::sync::Arc;
 use godot::prelude::*;
 use sim_core::boarding::OfficerInput;
 use sim_core::combat::CombatCommand;
+use sim_core::economy::orders::Order;
 use sim_core::event::{Event, EventKind};
 use sim_core::ship::ShipCommand;
 use sim_core::time::{HOURS_PER_DAY, TICKS_PER_HOUR, TICKS_PER_SECOND};
@@ -14,7 +15,7 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
-use crate::{boarding_dict, combat_dict, economy_dict, galaxy_dict, ship_dict};
+use crate::{boarding_dict, combat_dict, economy_dict, galaxy_dict, player_dict, ship_dict};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -461,6 +462,56 @@ impl SimBridge {
             .collect()
     }
 
+    /// The player's trader (see `player_dict::player`); empty with none.
+    #[func]
+    fn player_state(&self) -> VarDictionary {
+        self.read(|s| player_dict::player(&s.economy))
+    }
+
+    /// What buying (or selling) `qty` of `good` at `world` would come to at
+    /// today's stock: `{ok, total, price_after}`.
+    #[func]
+    fn quote(&self, world: i64, good: i64, qty: i64, sell: bool) -> VarDictionary {
+        self.read(|s| player_dict::quote(&s.economy, world, good, qty, sell))
+    }
+
+    #[func]
+    fn buy(&self, world: i64, good: i64, qty: i64) {
+        self.trade(|| {
+            Some(Order::Buy {
+                world: u16::try_from(world).ok()?,
+                good: u8::try_from(good).ok()?,
+                qty: u32::try_from(qty).ok()?,
+            })
+        });
+    }
+
+    #[func]
+    fn sell(&self, world: i64, good: i64, qty: i64) {
+        self.trade(|| {
+            Some(Order::Sell {
+                world: u16::try_from(world).ok()?,
+                good: u8::try_from(good).ok()?,
+                qty: u32::try_from(qty).ok()?,
+            })
+        });
+    }
+
+    #[func]
+    fn travel_to(&self, system: i64) {
+        self.trade(|| {
+            Some(Order::TravelTo {
+                system: u16::try_from(system).ok()?,
+            })
+        });
+    }
+
+    /// Stop at the next system on the route.
+    #[func]
+    fn stop_travel(&self) {
+        self.trade(|| Some(Order::Stop));
+    }
+
     /// The galaxy's §14b rule checks: `[{id, pass, detail}]`.
     #[func]
     fn galaxy_rules(&self) -> VarArray {
@@ -487,6 +538,14 @@ impl SimBridge {
         match build() {
             Some(command) => self.send(Request::Command(Command::Ship { ship: 0, command })),
             None => godot_error!("SimBridge: invalid ship command arguments"),
+        }
+    }
+
+    /// Sends a trade order for the player, or reports a bad argument.
+    fn trade(&self, build: impl FnOnce() -> Option<Order>) {
+        match build() {
+            Some(order) => self.send(Request::Command(Command::Trade(order))),
+            None => godot_error!("SimBridge: invalid trade order arguments"),
         }
     }
 
@@ -559,6 +618,9 @@ fn event_to_dict(event: &Event) -> VarDictionary {
         "day" => to_i64(hours / HOURS_PER_DAY),
         "hour" => to_i64(hours % HOURS_PER_DAY),
     };
+    if player_dict::trade_event(&event.kind, &mut dict) {
+        return dict;
+    }
     match event.kind {
         EventKind::GalaxyGenerated { systems, attempts } => {
             dict.set("kind", "galaxy_generated");

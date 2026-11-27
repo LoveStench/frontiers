@@ -7,6 +7,7 @@ pub mod boarding_dict;
 pub mod combat_dict;
 mod economy_dict;
 mod galaxy_dict;
+mod player_dict;
 pub mod ship_dict;
 pub mod sim_bridge;
 pub mod sim_thread;
