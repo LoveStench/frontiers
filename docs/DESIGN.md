@@ -157,6 +157,18 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 **Result:** 100 of 100 seeds pass.
 
 **Cost:** about 50 µs per game hour for the whole economy after the planner was tightened (views only for goods a search can use, no per-market allocations). On the throttled profile the sim reaches about 20,650 hours/s, above the 14,600 budget with the 1.3× reference-CPU margin (18,980); see `docs/performance.md`. Parallel planning is not needed yet; it stays the next step if later stages push the cost back over.
+### 5b-4. Player trading (Stage 7) [DECIDED]
+The player is a trader like the NPCs (§16 item 4): the same hold, markets, prices, travel and memory rules. The only difference is the **input source**: NPC traders are driven by the planner, the player's by commands from the UI. A test drives a command-piloted trader with the planner's own choices and checks it matches an NPC exactly.
+
+- **Mixed hold for everyone.** A hold carries several goods up to its capacity (in units). NPC planners still buy one good per run; the player can mix.
+- **Commands:** buy or sell an amount of one good at a world in the system you are docked at; travel to a system (along your charted lanes, or one lane into the unknown); stop at the next system. Trades and departures take effect at once, even while paused. Outside a bubble the galaxy clock always rests on an hour boundary, so a departure is stamped at the current hour and the hourly time model is unchanged.
+- **Same market rules as NPCs:** you can buy only stock above what the world keeps (45 days of use); a trade is priced at the stock halfway through it; a world buys only goods it wants or needs.
+- **Docking** records a sighting of every market in the system (your memory, as for NPCs) but never sells or plans on its own.
+- **Charts (§5d):** every trader has a chart of systems. NPC traders start with the whole galaxy charted (they have flown it for years); the player starts with the starter region. Docking at a system charts it. A lane from a charted system to an uncharted one shows, with its hours, as leading to an unknown system. Routes run over charted systems only, except that the last hop may enter an unknown one.
+- **Start:** docked at the starter region's capital with the regular hold and starting credits from the trader tuning. The player remembers more markets than an NPC (`[player] memory` in the data).
+- **What the player sees:** live prices only in the system they are docked at; everywhere else their own sightings, aged, with the same on-arrival estimate the NPC planner uses. Each system keeps a short list of recent trades (any trader), which the market screen shows for the system you are docked at, so you can watch other ships move prices.
+- No fuel, upkeep or crew wages yet; they arrive with the ship economy.
+
 ## 5c. Reputation, alignment & news [DECIDED unless tagged]
 
 ### Pipeline
@@ -645,6 +657,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 50 — Stage 7 player trading pinned (§5b-4): the player is a command-piloted trader on NPC rules, mixed holds for all traders, immediate orders on the hourly clock, charts (NPCs know the galaxy, the player the starter region), recent trades per system.
 - Draft 49 — Goods capped at 32 by lint (§5b-3); economy cost updated after the planner speed-up, which brings the sim inside the reference-CPU margin without parallel planning.
 - Draft 48 — Stage 6 economy pinned (§5b-3): integer markets with a need ceiling, worlds sell only surplus, production and population rules, about 400 traders (half bulk freighters) planning from their own sightings with arrival estimates and fetch runs, starting gaps and the supply rule, sweep criteria.
 - Draft 47 — Stage 5 galaxy generator pinned (§14b): seed shape (60–120 systems, 5–6 regions), region roles, corridors through no-man's-land, measured chokepoints, world and water placement, the rule checks and rerolls.
