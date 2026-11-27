@@ -1,0 +1,6 @@
+# The truth log and the chronicle (DESIGN.md §16 item 6).
+# Events keep full detail for this many days; older ones are folded into
+# per-decade counts, except headlines, which are kept forever.
+full_detail_days = 365
+# Shortages of these goods are headlines (famine, drought).
+headline_shortages = ["food", "water"]

@@ -1,7 +1,8 @@
 //! All content, loaded and cross-checked. Files are routed by path under `data/`:
 //! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`,
 //! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`,
-//! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`.
+//! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`,
+//! `factions/factions.toml`, `history/history.toml`.
 
 mod economy_files;
 
@@ -11,6 +12,7 @@ use std::path::Path;
 use crate::boarding::{self, BoardingTuning};
 use crate::economy::EconomyContent;
 use crate::error::{ContentError, Errors};
+use crate::factions::{self, FACTIONS_FILE, FactionDef, HISTORY_FILE, HistoryTuning};
 use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
@@ -34,6 +36,8 @@ pub struct Content {
     pub scenarios: BTreeMap<String, ScenarioDef>,
     pub galaxy: GalaxyContent,
     pub economy: EconomyContent,
+    pub factions: BTreeMap<String, FactionDef>,
+    pub history: HistoryTuning,
 }
 
 mod embedded {
@@ -80,6 +84,9 @@ impl Content {
         let Some(economy) = std::mem::take(&mut loaded.economy).finish(&mut errors) else {
             return Err(errors.into_vec());
         };
+        let Some((factions, history)) = loaded.factions_and_history(&mut errors) else {
+            return Err(errors.into_vec());
+        };
         if !loaded.saw_systems {
             errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
         }
@@ -91,6 +98,8 @@ impl Content {
             scenarios: loaded.scenarios,
             galaxy,
             economy,
+            factions,
+            history,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -112,6 +121,14 @@ impl Content {
             self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
         }
         economy_files::check(&self.economy, &self.galaxy, errors);
+        for good in &self.history.headline_shortages {
+            if !self.economy.goods.contains_key(good) {
+                errors.push(
+                    HISTORY_FILE,
+                    format!("headline_shortages: unknown good `{good}`"),
+                );
+            }
+        }
     }
 
     fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
@@ -229,9 +246,27 @@ struct Loaded {
     world_types: Option<BTreeMap<String, WorldTypeDef>>,
     names: Option<NameTables>,
     economy: economy_files::EconomyParts,
+    factions: Option<BTreeMap<String, FactionDef>>,
+    history: Option<HistoryTuning>,
 }
 
 impl Loaded {
+    /// The faction definitions and history tuning, or an error for each
+    /// missing file.
+    fn factions_and_history(
+        &mut self,
+        errors: &mut Errors,
+    ) -> Option<(BTreeMap<String, FactionDef>, HistoryTuning)> {
+        let (factions, history) = (self.factions.take(), self.history.take());
+        if factions.is_none() {
+            errors.push(FACTIONS_FILE, "missing (factions are required)");
+        }
+        if history.is_none() {
+            errors.push(HISTORY_FILE, "missing (history tuning is required)");
+        }
+        Some((factions?, history?))
+    }
+
     /// The galaxy content, or an error for each missing file.
     fn galaxy(&mut self, errors: &mut Errors) -> Option<GalaxyContent> {
         let generation = self.generation.take();
@@ -258,7 +293,11 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
     if loaded.economy.route(path, text, errors) {
         return;
     }
-    if path == SYSTEMS_FILE {
+    if path == FACTIONS_FILE {
+        loaded.factions = Some(factions::parse_factions(path, text, errors));
+    } else if path == HISTORY_FILE {
+        loaded.history = factions::parse_history(path, text, errors);
+    } else if path == SYSTEMS_FILE {
         loaded.saw_systems = true;
         loaded.systems = systems::parse(path, text, errors);
     } else if path == TUNING_FILE {

@@ -11,6 +11,8 @@ const NAMES: &str = include_str!("../../../../data/galaxy/names.csv");
 const GOODS: &str = include_str!("../../../../data/economy/goods.toml");
 const INDUSTRIES: &str = include_str!("../../../../data/economy/industries.toml");
 const ECONOMY: &str = include_str!("../../../../data/economy/economy.toml");
+const FACTIONS: &str = include_str!("../../../../data/factions/factions.toml");
+const HISTORY: &str = include_str!("../../../../data/history/history.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -25,6 +27,8 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("economy/goods.toml", GOODS.to_owned()),
         ("economy/industries.toml", INDUSTRIES.to_owned()),
         ("economy/economy.toml", ECONOMY.to_owned()),
+        ("factions/factions.toml", FACTIONS.to_owned()),
+        ("history/history.toml", HISTORY.to_owned()),
     ]
 }
 
@@ -210,5 +214,51 @@ fn content_missing_economy_file_is_error() {
     assert_eq!(
         messages(load(&files)),
         vec!["data/economy/goods.toml: missing (the economy needs it)".to_owned()]
+    );
+}
+
+#[test]
+fn content_missing_factions_file_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "factions/factions.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("factions are required"))
+    );
+}
+
+#[test]
+fn content_missing_history_file_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "history/history.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("history tuning is required"))
+    );
+}
+
+#[test]
+fn content_unknown_headline_good_is_error() {
+    let files: Vec<(&str, String)> = real_files()
+        .into_iter()
+        .map(|(p, t)| {
+            let t = if p == "history/history.toml" {
+                t.replace("\"water\"", "\"unobtainium\"")
+            } else {
+                t
+            };
+            (p, t)
+        })
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("unknown good `unobtainium`"))
     );
 }
