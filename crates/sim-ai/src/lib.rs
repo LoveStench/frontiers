@@ -1,0 +1,8 @@
+//! Decisions in Frontiers as pure functions over beliefs (DESIGN.md §16
+//! item 3). Depends only on `sim-beliefs` and `sim-data`: it cannot name a
+//! world, market, trader or fleet, so it cannot read ground truth.
+
+pub mod trader;
+
+#[cfg(test)]
+mod tests;

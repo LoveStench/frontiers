@@ -1,0 +1,15 @@
+[package]
+name = "sim-ai"
+description = "Frontiers faction and crew decisions as pure functions over beliefs. Never depends on sim-core (DESIGN.md section 16 item 3)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim-beliefs.workspace = true
+sim-data.workspace = true
+
+[lints]
+workspace = true

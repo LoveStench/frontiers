@@ -13,6 +13,8 @@ serde.workspace = true
 postcard.workspace = true
 rayon.workspace = true
 sim-data.workspace = true
+sim-beliefs.workspace = true
+sim-ai.workspace = true
 
 [lints]
 workspace = true

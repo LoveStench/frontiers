@@ -4,8 +4,7 @@
 //! numbers (§16). No world or trader reads another's state except through
 //! the trader's own sightings (beliefs only, §16 item 3).
 
-pub mod chart;
-pub mod market;
+pub use sim_beliefs::{chart, market};
 pub mod orders;
 mod planning;
 mod player;
@@ -24,7 +23,7 @@ use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 use chart::Chart;
-pub use routes::Routes;
+pub use routes::{Routes, routes_of};
 use trader::{LocalMarket, Pilot, Place, Trader};
 use trading::TradeNote;
 use world::{Rates, WorldEconomy};
@@ -104,7 +103,7 @@ impl Economy {
             market: e.tuning.market,
             production: e.tuning.production,
             trading: e.tuning.traders,
-            routes: Routes::of(galaxy),
+            routes: routes_of(galaxy),
             world_system: galaxy.worlds.iter().map(|w| w.system).collect(),
             bulk_goods: common_goods(content),
             system_worlds: system_worlds(galaxy),

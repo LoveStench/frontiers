@@ -219,6 +219,16 @@ fn trader(memory: Vec<Sighting>) -> Trader {
     }
 }
 
+/// The planner's view of trader `t` (what it knows about itself).
+fn me_of(t: &Trader) -> super::trader::Me<'_> {
+    super::trader::Me {
+        bulk: t.bulk,
+        credits: t.credits,
+        cargo: t.hold.first().copied(),
+        memory: &t.memory,
+    }
+}
+
 fn tuning() -> TraderTuning {
     TraderTuning {
         explore_pct: 0,
@@ -243,7 +253,7 @@ fn line_routes() -> Routes {
             hours: 10,
         },
     ];
-    Routes::of(&g)
+    routes_of(&g)
 }
 
 fn outlook<'a>(
@@ -404,7 +414,7 @@ fn buyable_here_includes_only_goods_on_sale() {
     let m = market(10, 1000);
     let here = [m.view(0)];
     let o = outlook(&here, &routes, &t, &mt);
-    assert_eq!(trader(Vec::new()).buyable_here(&o), 0b01);
+    assert_eq!(me_of(&trader(Vec::new())).buyable_here(&o), 0b01);
 }
 
 #[test]
@@ -417,7 +427,7 @@ fn buyable_here_bulk_skips_goods_it_cannot_carry() {
     o.bulk_goods = 0b10;
     let mut tr = trader(Vec::new());
     tr.bulk = true;
-    assert_eq!(tr.buyable_here(&o), 0);
+    assert_eq!(me_of(&tr).buyable_here(&o), 0);
 }
 
 #[test]
@@ -425,7 +435,7 @@ fn buyable_here_with_no_markets_is_empty() {
     let routes = line_routes();
     let (t, mt) = (tuning(), market_tuning());
     let o = outlook(&[], &routes, &t, &mt);
-    assert_eq!(trader(Vec::new()).buyable_here(&o), 0);
+    assert_eq!(me_of(&trader(Vec::new())).buyable_here(&o), 0);
 }
 
 #[test]
