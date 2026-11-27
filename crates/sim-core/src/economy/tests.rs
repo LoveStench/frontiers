@@ -164,6 +164,8 @@ impl Owned {
             stock: &self.stock,
             use_per_day: &self.usage,
             needed: 0,
+            people: 1000,
+            short: 0,
         }
     }
 }
@@ -188,6 +190,8 @@ fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
         stock: vec![10 * 1000 / price, 0],
         target: vec![1000, 0],
         needed: 0,
+        people: 1000,
+        short: 0,
     }
 }
 

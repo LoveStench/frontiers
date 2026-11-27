@@ -19,6 +19,10 @@ pub struct Sighting {
     pub stock: Vec<u32>,
     pub target: Vec<u32>,
     pub needed: u32,
+    /// People living there (news, §5c).
+    pub people: u64,
+    /// Goods it was short of, as a bitset (news, §5c).
+    pub short: u32,
 }
 
 /// One lot in a trader's own hold.
@@ -46,6 +50,10 @@ pub struct LocalMarket<'a> {
     pub use_per_day: &'a [u64],
     /// Goods it needs (rather than merely wants), as a bitset.
     pub needed: u32,
+    /// People living there.
+    pub people: u64,
+    /// Goods it is short of, as a bitset.
+    pub short: u32,
 }
 
 impl LocalMarket<'_> {
@@ -88,6 +96,8 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
             stock,
             target,
             needed: m.needed,
+            people: m.people,
+            short: m.short,
         });
     }
     let keep = usize::try_from(cap).unwrap_or(usize::MAX);

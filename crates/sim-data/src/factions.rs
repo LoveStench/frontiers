@@ -25,7 +25,8 @@ pub struct FactionDef {
 #[serde(deny_unknown_fields)]
 pub struct HistoryTuning {
     pub full_detail_days: u32,
-    pub headline_shortages: Vec<String>,
+    /// Days a headline-good shortage must last to be a famine.
+    pub famine_after_days: u32,
 }
 
 #[derive(Deserialize)]
@@ -82,6 +83,9 @@ pub fn parse_history(file: &str, text: &str, errors: &mut Errors) -> Option<Hist
     };
     if t.full_detail_days == 0 {
         errors.push(file, "full_detail_days must be above 0");
+    }
+    if t.famine_after_days == 0 {
+        errors.push(file, "famine_after_days must be above 0");
     }
     Some(t)
 }

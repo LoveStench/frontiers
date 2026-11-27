@@ -71,3 +71,15 @@ fn history_zero_detail_days_is_error() {
             .any(|m| m.contains("full_detail_days must be above 0"))
     );
 }
+
+#[test]
+fn history_zero_famine_days_is_error() {
+    let text = HISTORY.replace("famine_after_days = 14", "famine_after_days = 0");
+    let mut errors = Errors::default();
+    parse_history(HISTORY_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("famine_after_days must be above 0"))
+    );
+}

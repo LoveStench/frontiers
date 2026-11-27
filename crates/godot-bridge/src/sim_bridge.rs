@@ -15,7 +15,9 @@ use sim_core::{BuildId, Command, GenConfig, Snapshot, Speed};
 use sim_data::Content;
 
 use crate::sim_thread::{Output, Request, SimThread, coalesce};
-use crate::{boarding_dict, combat_dict, economy_dict, galaxy_dict, player_dict, ship_dict};
+use crate::{
+    boarding_dict, combat_dict, economy_dict, factions_dict, galaxy_dict, player_dict, ship_dict,
+};
 
 /// Speeds in the order the UI numbers them (0 = x1 ... 3 = fast-forward).
 const SPEEDS: [Speed; 4] = [Speed::X1, Speed::X3, Speed::X10, Speed::FastForward];
@@ -31,6 +33,8 @@ pub struct SimBridge {
     galaxy_serial: i64,
     /// Bumped whenever the economy view changes (at most once a game hour).
     economy_serial: i64,
+    /// Bumped whenever the factions view changes (at most once a game hour).
+    factions_serial: i64,
     /// `(id, name)` of every good, in goods order.
     goods: Vec<(String, String)>,
     base: Base<Node>,
@@ -462,6 +466,19 @@ impl SimBridge {
             .collect()
     }
 
+    /// Changes whenever `factions_state()` would return something new.
+    #[func]
+    fn factions_serial(&self) -> i64 {
+        self.factions_serial
+    }
+
+    /// Factions' beliefs and the latest headlines (see
+    /// `factions_dict::factions`); empty before the first snapshot.
+    #[func]
+    fn factions_state(&self) -> VarDictionary {
+        self.read(|s| factions_dict::factions(&s.factions))
+    }
+
     /// The player's trader (see `player_dict::player`); empty with none.
     #[func]
     fn player_state(&self) -> VarDictionary {
@@ -563,26 +580,27 @@ impl SimBridge {
         self.snapshot.as_ref().map(f).unwrap_or_default()
     }
 
+    /// Bumps each serial whose part of the snapshot changed.
+    fn bump_serials(&mut self, snapshot: &Snapshot) {
+        let old = self.snapshot.as_ref();
+        if layout_changed(old, snapshot) {
+            self.layout_serial += 1;
+        }
+        if !old.is_some_and(|o| Arc::ptr_eq(&o.galaxy, &snapshot.galaxy)) {
+            self.galaxy_serial += 1;
+        }
+        if !old.is_some_and(|o| Arc::ptr_eq(&o.economy, &snapshot.economy)) {
+            self.economy_serial += 1;
+        }
+        if !old.is_some_and(|o| Arc::ptr_eq(&o.factions, &snapshot.factions)) {
+            self.factions_serial += 1;
+        }
+    }
+
     fn receive(&mut self, output: Output) {
         match output {
             Output::Snapshot(snapshot) => {
-                if layout_changed(self.snapshot.as_ref(), &snapshot) {
-                    self.layout_serial += 1;
-                }
-                if !self
-                    .snapshot
-                    .as_ref()
-                    .is_some_and(|old| Arc::ptr_eq(&old.galaxy, &snapshot.galaxy))
-                {
-                    self.galaxy_serial += 1;
-                }
-                if !self
-                    .snapshot
-                    .as_ref()
-                    .is_some_and(|old| Arc::ptr_eq(&old.economy, &snapshot.economy))
-                {
-                    self.economy_serial += 1;
-                }
+                self.bump_serials(&snapshot);
                 self.snapshot = Some(*snapshot);
                 self.signals().snapshot_changed().emit();
             }

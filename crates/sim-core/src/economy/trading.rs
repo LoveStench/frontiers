@@ -41,6 +41,7 @@ impl Economy {
     /// trader sells what it can and waits a dock period before planning.
     pub(super) fn dock(&mut self, i: usize, system: u16, hour: u64) {
         self.traders[i].chart.add(system);
+        self.arrivals.push((i, system));
         let until = match self.traders[i].pilot {
             Pilot::Planner => {
                 self.sell_all(i, system, hour);
@@ -249,7 +250,7 @@ impl Economy {
     /// markets there as it last saw them.
     pub(crate) fn depart(&mut self, i: usize, from: u16, path: &[u16], hour: u64) {
         let here = &self.system_worlds[usize::from(from)];
-        let local = local_markets(&self.worlds, here);
+        let local = local_markets(&self.worlds, &self.short, here);
         let cap = self.traders[i].memory_cap;
         self.traders[i].observe(from, self.day, &local, cap);
         let Some((&to, rest)) = path.split_first() else {

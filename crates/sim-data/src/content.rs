@@ -121,14 +121,6 @@ impl Content {
             self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
         }
         economy_files::check(&self.economy, &self.galaxy, errors);
-        for good in &self.history.headline_shortages {
-            if !self.economy.goods.contains_key(good) {
-                errors.push(
-                    HISTORY_FILE,
-                    format!("headline_shortages: unknown good `{good}`"),
-                );
-            }
-        }
     }
 
     fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {

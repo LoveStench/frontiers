@@ -20,6 +20,7 @@ use crate::config::GenConfig;
 use crate::economy::orders::{Order, OrderError};
 use crate::economy::view::EconomyView;
 use crate::event::{Event, EventId};
+use crate::factions_view::FactionsView;
 use crate::galaxy::{Galaxy, RuleCheck};
 use crate::save::{self, SaveError};
 use crate::seed::{self, SeedError};
@@ -132,6 +133,8 @@ pub struct Snapshot {
     pub galaxy_checks: Arc<Vec<RuleCheck>>,
     /// Markets and traders (shared; rebuilt at most once per game hour).
     pub economy: Arc<EconomyView>,
+    /// Factions' beliefs and the latest headlines (dev view; hourly).
+    pub factions: Arc<FactionsView>,
     /// Every bubble ship, in bubble order (empty with no bubble).
     pub ships: Vec<ShipView>,
     pub combat: Option<CombatView>,
@@ -183,6 +186,8 @@ pub struct Host {
     galaxy_checks: Arc<Vec<RuleCheck>>,
     /// The economy view and the game hour it was built at.
     economy_view: RefCell<Option<(u64, Arc<EconomyView>)>>,
+    /// The factions view and the game hour it was built at.
+    factions_view: RefCell<Option<(u64, Arc<FactionsView>)>>,
 }
 
 impl Host {
@@ -203,6 +208,7 @@ impl Host {
         Self {
             galaxy_checks: Arc::new(checks),
             economy_view: RefCell::new(None),
+            factions_view: RefCell::new(None),
             sim,
             build,
             content,
@@ -359,6 +365,7 @@ impl Host {
             galaxy: self.sim.galaxy_shared(),
             galaxy_checks: Arc::clone(&self.galaxy_checks),
             economy: self.economy_view(),
+            factions: self.factions_view(),
             ships: self
                 .sim
                 .bubble()
@@ -370,6 +377,20 @@ impl Host {
             abstract_mode: self.sim.bubble().is_some_and(Bubble::is_abstract),
             boarding: self.sim.bubble().and_then(|b| b.boarding.clone()),
             ship_ticks: self.sim.bubble().map_or(0, Bubble::ship_ticks),
+        }
+    }
+
+    /// The factions view for the current game hour, building it if needed.
+    fn factions_view(&self) -> Arc<FactionsView> {
+        let hour = self.sim.clock().0 / crate::time::TICKS_PER_HOUR;
+        let mut cache = self.factions_view.borrow_mut();
+        match cache.as_ref() {
+            Some((h, view)) if *h == hour => Arc::clone(view),
+            _ => {
+                let view = Arc::new(FactionsView::of(&self.sim));
+                *cache = Some((hour, Arc::clone(&view)));
+                view
+            }
         }
     }
 

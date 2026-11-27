@@ -242,23 +242,3 @@ fn content_missing_history_file_is_error() {
             .any(|m| m.contains("history tuning is required"))
     );
 }
-
-#[test]
-fn content_unknown_headline_good_is_error() {
-    let files: Vec<(&str, String)> = real_files()
-        .into_iter()
-        .map(|(p, t)| {
-            let t = if p == "history/history.toml" {
-                t.replace("\"water\"", "\"unobtainium\"")
-            } else {
-                t
-            };
-            (p, t)
-        })
-        .collect();
-    assert!(
-        messages(load(&files))
-            .iter()
-            .any(|m| m.contains("unknown good `unobtainium`"))
-    );
-}

@@ -7,6 +7,7 @@ mod bench_boarding;
 mod bench_combat;
 mod bench_economy;
 mod bench_ship;
+mod chronicle;
 mod galaxy_gen;
 mod lint;
 mod sweep;
@@ -20,6 +21,7 @@ use sim_core::{BuildId, Sim, seed};
 const USAGE: &str = "usage:
   headless-runner run   [--seed <string> | --seed-number <n>] [--years <n>]
   headless-runner bench [--seed-number <n>] [--years <n>]
+  headless-runner chronicle [--seed <string> | --seed-number <n>] [--years <n>]
   headless-runner gen [--seed <string> | --seed-number <n>] [--systems <n>] [--regions <n>]
   headless-runner gen-sweep [--seeds <n>] [--systems <n>] [--regions <n>]
   headless-runner sweep [--seeds <n>] [--years <n>]
@@ -42,6 +44,7 @@ fn main() -> ExitCode {
     let result = match cli {
         Cli::Run(run_args) => run(&run_args),
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
+        Cli::Chronicle(run_args) => chronicle::chronicle(&run_args, &build()),
         Cli::Gen(gen_args) => galaxy_gen::gen_one(&gen_args, &build()),
         Cli::GenSweep(sweep_args) => galaxy_gen::sweep(&sweep_args),
         Cli::Sweep(history) => sweep::sweep(&history),

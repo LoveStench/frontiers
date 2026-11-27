@@ -5,6 +5,7 @@
 //! No ground truth lives here. `sim-ai` decides from these types only;
 //! `sim-core` holds the truth and builds them from what each agent has seen.
 
+pub mod belief;
 pub mod chart;
 pub mod hash;
 pub mod market;

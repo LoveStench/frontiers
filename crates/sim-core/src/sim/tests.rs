@@ -1,6 +1,7 @@
 use super::*;
+use crate::event::EventId;
 use crate::ship::Ship;
-use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR};
+use crate::time::{HOURS_PER_DAY, HOURS_PER_YEAR, TICKS_PER_HOUR};
 use sim_data::Content;
 
 fn content() -> Content {
@@ -116,4 +117,103 @@ fn sim_hour_after_closing_bubble_mid_hour_lands_on_boundary() {
     s.close_bubble();
     s.step_hour();
     assert_eq!(s.clock(), Tick(TICKS_PER_HOUR));
+}
+
+/// Worlds in faction `f`'s hub system.
+fn hub_worlds(s: &Sim, f: usize) -> Vec<usize> {
+    let hub = s.factions[f].hub;
+    (0..s.galaxy.worlds.len())
+        .filter(|&w| s.galaxy.worlds[w].system == hub)
+        .collect()
+}
+
+#[test]
+fn sim_with_no_ships_factions_know_only_their_hub_system() {
+    let mut s = sim(1);
+    s.economy.traders.clear();
+    s.economy.player = None;
+    s.step_hours(30 * HOURS_PER_DAY);
+    for f in 0..s.factions.len() {
+        let known: Vec<usize> = (0..s.galaxy.worlds.len())
+            .filter(|&w| s.factions[f].beliefs.worlds[w].is_some())
+            .collect();
+        assert_eq!(known, hub_worlds(&s, f), "faction {f}");
+    }
+}
+
+#[test]
+fn sim_with_ships_news_of_far_worlds_arrives_late() {
+    let mut s = sim(1);
+    s.step_hours(120 * HOURS_PER_DAY);
+    let today = s.economy.day;
+    for f in 0..s.factions.len() {
+        let hub = hub_worlds(&s, f);
+        let far: Vec<u32> = (0..s.galaxy.worlds.len())
+            .filter(|w| !hub.contains(w))
+            .filter_map(|w| {
+                s.factions[f]
+                    .beliefs
+                    .age(u16::try_from(w).unwrap_or(0), today)
+            })
+            .collect();
+        assert!(
+            !far.is_empty(),
+            "faction {f} heard nothing from beyond its hub"
+        );
+        assert!(far.iter().all(|age| *age <= today));
+        for h in &s.factions[f].beliefs.heard {
+            assert!(h.learned_day >= h.seen_day);
+        }
+    }
+}
+
+#[test]
+fn sim_hub_worlds_are_always_seen_today() {
+    let mut s = sim(1);
+    s.step_hours(10 * HOURS_PER_DAY);
+    let today = s.economy.day;
+    for f in 0..s.factions.len() {
+        for w in hub_worlds(&s, f) {
+            let w = u16::try_from(w).unwrap_or(0);
+            assert_eq!(s.factions[f].beliefs.age(w, today), Some(0));
+        }
+    }
+}
+
+#[test]
+fn sim_compaction_keeps_headlines_and_bounds_the_log() {
+    let mut s = sim(1);
+    s.step_hours(3 * HOURS_PER_YEAR);
+    let first = s.history.chronicle.first().map(|e| e.kind.clone());
+    assert!(matches!(first, Some(EventKind::GalaxyGenerated { .. })));
+    let window = u64::from(s.full_detail_days + 30) * HOURS_PER_DAY * TICKS_PER_HOUR;
+    let oldest = s
+        .log
+        .since(EventId(0))
+        .first()
+        .map_or(s.clock.0, |e| e.tick.0);
+    assert!(
+        s.clock.0 - oldest <= window,
+        "log holds events older than the window"
+    );
+    assert!(!s.history.decades.is_empty());
+    let held = u64::try_from(s.log.held()).unwrap_or(u64::MAX);
+    assert!(held < s.log.len());
+}
+
+#[test]
+fn sim_headlines_are_galaxy_creation_and_famines() {
+    let start = EventKind::GalaxyGenerated {
+        systems: 1,
+        attempts: 1,
+    };
+    assert!(is_headline(&start));
+    assert!(is_headline(&EventKind::FamineBegan { world: 0 }));
+    let over = EventKind::FamineEnded { world: 0, days: 20 };
+    assert!(is_headline(&over));
+    assert!(!is_headline(&EventKind::ShortageBegan {
+        world: 0,
+        good: 2
+    }));
+    assert!(!is_headline(&EventKind::BubbleOpened));
 }

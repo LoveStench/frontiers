@@ -1,0 +1,75 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/factions_debug/factions_debug.gd" id="1_factions"]
+[ext_resource type="Script" path="res://scripts/galaxy_debug/galaxy_map.gd" id="2_map"]
+
+[node name="FactionsDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_factions")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MapFrame" type="PanelContainer" parent="Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FactionsMap" type="Control" parent="Margin/Columns/MapFrame"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+script = ExtResource("2_map")
+
+[node name="Side" type="VBoxContainer" parent="Margin/Columns"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FactionPicker" type="OptionButton" parent="Margin/Columns/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FactionSummary" type="Label" parent="Margin/Columns/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Legend" type="Label" parent="Margin/Columns/Side"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+theme_override_font_sizes/font_size = 12
+text = "Ring: how old the faction's news of a system is (green fresh, red 60+ days, none: unknown). News reaches a faction only when a ship docks at its hub."
+autowrap_mode = 3
+
+[node name="BeliefLines" type="Label" parent="Margin/Columns/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Click a system to compare belief with truth."
+autowrap_mode = 3
+
+[node name="ChronicleTitle" type="Label" parent="Margin/Columns/Side"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+text = "Chronicle (newest first)"
+
+[node name="ChronicleList" type="ItemList" parent="Margin/Columns/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3

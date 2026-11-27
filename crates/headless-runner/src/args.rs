@@ -110,6 +110,8 @@ pub enum Cli {
     BenchEconomy {
         days: u64,
     },
+    /// Run one seed and print its chronicle.
+    Chronicle(RunArgs),
     /// Validate the content in this directory.
     Lint {
         dir: String,
@@ -131,6 +133,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     match command.as_str() {
         "run" => parse_run_args(rest).map(Cli::Run),
         "bench" => parse_run_args(rest).map(Cli::Bench),
+        "chronicle" => parse_run_args(rest).map(Cli::Chronicle),
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
         "sweep" => parse_sweep(rest),
@@ -411,6 +414,18 @@ mod tests {
         };
         let c = shape.apply(GenConfig::with_seed(3));
         assert_eq!((c.seed, c.systems, c.regions), (3, 90, 6));
+    }
+
+    #[test]
+    fn parse_chronicle_takes_run_options() {
+        let parsed = parse(&args(&["chronicle", "--seed-number", "7", "--years", "30"]));
+        assert_eq!(
+            parsed,
+            Ok(Cli::Chronicle(RunArgs {
+                seed: SeedSource::Number(7),
+                years: 30
+            }))
+        );
     }
 
     #[test]
