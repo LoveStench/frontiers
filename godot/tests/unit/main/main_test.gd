@@ -31,3 +31,24 @@ func test_debug_views_share_one_bridge() -> void:
 	var bridge: SimBridge = main.get_node("SimBridge") as SimBridge
 	assert_object((main.get_node("Tabs/GalaxyDebug") as GalaxyDebug).bridge).is_same(bridge)
 	assert_object((main.get_node("Tabs/ShipDebug") as ShipDebug).bridge).is_same(bridge)
+
+
+func test_main_opens_on_the_trade_screen_with_dev_views_hidden() -> void:
+	var main: Main = _make_main()
+	assert_bool((main.get_node("TradeScreen") as Control).visible).is_true()
+	assert_bool(main.dev_views_shown()).is_false()
+
+
+func test_toggling_dev_views_swaps_screens_and_back() -> void:
+	var main: Main = _make_main()
+	main.toggle_dev_views()
+	assert_bool(main.dev_views_shown()).is_true()
+	assert_bool((main.get_node("TradeScreen") as Control).visible).is_false()
+	main.toggle_dev_views()
+	assert_bool(main.dev_views_shown()).is_false()
+
+
+func test_trade_screen_shares_the_bridge() -> void:
+	var main: Main = _make_main()
+	var bridge: SimBridge = main.get_node("SimBridge") as SimBridge
+	assert_object((main.get_node("TradeScreen") as TradeScreen).bridge).is_same(bridge)

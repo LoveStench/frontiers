@@ -1,0 +1,173 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/trade/market_view.gd" id="1_market"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_mode"]
+
+[node name="MarketView" type="HBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+script = ExtResource("1_market")
+
+[node name="MainColumn" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="WorldBar" type="HBoxContainer" parent="MainColumn"]
+layout_mode = 2
+
+[node name="WorldTabs" type="HBoxContainer" parent="MainColumn/WorldBar"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="MainColumn/WorldBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LiveBadge" type="Label" parent="MainColumn/WorldBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.498039, 0.815686, 0.541176, 1)
+text = "● LIVE · you are docked here"
+
+[node name="TablePanel" type="PanelContainer" parent="MainColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TableScroll" type="ScrollContainer" parent="MainColumn/TablePanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="GoodsGrid" type="GridContainer" parent="MainColumn/TablePanel/TableScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+columns = 7
+
+[node name="TableNote" type="Label" parent="MainColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.560784, 0.592157, 0.639216, 1)
+theme_override_font_sizes/font_size = 12
+text = "Goods this world sells or buys. It only sells stock above the 45 days of its own use it keeps. \"Best you remember\" is your own sightings, with the price expected when you get there."
+autowrap_mode = 3
+
+[node name="TrafficPanel" type="PanelContainer" parent="MainColumn"]
+layout_mode = 2
+
+[node name="TrafficVBox" type="VBoxContainer" parent="MainColumn/TrafficPanel"]
+layout_mode = 2
+
+[node name="TrafficTitle" type="Label" parent="MainColumn/TrafficPanel/TrafficVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+text = "Traffic here (newest first)"
+
+[node name="TrafficLines" type="Label" parent="MainColumn/TrafficPanel/TrafficVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "No trades seen here yet."
+
+[node name="TradePanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="TradeVBox" type="VBoxContainer" parent="TradePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TradeGoodName" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Choose a good"
+
+[node name="TradeHeld" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+
+[node name="ModeRow" type="HBoxContainer" parent="TradePanel/TradeVBox"]
+layout_mode = 2
+
+[node name="BuyModeButton" type="Button" parent="TradePanel/TradeVBox/ModeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_mode")
+text = "Buy"
+
+[node name="SellModeButton" type="Button" parent="TradePanel/TradeVBox/ModeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("ButtonGroup_mode")
+text = "Sell"
+
+[node name="QtyTitle" type="Label" parent="TradePanel/TradeVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+text = "Quantity"
+
+[node name="QtyRow" type="HBoxContainer" parent="TradePanel/TradeVBox"]
+layout_mode = 2
+
+[node name="LessButton" type="Button" parent="TradePanel/TradeVBox/QtyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Less"
+text = "−"
+
+[node name="QtySpin" type="SpinBox" parent="TradePanel/TradeVBox/QtyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 0.0
+rounded = true
+alignment = 2
+
+[node name="MoreButton" type="Button" parent="TradePanel/TradeVBox/QtyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "More"
+text = "+"
+
+[node name="AllButton" type="Button" parent="TradePanel/TradeVBox/QtyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "All"
+
+[node name="PreviewLines" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ConfirmButton" type="Button" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+disabled = true
+text = "Trade"
+
+[node name="ImpactNote" type="Label" parent="TradePanel/TradeVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.560784, 0.592157, 0.639216, 1)
+theme_override_font_sizes/font_size = 12
+text = "Big trades move the price against you: a trade is priced at the stock halfway through it."
+autowrap_mode = 3
+
+[node name="RefusalLabel" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941176, 0.639216, 0.368627, 1)
+autowrap_mode = 3

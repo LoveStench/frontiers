@@ -1,0 +1,112 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/trade/trade_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/trade/trade_map_canvas.gd" id="2_canvas"]
+
+[node name="TradeMap" type="HBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+script = ExtResource("1_map")
+
+[node name="MapColumn" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MapFrame" type="PanelContainer" parent="MapColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TradeMapCanvas" type="Control" parent="MapColumn/MapFrame"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+mouse_filter = 0
+script = ExtResource("2_canvas")
+
+[node name="Legend" type="Label" parent="MapColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+theme_override_font_sizes/font_size = 12
+text = "green: live, you are docked there   ·   grey: remembered, fades with age   ·   ? on a dashed lane: unknown, go there to chart it   ·   click a system · drag to pan · wheel to zoom"
+
+[node name="SidePanel" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RouteBox" type="PanelContainer" parent="SidePanel"]
+layout_mode = 2
+
+[node name="RouteVBox" type="VBoxContainer" parent="SidePanel/RouteBox"]
+layout_mode = 2
+
+[node name="RouteTitle" type="Label" parent="SidePanel/RouteBox/RouteVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+text = "Route"
+
+[node name="RouteLines" type="Label" parent="SidePanel/RouteBox/RouteVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Docked"
+
+[node name="StopButton" type="Button" parent="SidePanel/RouteBox/RouteVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+disabled = true
+text = "Stop at the next system"
+
+[node name="HoldBox" type="PanelContainer" parent="SidePanel"]
+layout_mode = 2
+
+[node name="HoldVBox" type="VBoxContainer" parent="SidePanel/HoldBox"]
+layout_mode = 2
+
+[node name="HoldTitle" type="Label" parent="SidePanel/HoldBox/HoldVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+text = "Hold"
+
+[node name="HoldLines" type="Label" parent="SidePanel/HoldBox/HoldVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Empty"
+
+[node name="SystemBox" type="PanelContainer" parent="SidePanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SystemVBox" type="VBoxContainer" parent="SidePanel/SystemBox"]
+layout_mode = 2
+
+[node name="MapSystemName" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Click a system"
+
+[node name="MapSystemInfo" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+autowrap_mode = 3
+
+[node name="MapPriceLines" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[node name="PlotButton" type="Button" parent="SidePanel/SystemBox/SystemVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+disabled = true
+text = "Plot route"

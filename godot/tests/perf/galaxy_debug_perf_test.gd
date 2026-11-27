@@ -30,6 +30,7 @@ func after() -> void:
 
 func test_galaxy_tab_frame_time_within_budget() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(MAIN_SCENE)
+	runner.simulate_action_pressed("dev_views_toggle")
 	var bridge: SimBridge = runner.find_child("SimBridge") as SimBridge
 	await runner.await_func_on(bridge, "has_snapshot").wait_until(3000).is_true()
 	var map: GalaxyMap = runner.find_child("GalaxyMap") as GalaxyMap
