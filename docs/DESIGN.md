@@ -141,6 +141,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 - **Planning:** it assumes each remembered market has kept consuming since it was seen, and estimates the price on arrival with the public price rule. Old sightings are trusted less (2% a day, never below 50%).
 - **Options**, each scored as profit per hour of the whole trip:
   - buy here and carry to the best remembered buyer;
+  - **buy at one world here and sell at another world in the same system** (Stage 6b, Draft 54): scored at today's prices over one dock period; the trader stays docked and sells when the dock period ends. The player can make the same run by hand;
   - head empty to a remembered glut when nothing here is worth buying;
   - explore a random neighbour (10% of the time, or when nothing is known).
 
@@ -660,7 +661,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
-- Draft 54 — Stage 6b, generation: food and medicine are never a region's starting gap, and a new food rule puts every world within 48 h of a farm (§5b-2, §5b-3, §14b). The hunger diagnosis showed chronic hunger came from worlds far from food, not from traders not knowing about them.
+- Draft 54 — Stage 6b: traders trade between worlds in the same system (§5b-3). Generation: food and medicine are never a region's starting gap, and a new food rule puts every world within 48 h of a farm (§5b-2, §5b-3, §14b). The hunger diagnosis showed chronic hunger came from worlds far from food, not from traders not knowing about them.
 - Draft 53 — Stage 8a as built: news carried by ships to faction hubs (§5c), the chronicle and compaction with famines as headlines (§16 item 6), population growth needs a stock buffer (§5b-3). Chronic hunger traced to the trader planner; Stage 6b added to the build order.
 - Draft 52 — Beliefs-only AI enforced by crate boundaries (`sim-beliefs`, `sim-ai`; §16 item 3). Many-ship battles as pairings of Stage 3 duels (§7b). Stage 8 split into 8a–8d (`docs/build-order.md`).
 - Draft 51 — Strategic hour in three phases with parallel trader planning (§5b-3); identical results serial or parallel.

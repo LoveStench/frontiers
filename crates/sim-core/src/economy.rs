@@ -191,6 +191,8 @@ impl Economy {
                 } else {
                     self.next_hop(i, at, hour);
                 }
+            } else {
+                self.finish_in_system_run(i, hour);
             }
         }
     }

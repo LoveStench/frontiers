@@ -376,6 +376,8 @@ struct Driver {
     sell_at: u16,
     plan_at: u64,
     docked: bool,
+    /// When an in-system run's cargo is due to be sold here.
+    sell_here_at: Option<u64>,
 }
 
 impl Driver {
@@ -389,6 +391,10 @@ impl Driver {
             self.docked = true;
             self.sell_on_arrival(e, system, hour);
             self.plan_at = hour + u64::from(e.trading.dock_hours);
+        }
+        if self.sell_here_at.is_some_and(|at| hour >= at) {
+            self.sell_here_at = None;
+            self.sell_on_arrival(e, system, hour);
         }
         (hour >= self.plan_at).then(|| (system, e.choose(self.i, system)))
     }
@@ -409,10 +415,28 @@ impl Driver {
 
     /// After the other planners have acted: carries out the plan by order.
     fn after_plans(&mut self, e: &mut Economy, hour: u64, made: Option<(u16, Plan)>) {
-        let Some((_, plan)) = made else {
+        let Some((here, plan)) = made else {
             return;
         };
-        let dest = match plan {
+        let dest = self.buy_or_aim(e, hour, plan);
+        let wait = hour + u64::from(e.trading.dock_hours.max(1));
+        match dest {
+            // An in-system run: wait out a dock period, then sell here.
+            Some(to) if to == here => {
+                self.plan_at = wait;
+                self.sell_here_at = Some(wait);
+            }
+            Some(to) => assert_eq!(
+                e.order(self.i, Order::TravelTo { system: to }, hour),
+                Ok(())
+            ),
+            None => self.plan_at = wait,
+        }
+    }
+
+    /// Buys what the plan buys (by order); returns where it heads next.
+    fn buy_or_aim(&mut self, e: &mut Economy, hour: u64, plan: Plan) -> Option<u16> {
+        match plan {
             Plan::Buy {
                 world,
                 good,
@@ -439,13 +463,6 @@ impl Driver {
             }
             Plan::Fetch { system: to } | Plan::Explore { system: to } => Some(to),
             Plan::Wait => None,
-        };
-        match dest {
-            Some(to) => assert_eq!(
-                e.order(self.i, Order::TravelTo { system: to }, hour),
-                Ok(())
-            ),
-            None => self.plan_at = hour + u64::from(e.trading.dock_hours.max(1)),
         }
     }
 }
@@ -507,6 +524,7 @@ fn commanded_trader_driven_by_the_planner_matches_an_npc_exactly() {
         sell_at: NO_WORLD,
         plan_at,
         docked: true,
+        sell_here_at: None,
     };
     run_side_by_side(&mut npc, &mut cmd, &mut d, 24 * 120);
     let start = u64::from(npc.trading.start_credits);

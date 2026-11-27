@@ -1,7 +1,8 @@
 //! The NPC trader planner (DESIGN.md §5b-3). A docked trader plans its next
 //! run from the markets it can see here and its own memory of markets it
 //! has left: buy here and carry it to the market it remembers paying best
-//! for the time it takes, adjusted for how old the memory is; or head empty
+//! for the time it takes, adjusted for how old the memory is; or buy at one
+//! world here and sell at another world in the same system; or head empty
 //! to a remembered glut; or explore.
 //!
 //! Beliefs only (§16 item 3): this crate cannot name any ground-truth type.
@@ -16,7 +17,9 @@ use sim_data::economy::{MAX_GOODS, MarketTuning, TraderTuning};
 /// What a trader decided to do next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Plan {
-    /// Buy `qty` of `good` at `world`, then take it to `sell_at` in `system`.
+    /// Buy `qty` of `good` at `world`, then take it to `sell_at` in `system`
+    /// (which may be the system it is in: an in-system run, sold when the
+    /// dock period ends).
     Buy {
         world: u16,
         good: u8,
@@ -71,9 +74,15 @@ impl Me<'_> {
         let best = match self.cargo {
             Some(c) => self.best_sale(&self.views(o, 1 << c.good), c),
             None if explore => None,
-            None => self
-                .best_buy(o, &self.views(o, self.buyable_here(o)))
-                .or_else(|| self.best_fetch(o, &self.views(o, u32::MAX))),
+            None => {
+                let on_sale = self.buyable_here(o);
+                // Nothing on sale here: no buy-here run, so no views.
+                let here = (on_sale != 0)
+                    .then(|| self.best_buy(o, &self.views(o, on_sale)))
+                    .flatten();
+                better(here, self.best_in_system(o, on_sale))
+            }
+            .or_else(|| self.best_fetch(o, &self.views(o, self.carried(o)))),
         };
         match best {
             Some((_, plan)) => plan,
@@ -143,6 +152,47 @@ impl Me<'_> {
                             qty: units,
                             sell_at: v.sighting.world,
                             system: v.sighting.system,
+                        };
+                        best = Some((score, plan));
+                    }
+                }
+            }
+        }
+        best.map(|(s, p)| (s.value(), p))
+    }
+
+    /// The best run that buys at one world here and sells at another in
+    /// the same system, at today's prices, taking one dock period. Only
+    /// goods in `on_sale` (see `buyable_here`) can start one.
+    fn best_in_system(&self, o: &Outlook, on_sale: u32) -> Best {
+        if o.local.len() < 2 || on_sale == 0 {
+            return None;
+        }
+        let margin = 100 + u64::from(o.tuning.min_margin_pct);
+        let hours = u64::from(o.tuning.dock_hours.max(1));
+        let mut best: Option<(Score, Plan)> = None;
+        for m in o.local {
+            for g in (0..MAX_GOODS).filter(|&g| on_sale & 1 << g != 0) {
+                let qty = self.affordable(m, g, o.tuning);
+                if qty == 0 {
+                    continue;
+                }
+                let buy = u64::from(m.prices[g]);
+                for n in o.local.iter().filter(|n| n.world != m.world) {
+                    let sell = u64::from(n.prices[g]);
+                    let room = n.target[g].saturating_sub(n.stock[g]);
+                    let units = u64::from(qty).min(room);
+                    if units == 0 || sell * 100 <= buy * margin {
+                        continue;
+                    }
+                    let score = Score::new((sell - buy) * 100 * units, hours);
+                    if best.is_none_or(|(b, _)| score.beats(b)) {
+                        let plan = Plan::Buy {
+                            world: m.world,
+                            good: u8::try_from(g).unwrap_or(0),
+                            qty: u32::try_from(units).unwrap_or(0),
+                            sell_at: n.world,
+                            system: o.here,
                         };
                         best = Some((score, plan));
                     }
@@ -222,14 +272,15 @@ impl Me<'_> {
     /// hours and what it is expected to pay and take on arrival. Only the
     /// goods in the bitset `goods` are worked out; the rest read as 0.
     fn views<'a>(&'a self, o: &Outlook, goods: u32) -> Vec<View<'a>> {
-        self.memory
-            .iter()
-            .filter(|s| s.system != o.here)
-            .filter_map(|s| {
-                let hours = o.routes.hours(o.here, s.system);
-                (hours != NO_ROUTE).then(|| View::of(s, hours, o, goods))
-            })
-            .collect()
+        // Sized once: views are large, so growing the list would copy them.
+        let mut out = Vec::with_capacity(self.memory.len());
+        for s in self.memory.iter().filter(|s| s.system != o.here) {
+            let hours = o.routes.hours(o.here, s.system);
+            if hours != NO_ROUTE {
+                out.push(View::of(s, hours, o, goods));
+            }
+        }
+        out
     }
 
     /// Goods some market here has surplus of and this ship may carry, as a
@@ -243,6 +294,11 @@ impl Me<'_> {
             .fold(0, |mask, g| mask | 1 << g)
     }
 
+    /// Goods this ship may carry, as a bitset (bulk freighters: common only).
+    fn carried(&self, o: &Outlook) -> u32 {
+        if self.bulk { o.bulk_goods } else { u32::MAX }
+    }
+
     /// Units of good `g` it can buy at `m` (hold, stock on sale, credits).
     fn affordable(&self, m: &LocalMarket, g: usize, t: &TraderTuning) -> u32 {
         let price = u64::from(m.prices[g].max(1));
@@ -253,6 +309,15 @@ impl Me<'_> {
         };
         let qty = u64::from(hold).min(m.for_sale(g)).min(self.credits / price);
         u32::try_from(qty).unwrap_or(0)
+    }
+}
+
+/// The higher-scoring of two runs (the first on a tie).
+fn better(a: Best, b: Best) -> Best {
+    match (a, b) {
+        (Some(x), Some(y)) if y.0 > x.0 => Some(y),
+        (Some(x), _) => Some(x),
+        (None, y) => y,
     }
 }
 

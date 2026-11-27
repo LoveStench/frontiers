@@ -20,6 +20,8 @@ const STAPLES: [&str; 2] = ["food", "water"];
 /// A sighting this many days old or newer counts as fresh.
 const FRESH_DAYS: u32 = 30;
 /// A world hungry this often (per mille of days) is chronic.
+/// Worlds within this many hours count as the neighbourhood's supply.
+const NEAR_HOURS: u32 = 24;
 const CHRONIC_PERMILLE: u64 = 100;
 
 /// One world of one seed.
@@ -47,6 +49,9 @@ pub struct WorldRow {
     pub nearest_hours: [u32; 2],
     /// Sum over counted days of traders holding a fresh sighting.
     pub knowers: u64,
+    /// Per staple, at the end: what worlds within `NEAR_HOURS` make as %
+    /// of what they need (100 when they need none).
+    pub near_supply_pct: [u64; 2],
 }
 
 impl WorldRow {
@@ -143,7 +148,30 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, staples: [usize; 2]) -
     for (row, w) in rows.iter_mut().zip(&sim.economy().worlds) {
         row.people_end = w.people;
     }
+    near_supply(&sim, &mut rows, staples);
     rows
+}
+
+/// Each world's neighbourhood balance of each staple at today's people.
+fn near_supply(sim: &Sim, rows: &mut [WorldRow], staples: [usize; 2]) {
+    let e = sim.economy();
+    let n = rows.len();
+    let flow = |w: usize, g: usize| {
+        let (r, people) = (e.rates_of(w), e.worlds[w].people);
+        (daily(r.makes[g], people), daily(r.needs[g], people))
+    };
+    for w in 0..n {
+        let near: Vec<usize> = (0..n)
+            .filter(|&v| e.route_hours(rows[w].system, rows[v].system) <= NEAR_HOURS)
+            .collect();
+        for k in 0..2 {
+            let (made, needed) = near.iter().fold((0, 0), |(m, d), &v| {
+                let (a, b) = flow(v, staples[k]);
+                (m + a, d + b)
+            });
+            rows[w].near_supply_pct[k] = (made * 100).checked_div(needed).unwrap_or(100);
+        }
+    }
 }
 
 /// What does not change: kind, makers nearby, starting people.
@@ -221,12 +249,13 @@ fn csv(rows: &[WorldRow]) -> String {
         "seed,world,system,kind,people_start,people_end,hungry_permille,\
          food_short_days,water_short_days,food_delivered_pct,water_delivered_pct,\
          makes_food,makes_water,food_in_system,water_in_system,\
-         food_nearest_hours,water_nearest_hours,fresh_knowers_x10\n",
+         food_nearest_hours,water_nearest_hours,fresh_knowers_x10,\
+         food_near_supply_pct,water_near_supply_pct\n",
     );
     for r in rows {
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             r.seed,
             r.world,
             r.system,
@@ -245,6 +274,8 @@ fn csv(rows: &[WorldRow]) -> String {
             r.nearest_hours[0],
             r.nearest_hours[1],
             r.knowers_x10(),
+            r.near_supply_pct[0],
+            r.near_supply_pct[1],
         );
     }
     out
