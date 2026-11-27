@@ -26,7 +26,7 @@ pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
         station(
             military,
             me,
-            &navy::stations(&o, military.fleets_of(me).count()),
+            &sim_ai::war::stations(&o, military.fleets_of(me).count()),
         );
     }
 }
@@ -66,12 +66,22 @@ fn navy_outlook(
             .map(|&c| military.classes[usize::from(c)].strength)
             .sum(),
         held: u32::try_from(o.held.iter().filter(|&&h| h).count()).unwrap_or(0),
-        threat: 0,
+        threat: threat(o),
         treasury: faction.treasury,
         reserve: o.reserve,
         classes,
         room: u32::try_from(cap.saturating_sub(ships)).unwrap_or(0),
+        hungry: military.fleets_of(me).any(|f| f.hungry_days > 0),
     }
+}
+
+/// Believed strength of the enemies a faction is at war with.
+fn threat(o: &sim_ai::faction::Outlook) -> u32 {
+    let forces = sim_ai::war::believed_forces(o);
+    o.wars
+        .iter()
+        .map(|&(e, _)| forces.get(usize::from(e)).copied().unwrap_or(0))
+        .sum()
 }
 
 /// Faction `me`'s shipyard: its most populous world in its hub system, or

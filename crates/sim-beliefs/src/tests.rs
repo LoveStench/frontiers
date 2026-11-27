@@ -34,6 +34,7 @@ mod remember_reuse {
             short: 0,
             met_pct: 100,
             influence: &[5],
+            forces: &[],
         }
     }
 

@@ -41,6 +41,7 @@ fn seen(world: u16, people: u64, influence: [u16; 2]) -> Option<Sighting> {
         short: 0,
         met_pct: 100,
         influence: influence.to_vec(),
+        forces: Vec::new(),
     })
 }
 
@@ -109,8 +110,12 @@ impl Fixture {
             affinity: &self.affinity,
             drives: [50, 50, 50],
             principle: self.principle,
+            aggression: 50,
             desperation: self.desperation,
             tuning: &self.tuning,
+            strength: 0,
+            wars: &[],
+            truces: &[],
         }
     }
 

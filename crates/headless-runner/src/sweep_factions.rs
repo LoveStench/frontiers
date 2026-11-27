@@ -13,8 +13,14 @@ pub const INDEPENDENT_MIN_PCT: u64 = 5;
 /// At least this many pacts are signed in the run.
 pub const PACTS_MIN: u64 = 1;
 
+/// Goods whose prices show war demand (what shipyards and fleets buy).
+pub const WAR_GOODS: [&str; 3] = ["alloys", "ship_components", "munitions"];
+
 /// Event codes (`EventKind::code`).
 const CHANGED_HANDS: u64 = 44;
+const SHIPS_LOST: u64 = 51;
+const WARS: u64 = 52;
+const BATTLES: u64 = 54;
 const SIGNED: u64 = 45;
 const LAPSED: u64 = 47;
 const BROKEN: u64 = 48;
@@ -33,12 +39,77 @@ pub struct FactionRow {
     pub lapsed: u64,
     pub broken: u64,
     pub successions: u64,
+    pub wars: u64,
+    pub battles: u64,
+    pub ships_lost: u64,
+    /// The longest any war ran, days.
+    pub longest_war_days: u32,
+    /// War goods' prices on days at war, % of their prices on days at
+    /// peace (0 if the seed saw no war or no peace).
+    pub war_price_pct: u64,
+}
+
+/// Watches a run day by day for war: how long wars last and what war
+/// goods cost in war and in peace.
+#[derive(Debug, Clone, Default)]
+pub struct WarWatch {
+    goods: Vec<usize>,
+    days: [u64; 2],
+    price_sum: [u64; 2],
+    longest: u32,
+}
+
+impl WarWatch {
+    #[must_use]
+    pub fn new(content: &sim_data::Content) -> Self {
+        let ids: Vec<&String> = content.economy.goods.keys().collect();
+        Self {
+            goods: WAR_GOODS
+                .iter()
+                .filter_map(|g| ids.iter().position(|k| *k == g))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
+    /// Records today: whether any war is on, and the war goods' mean price
+    /// as % of base over every world.
+    pub fn daily(&mut self, sim: &Sim) {
+        let e = sim.economy();
+        let today = e.day;
+        let at_war = usize::from(!sim.wars().wars.is_empty());
+        for w in &sim.wars().wars {
+            self.longest = self.longest.max(today.saturating_sub(w.since));
+        }
+        let bases = e.bases();
+        let mut sum = 0u64;
+        let mut n = 0u64;
+        for world in &e.worlds {
+            for &g in &self.goods {
+                sum += u64::from(world.price[g]) * 100 / u64::from(bases[g].max(1));
+                n += 1;
+            }
+        }
+        self.days[at_war] += 1;
+        self.price_sum[at_war] += sum / n.max(1);
+    }
+
+    /// War-day prices as % of peace-day prices (0 without both).
+    #[must_use]
+    pub fn price_pct(&self) -> u64 {
+        if self.days[0] == 0 || self.days[1] == 0 {
+            return 0;
+        }
+        let peace = self.price_sum[0] / self.days[0];
+        let war = self.price_sum[1] / self.days[1];
+        war * 100 / peace.max(1)
+    }
 }
 
 impl FactionRow {
     /// The faction outcomes of `sim` as it stands.
     #[must_use]
-    pub fn of(sim: &Sim) -> Self {
+    pub fn of(sim: &Sim, watch: &WarWatch) -> Self {
         let control = sim.control();
         let n = (control.len() as u64).max(1);
         let held = |f: usize| control.iter().filter(|&&c| usize::from(c) == f).count() as u64;
@@ -53,7 +124,37 @@ impl FactionRow {
             lapsed: count(sim, LAPSED),
             broken: count(sim, BROKEN),
             successions: count(sim, SUCCEEDED),
+            wars: count(sim, WARS),
+            battles: count(sim, BATTLES),
+            ships_lost: count(sim, SHIPS_LOST),
+            longest_war_days: watch.longest,
+            war_price_pct: watch.price_pct(),
         }
+    }
+
+    /// The row's values for the seeds table, comma-separated, in the
+    /// order of its header (largest_faction_pct to war_price_pct).
+    #[must_use]
+    pub fn csv_fields(&self) -> String {
+        [
+            self.largest_pct,
+            self.smallest_worlds,
+            self.independent_pct,
+            self.changed_hands,
+            self.signed,
+            self.lapsed,
+            self.broken,
+            self.successions,
+            self.wars,
+            self.battles,
+            self.ships_lost,
+            u64::from(self.longest_war_days),
+            self.war_price_pct,
+        ]
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
     }
 
     /// Which faction criteria the run breaks.
@@ -136,8 +237,9 @@ mod tests {
     fn of_a_new_sim_has_homes_held_and_no_events() {
         let c = sim_data::Content::embedded().expect("content");
         let sim = Sim::new(sim_core::GenConfig::with_seed(1), &c).expect("sim");
-        let r = FactionRow::of(&sim);
+        let r = FactionRow::of(&sim, &WarWatch::new(&c));
         assert!(r.smallest_worlds > 0 && r.independent_pct > 0);
-        assert_eq!(r.changed_hands + r.signed + r.successions, 0);
+        assert_eq!(r.changed_hands + r.signed + r.successions + r.wars, 0);
+        assert_eq!(r.war_price_pct, 0);
     }
 }

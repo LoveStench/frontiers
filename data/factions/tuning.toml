@@ -92,3 +92,27 @@ candidates = 3
 reserve_days = 60
 # Desperation at or above this lets a weak candidate succeed.
 reckless = 50
+
+[war]
+# A faction declares war on a faction it feels this badly about or worse
+# (feeling at or below minus this; no pact between them), when its
+# aggression times how badly it feels reaches `will` (Cromdar, aggression
+# 80, against a faction it feels -40 about: 3,200)...
+hate = 30
+will = 2000
+# ...when it believes its fleets at least this % of the enemy's forces it
+# knows of (sightings), and it holds worlds within reach of the enemy's.
+edge_pct = 150
+# Weariness: each day at war adds 1, each ship lost adds this many.
+loss_weariness = 30
+# A faction offers peace when its weariness passes this, or it believes
+# itself outmatched; the other side accepts once its own weariness passes
+# half of it.
+peace_weariness = 540
+# No new war between the same two for this many days after peace.
+truce_days = 730
+# A fleet holding orbit over enemy worlds with no enemy fleet there takes
+# this much influence a day from the ruler of each (`expand.core_gain_pct`
+# of it in the ruler's home region), using this many munitions a day.
+occupy_gain = 40
+occupy_munitions = 5

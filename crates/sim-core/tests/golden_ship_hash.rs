@@ -13,7 +13,7 @@ use sim_data::Content;
 
 const SEED: u64 = 0x00F0_57E1_2026_0002;
 const MINUTES: u64 = 10;
-const GOLDEN_SHIP_HASH: u64 = 0x215F_49BE_C021_068D;
+const GOLDEN_SHIP_HASH: u64 = 0xA6CF_67F7_0A3E_CDC0;
 
 fn zone_of(sim: &Sim, room: &str) -> usize {
     let layout = sim.ship(0).unwrap_or_else(|| panic!("no bubble")).layout();

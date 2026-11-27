@@ -23,6 +23,9 @@ pub struct NavyOutlook {
     pub classes: Vec<(u32, u64)>,
     /// Ships it may still add (fleet limits less ships and orders).
     pub room: u32,
+    /// Whether any of its fleets is short of supplies (it builds no more
+    /// ships it cannot keep).
+    pub hungry: bool,
 }
 
 /// The strength a faction wants: a share of its worlds by its navy drive,
@@ -37,7 +40,7 @@ pub fn wanted(o: &NavyOutlook) -> u32 {
 /// tie).
 #[must_use]
 pub fn build_order(o: &NavyOutlook) -> Option<u16> {
-    if o.room == 0 || o.strength + o.building >= wanted(o) {
+    if o.room == 0 || o.hungry || o.strength + o.building >= wanted(o) {
         return None;
     }
     let spare = o.treasury.saturating_sub(o.reserve) / 2;
@@ -97,6 +100,7 @@ mod tests {
             reserve: 0,
             classes: vec![(2, 10_000), (12, 60_000), (5, 25_000)],
             room: 10,
+            hungry: false,
         }
     }
 
@@ -124,6 +128,13 @@ mod tests {
         assert_eq!(build_order(&o), None);
         let mut o = navy();
         o.room = 0;
+        assert_eq!(build_order(&o), None);
+    }
+
+    #[test]
+    fn build_order_with_a_hungry_fleet_builds_nothing() {
+        let mut o = navy();
+        o.hungry = true;
         assert_eq!(build_order(&o), None);
     }
 

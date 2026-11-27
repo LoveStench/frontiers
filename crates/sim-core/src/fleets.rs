@@ -111,6 +111,8 @@ pub struct Military {
     pub fleets: Vec<Fleet>,
     pub yards: Vec<Yard>,
     next_fleet: u32,
+    /// The good index fleets spend on occupation.
+    munitions: u8,
     /// Ships built so far (each gets its own random stream).
     built: u64,
     seed: u64,
@@ -148,6 +150,15 @@ impl Military {
             fleets: Vec::new(),
             yards: Vec::new(),
             next_fleet: 1,
+            munitions: u8::try_from(
+                content
+                    .economy
+                    .goods
+                    .keys()
+                    .position(|g| g == "munitions")
+                    .unwrap_or(0),
+            )
+            .unwrap_or(0),
             built: 0,
             seed,
         }
@@ -159,6 +170,20 @@ impl Military {
         self.built += 1;
         ship.reseed(self.seed, 1_000_000 + self.built);
         Some(FleetShip { class, ship })
+    }
+
+    /// A new ship of `class` (for tests elsewhere in the crate).
+    #[cfg(test)]
+    pub(crate) fn new_ship_for_test(&mut self, class: u16) -> FleetShip {
+        self.new_ship(class)
+            .unwrap_or_else(|| panic!("no class {class}"))
+    }
+
+    /// The good fleets spend on occupation (the first good any class
+    /// supplies besides food and fuel: munitions in the shipped content).
+    #[must_use]
+    pub fn munitions_good(&self) -> u8 {
+        self.munitions
     }
 
     /// Faction `owner`'s fleets.

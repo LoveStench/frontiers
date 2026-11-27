@@ -113,7 +113,7 @@ fn faction_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
             let how = if desperate { " in desperate times" } else { "" };
             format!("{} has a new leader{how}: {who}.", f.name)
         }
-        _ => return None,
+        ref other => return war_headline(other, sim),
     })
 }
 
@@ -161,6 +161,9 @@ fn kind_name(code: u64) -> String {
         49 => "leaders succeeded".into(),
         50 => "ships commissioned".into(),
         51 => "ships lost".into(),
+        52 => "wars declared".into(),
+        53 => "peaces made".into(),
+        54 => "battles".into(),
         other => format!("event {other}"),
     }
 }
@@ -202,6 +205,44 @@ Factions now"
         print_fleets(sim, u8::try_from(i).unwrap_or(u8::MAX));
     }
     println!("  independent: {independent} of {} worlds", control.len());
+}
+
+/// Headlines about wars, in words.
+fn war_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "independence".to_owned(), |x| x.name.clone())
+    };
+    Some(match *kind {
+        EventKind::WarDeclared { by, on } => format!("{} declares war on {}.", name(by), name(on)),
+        EventKind::PeaceMade { a, b, days } => {
+            format!(
+                "{} and {} make peace after {days} days of war.",
+                name(a),
+                name(b)
+            )
+        }
+        EventKind::BattleFought {
+            system,
+            a,
+            b,
+            lost_a,
+            lost_b,
+        } => {
+            let at = sim
+                .galaxy()
+                .systems
+                .get(usize::from(system))
+                .map_or("?", |s| s.name.as_str());
+            format!(
+                "Battle at {at}: {} loses {lost_a} ships, {} loses {lost_b}.",
+                name(a),
+                name(b)
+            )
+        }
+        _ => return None,
+    })
 }
 
 /// One line per fleet of faction `owner`: its ships and where it stands.

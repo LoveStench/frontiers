@@ -29,6 +29,9 @@ pub struct Sighting {
     /// Each faction's influence there (by faction index), as anyone
     /// visiting sees it (flags, officials, garrisons; §7b territory).
     pub influence: Vec<u16>,
+    /// Each faction's fleet strength in the world's system (by faction
+    /// index), as anyone there sees it.
+    pub forces: Vec<u16>,
 }
 
 /// One lot in a trader's own hold.
@@ -64,6 +67,8 @@ pub struct LocalMarket<'a> {
     pub met_pct: u32,
     /// Each faction's influence there, by faction index.
     pub influence: &'a [u16],
+    /// Each faction's fleet strength in its system, by faction index.
+    pub forces: &'a [u16],
 }
 
 impl LocalMarket<'_> {
@@ -94,9 +99,9 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
             None if keep > 0 && memory.len() >= keep => oldest(memory).map(|i| memory.remove(i)),
             None => None,
         };
-        let (mut stock, mut target, mut influence) = replaced.map_or_else(
-            || (Vec::new(), Vec::new(), Vec::new()),
-            |old| (old.stock, old.target, old.influence),
+        let (mut stock, mut target, mut influence, mut forces) = replaced.map_or_else(
+            || (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+            |old| (old.stock, old.target, old.influence, old.forces),
         );
         let small = |v: &u64| u32::try_from(*v).unwrap_or(u32::MAX);
         stock.clear();
@@ -105,6 +110,8 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
         target.extend(m.target.iter().map(small));
         influence.clear();
         influence.extend_from_slice(m.influence);
+        forces.clear();
+        forces.extend_from_slice(m.forces);
         memory.push(Sighting {
             world: m.world,
             system: here,
@@ -116,6 +123,7 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
             short: m.short,
             met_pct: m.met_pct,
             influence,
+            forces,
         });
     }
     while memory.len() > keep {
@@ -143,6 +151,7 @@ impl Sighting {
         self.short = other.short;
         self.met_pct = other.met_pct;
         self.influence.clone_from(&other.influence);
+        self.forces.clone_from(&other.forces);
     }
 }
 

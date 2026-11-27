@@ -225,6 +225,25 @@ pub enum EventKind {
         class: u16,
         starved: bool,
     },
+    /// Faction `by` declared war on `on`.
+    WarDeclared {
+        by: u8,
+        on: u8,
+    },
+    /// Factions `a` and `b` (a < b) made peace after `days` of war.
+    PeaceMade {
+        a: u8,
+        b: u8,
+        days: u32,
+    },
+    /// Fleets of `a` and `b` fought at `system`; each side lost ships.
+    BattleFought {
+        system: u16,
+        a: u8,
+        b: u8,
+        lost_a: u8,
+        lost_b: u8,
+    },
 }
 
 impl EventKind {
@@ -332,7 +351,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 44..=51: faction and fleet events.
+    /// Codes 44..=54: faction, fleet and war events.
     fn faction_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         let pair = |a: u8, b: u8| u64::from(a) << 8 | u64::from(b);
@@ -358,6 +377,19 @@ impl EventKind {
                 class,
                 starved,
             } => (51, u64::from(owner) << 1 | u64::from(starved), class.into()),
+            E::WarDeclared { by, on } => (52, pair(by, on), 0),
+            E::PeaceMade { a, b, days } => (53, pair(a, b), days.into()),
+            E::BattleFought {
+                system,
+                a,
+                b,
+                lost_a,
+                lost_b,
+            } => (
+                54,
+                u64::from(system) << 16 | pair(a, b),
+                pair(lost_a, lost_b),
+            ),
             _ => return None,
         })
     }

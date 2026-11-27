@@ -16,7 +16,7 @@ use sim_core::{GenConfig, Sim};
 use sim_data::Content;
 
 use crate::args::HistoryArgs;
-use crate::sweep_factions::FactionRow;
+use crate::sweep_factions::{FactionRow, WarWatch};
 
 pub const YEARS_CSV: &str = "out/sweep_years.csv";
 pub const SEEDS_CSV: &str = "out/sweep_seeds.csv";
@@ -138,6 +138,13 @@ fn factions_line(runs: &[SeedRun]) -> String {
         show(stats(|f| f.lapsed)),
         show(stats(|f| f.broken)),
         show(stats(|f| f.successions)),
+    ) + &format!(
+        "\nwar      (min/median/max) wars {}, battles {}, ships lost {}, longest war {} days, war goods in war {}% of peace",
+        show(stats(|f| f.wars)),
+        show(stats(|f| f.battles)),
+        show(stats(|f| f.ships_lost)),
+        show(stats(|f| u64::from(f.longest_war_days))),
+        show(stats(|f| f.war_price_pct)),
     )
 }
 
@@ -210,8 +217,9 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
     let mut daily: Vec<u64> = Vec::new();
     let mut first_year_shortages = 0;
     let mut hungry_days = vec![0u64; sim.galaxy().worlds.len()];
+    let mut watch = WarWatch::new(content);
     for year in 0..years {
-        let row = run_year(&mut sim, year, &mut daily, &mut hungry_days);
+        let row = run_year(&mut sim, year, (&mut daily, &mut hungry_days), &mut watch);
         if year == 0 {
             first_year_shortages = row.shortages_started;
         }
@@ -222,17 +230,23 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
     run.lowest_trade_pct = lowest_trade_pct(&daily);
     let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
     (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
-    run.factions = FactionRow::of(&sim);
+    run.factions = FactionRow::of(&sim, &watch);
     run.millis = start.elapsed().as_millis();
     run
 }
 
 /// One year day by day: records each day's trade and, after the first
 /// year, which worlds went hungry.
-fn run_year(sim: &mut Sim, year: u64, daily: &mut Vec<u64>, hungry_days: &mut [u64]) -> YearRow {
+fn run_year(
+    sim: &mut Sim,
+    year: u64,
+    (daily, hungry_days): (&mut Vec<u64>, &mut [u64]),
+    watch: &mut WarWatch,
+) -> YearRow {
     let mut traded = 0;
     for _ in 0..DAYS_PER_YEAR {
         sim.step_hours(HOURS_PER_DAY);
+        watch.daily(sim);
         let day = sim.economy().stats.traded_yesterday;
         traded += day;
         daily.push(day);
@@ -295,7 +309,8 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
     let mut seeds = String::from(
         "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
-         pacts_lapsed,pacts_broken,successions,millis,failures\n",
+         pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
+         war_price_pct,millis,failures\n",
     );
     for r in runs {
         for y in &r.years {
@@ -308,21 +323,14 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         let failures = r.failures();
         let _ = writeln!(
             seeds,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},\"{}\"",
+            "{},{},{},{},{},{},{},{},\"{}\"",
             r.seed,
             failures.is_empty(),
             r.lowest_trade_pct,
             r.later_shortages,
             r.hungry_permille,
             r.worst_world_hungry_permille,
-            r.factions.largest_pct,
-            r.factions.smallest_worlds,
-            r.factions.independent_pct,
-            r.factions.changed_hands,
-            r.factions.signed,
-            r.factions.lapsed,
-            r.factions.broken,
-            r.factions.successions,
+            r.factions.csv_fields(),
             r.millis,
             failures.join("; ")
         );

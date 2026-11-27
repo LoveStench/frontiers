@@ -387,6 +387,7 @@ fn local_markets<'a>(
                 short: short.get(usize::from(w)).copied().unwrap_or(0),
                 met_pct: world.met_pct,
                 influence: &world.influence,
+                forces: &world.forces,
             }
         })
         .collect()

@@ -15,9 +15,10 @@ use sim_data::factions::LeaderDef;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 
-pub use day::daily;
+pub use day::{Ground, daily};
 pub use leader::Leader;
 pub(crate) use politics::World;
+pub(crate) use realm::add as realm_add;
 pub use realm::{INDEPENDENT, claim_homes, controller, cores};
 
 mod day;
@@ -44,6 +45,8 @@ pub struct Faction {
     pub principle: i32,
     /// How much fleet it keeps per world held (0-100).
     pub navy: u32,
+    /// Its appetite for starting wars (0-100).
+    pub aggression: i32,
     /// How it feels about each faction, by index (its own entry 0).
     pub affinity: Vec<i32>,
     /// Grudges against each faction (taken off affinity), fading weekly.
@@ -58,6 +61,9 @@ pub struct Faction {
     pub peak_worlds: u32,
     /// Whether it could not pay all of yesterday's upkeep (unrest).
     pub unpaid: bool,
+    /// Credits kept back for upkeep: yards and fleets spend only above it
+    /// (half the desperation line; set daily).
+    pub reserve: u64,
     pub rng: RngStream,
 }
 
@@ -114,6 +120,7 @@ fn new_faction(
         drives: def.drives.all(),
         principle: i32::try_from(def.principle).unwrap_or(0),
         navy: def.navy,
+        aggression: i32::try_from(def.aggression).unwrap_or(0),
         affinity: Vec::new(),
         grudges: Vec::new(),
         betrayals: Vec::new(),
@@ -122,6 +129,7 @@ fn new_faction(
         pacts: Vec::new(),
         peak_worlds: 0,
         unpaid: false,
+        reserve: 0,
         rng,
     }
 }
@@ -157,6 +165,12 @@ pub fn watch(faction: &mut Faction, system: u16, local: &[LocalMarket], today: u
 }
 
 impl Faction {
+    /// What yards and fleets may spend: the treasury above its reserve.
+    #[must_use]
+    pub fn spendable(&self) -> u64 {
+        self.treasury.saturating_sub(self.reserve)
+    }
+
     /// Its drives with its leader's tilt, each held to 0-100.
     #[must_use]
     pub fn effective_drives(&self) -> [i32; 3] {
@@ -187,6 +201,7 @@ impl Faction {
         h.write_u64(self.beliefs.heard.len() as u64);
         h.write_u64(self.treasury);
         h.write_u64(u64::from(self.peak_worlds) << 1 | u64::from(self.unpaid));
+        h.write_u64(self.reserve);
         self.leader.hash_into(h);
         for (g, b) in self.grudges.iter().zip(&self.betrayals) {
             h.write_u64(u64::from(g.unsigned_abs()) << 32 | u64::from(*b));

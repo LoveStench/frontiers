@@ -5,6 +5,7 @@
 pub mod faction;
 pub mod navy;
 pub mod trader;
+pub mod war;
 
 #[cfg(test)]
 mod tests;

@@ -168,6 +168,7 @@ impl Owned {
             short: 0,
             met_pct: 100,
             influence: &[],
+            forces: &[],
         }
     }
 }
@@ -196,6 +197,7 @@ fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
         short: 0,
         met_pct: 100,
         influence: Vec::new(),
+        forces: Vec::new(),
     }
 }
 

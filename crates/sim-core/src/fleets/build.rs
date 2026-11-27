@@ -92,7 +92,7 @@ impl Military {
             }
             let world = usize::from(yard.world);
             let (units, paid) =
-                economy.sell_surplus(world, usize::from(g), missing, owner.treasury);
+                economy.sell_surplus(world, usize::from(g), missing, owner.spendable());
             owner.treasury -= paid;
             yard.bought[k] += u32::try_from(units).unwrap_or(0);
         }

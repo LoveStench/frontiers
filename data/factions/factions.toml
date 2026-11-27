@@ -12,6 +12,8 @@
 #   one when the gain beats the cost, principled ones almost never (§7b).
 # navy (0-100): how much fleet it keeps per world held (§7.1: the Federation
 #   has impressive firepower, the Merchants little navy, Cromdar the most).
+# aggression (0-100): its appetite for starting wars (§7.1: the Federation
+#   fights as a last resort, the Merchants when it pays, Cromdar for war).
 # affinity (-100 to 100): how it feels about each other faction (§8.3).
 # leaders: the archetypes its leaders are drawn from (§14c). A leader's
 #   tilt is added to the drives while they rule; each new leader draws
@@ -23,6 +25,7 @@ home = "home_central"
 drives = { expand = 35, consolidate = 55, pact = 75 }
 principle = 90
 navy = 50
+aggression = 10
 affinity = { merchants = 40, cromdar = -60 }
 
 [[factions.federation.leaders]]
@@ -41,6 +44,7 @@ home = "home_edge"
 drives = { expand = 65, consolidate = 35, pact = 60 }
 principle = 30
 navy = 20
+aggression = 25
 affinity = { federation = 20, cromdar = 0 }
 
 [[factions.merchants.leaders]]
@@ -59,6 +63,7 @@ home = "home_edge"
 drives = { expand = 70, consolidate = 60, pact = 20 }
 principle = 15
 navy = 80
+aggression = 80
 affinity = { federation = -70, merchants = 10 }
 
 [[factions.cromdar.leaders]]

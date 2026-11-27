@@ -19,6 +19,21 @@ pub struct FactionTuning {
     pub pacts: PactTuning,
     pub leaders: LeaderTuning,
     pub desperation: DesperationTuning,
+    pub war: WarTuning,
+}
+
+/// When factions go to war and make peace, and what holding orbit does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarTuning {
+    pub hate: i32,
+    pub will: i32,
+    pub edge_pct: u32,
+    pub loss_weariness: u32,
+    pub peace_weariness: u32,
+    pub truce_days: u32,
+    pub occupy_gain: u32,
+    pub occupy_munitions: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

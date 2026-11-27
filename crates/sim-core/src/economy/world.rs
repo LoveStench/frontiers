@@ -94,6 +94,9 @@ pub struct WorldEconomy {
     /// Each faction's influence here, by faction index (set and changed by
     /// the factions; public: anyone visiting sees it).
     pub influence: Vec<u16>,
+    /// Each faction's fleet strength in this world's system, by faction
+    /// index (set daily from the fleets; public).
+    pub forces: Vec<u16>,
 }
 
 impl WorldEconomy {
@@ -120,6 +123,7 @@ impl WorldEconomy {
             price: Vec::new(),
             needed: 0,
             influence: Vec::new(),
+            forces: Vec::new(),
         };
         w.refresh(rates, m);
         w
@@ -251,6 +255,9 @@ impl WorldEconomy {
         }
         for i in &self.influence {
             h.write_u64(u64::from(*i));
+        }
+        for f in &self.forces {
+            h.write_u64(u64::from(*f));
         }
     }
 }

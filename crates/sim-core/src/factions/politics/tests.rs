@@ -82,12 +82,15 @@ fn world<'a>(
     cores: &'a [u8],
     t: &'a FactionTuning,
 ) -> World<'a> {
+    static NO_WARS: std::sync::OnceLock<crate::war::Wars> = std::sync::OnceLock::new();
     World {
         economy: e,
         control,
         cores,
         tuning: t,
         today: 100,
+        wars: NO_WARS.get_or_init(crate::war::Wars::default),
+        strengths: &[0, 0, 0],
     }
 }
 

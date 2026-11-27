@@ -22,6 +22,7 @@ pub mod seed;
 pub mod ship;
 pub mod sim;
 pub mod time;
+pub mod war;
 
 pub use sim_beliefs::{hash, rng};
 

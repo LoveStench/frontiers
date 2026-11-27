@@ -24,6 +24,11 @@ pub enum Action {
     ProposePact { with: u8 },
     /// Break its pact with a faction.
     BreakPact { with: u8 },
+    /// Go to war with a faction.
+    DeclareWar { on: u8 },
+    /// Offer peace to a faction it is at war with (the other side decides
+    /// with `accepts_peace`).
+    ProposePeace { with: u8 },
 }
 
 /// A pact a faction is in.
@@ -66,9 +71,17 @@ pub struct Outlook<'a> {
     /// Drives with the leader's tilt: expand, consolidate, pact.
     pub drives: [i32; 3],
     pub principle: i32,
+    /// Its appetite for starting wars (0-100).
+    pub aggression: i32,
     /// 0-100.
     pub desperation: u32,
     pub tuning: &'a FactionTuning,
+    /// The strength of its own fleets (its own records).
+    pub strength: u32,
+    /// Its wars: (enemy, its own weariness).
+    pub wars: &'a [(u8, u32)],
+    /// Factions it is in a truce with.
+    pub truces: &'a [u8],
 }
 
 /// A scored option.
@@ -92,7 +105,10 @@ pub fn decide(o: &Outlook, rng: &mut RngStream) -> Vec<Action> {
             break;
         }
         let cost = cost_of(o, action);
-        let proposal = matches!(action, Action::ProposePact { .. });
+        let proposal = matches!(
+            action,
+            Action::ProposePact { .. } | Action::DeclareWar { .. }
+        );
         if cost > purse || (proposal && proposed) {
             continue;
         }
@@ -110,6 +126,8 @@ fn order_key(a: Action) -> (u8, u16) {
         Action::Consolidate { world } => (1, world),
         Action::ProposePact { with } => (2, u16::from(with)),
         Action::BreakPact { with } => (3, u16::from(with)),
+        Action::DeclareWar { on } => (4, u16::from(on)),
+        Action::ProposePeace { with } => (5, u16::from(with)),
     }
 }
 
@@ -126,6 +144,7 @@ fn options(o: &Outlook, rng: &mut RngStream) -> Vec<Scored> {
         }
     }
     out.extend(pact_options(o, &blocked));
+    out.extend(crate::war::options(o));
     for (score, _) in &mut out {
         let noise = i64::try_from(rng.below(21)).unwrap_or(10) - 10;
         *score += *score * noise / 100;
@@ -338,7 +357,10 @@ pub fn cost_of(o: &Outlook, a: Action) -> u64 {
             o.tuning.expand.cost + u64::from(hours) * o.tuning.expand.cost_per_hour
         }
         Action::Consolidate { .. } => o.tuning.consolidate.cost,
-        Action::ProposePact { .. } | Action::BreakPact { .. } => 0,
+        Action::ProposePact { .. }
+        | Action::BreakPact { .. }
+        | Action::DeclareWar { .. }
+        | Action::ProposePeace { .. } => 0,
     }
 }
 

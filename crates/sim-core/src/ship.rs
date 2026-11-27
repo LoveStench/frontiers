@@ -157,6 +157,26 @@ impl Ship {
         }
     }
 
+    /// Repairs in port: each room's structure and each system's health
+    /// gain `share` of their maximum, trips reset and cut conduits are
+    /// re-laid; once the hull is whole again the air is made good (breaches
+    /// sealed, fires out). Dead crew stay dead.
+    pub fn refit(&mut self, share: f64) {
+        for (hp, room) in self.room_hp.iter_mut().zip(&self.layout.rooms) {
+            *hp = (*hp + room.hp_max * share).min(room.hp_max);
+        }
+        for (s, placed) in self.systems.iter_mut().zip(&self.layout.systems) {
+            s.health = (s.health + placed.def.health * share).min(placed.def.health);
+            s.tripped = false;
+        }
+        for c in &mut self.conduits {
+            c.intact = true;
+        }
+        if self.hull_fraction() >= 1.0 {
+            self.zones = initial_zones(&self.layout);
+        }
+    }
+
     /// Gives this ship its own random stream `stream` within `seed` (for a
     /// ship copied from a prototype, so copies do not share their rolls).
     pub fn reseed(&mut self, seed: u64, stream: u64) {

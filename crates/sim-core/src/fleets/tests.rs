@@ -55,6 +55,11 @@ fn none(_: u8, _: u16) -> bool {
     false
 }
 
+/// Everyone at war (fleets use munitions too).
+fn war(_: u8) -> bool {
+    true
+}
+
 #[test]
 fn military_new_has_a_prototype_per_class() {
     let m = setup().m;
@@ -136,7 +141,7 @@ fn fleet_without_supply_starves_and_loses_ships() {
     let control = vec![INDEPENDENT; w.e.worlds.len()];
     let mut events = Vec::new();
     for _ in 0..w.m.tuning.starve_days {
-        w.m.supply_day(&mut w.e, (&mut w.f, &control), &none, &mut events);
+        w.m.supply_day(&mut w.e, (&mut w.f, &control), (&none, &war), &mut events);
     }
     assert!(w.m.fleets.is_empty(), "its only ship was lost");
     assert!(
@@ -155,7 +160,12 @@ fn fleet_resupplies_from_its_owners_world_in_reach() {
     w.m.fleets[0].stores.clear();
     let mut control = vec![INDEPENDENT; w.e.worlds.len()];
     control[0] = 0;
-    w.m.supply_day(&mut w.e, (&mut w.f, &control), &none, &mut Vec::new());
+    w.m.supply_day(
+        &mut w.e,
+        (&mut w.f, &control),
+        (&none, &war),
+        &mut Vec::new(),
+    );
     for (g, per_day) in w.m.daily_need(0) {
         let have = w.m.fleets[0]
             .stores
@@ -177,6 +187,11 @@ fn fleet_cannot_resupply_through_a_blockade() {
     let mut control = vec![INDEPENDENT; w.e.worlds.len()];
     control[0] = 0;
     let blocked = |_: u8, _: u16| true;
-    w.m.supply_day(&mut w.e, (&mut w.f, &control), &blocked, &mut Vec::new());
+    w.m.supply_day(
+        &mut w.e,
+        (&mut w.f, &control),
+        (&blocked, &war),
+        &mut Vec::new(),
+    );
     assert!(w.m.fleets[0].stores.iter().all(|(_, u)| *u == 0));
 }
