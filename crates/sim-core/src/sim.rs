@@ -18,10 +18,16 @@ use crate::config::{ConfigError, GenConfig};
 use crate::economy::Economy;
 use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
+use crate::factions::{self, Faction};
+use crate::famine::FamineWatch;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
+use crate::history::History;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
-use crate::time::{TICKS_PER_HOUR, Tick};
+use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
+
+/// Days in a game year, for day counts kept in `u32`.
+const DAYS_PER_YEAR_U32: u32 = DAYS_PER_YEAR as u32;
 
 /// The whole simulated state of a run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,7 +37,12 @@ pub struct Sim {
     /// Shared so snapshots can hand it to the UI without copying.
     galaxy: Arc<Galaxy>,
     economy: Economy,
+    factions: Vec<Faction>,
     log: EventLog,
+    history: History,
+    famines: FamineWatch,
+    /// Days events keep full detail before compaction (from content).
+    full_detail_days: u32,
     /// The ship running in full fidelity, if any (the player's bubble).
     bubble: Option<Bubble>,
 }
@@ -42,6 +53,7 @@ impl Sim {
         config.validate()?;
         let galaxy = Galaxy::generate(&config, content);
         let economy = Economy::new(&galaxy, content, config.seed);
+        let factions = factions::place(&galaxy, content);
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -55,7 +67,14 @@ impl Sim {
             clock: Tick::ZERO,
             galaxy: Arc::new(galaxy),
             economy,
+            factions,
             log,
+            history: History::default(),
+            famines: FamineWatch::new(
+                content.history.famine_after_days,
+                content.history.famine_repeat_years * DAYS_PER_YEAR_U32,
+            ),
+            full_detail_days: content.history.full_detail_days,
             bubble: None,
         })
     }
@@ -244,13 +263,50 @@ impl Sim {
         }
     }
 
-    /// The hourly step (traders), and the daily step (worlds) at midnight.
+    /// The hourly step (traders, then news to hubs), and the daily step
+    /// (worlds, factions watching their hubs, compaction) at midnight.
     fn strategic_step(&mut self) {
         self.economy.step_hour(self.clock.0 / TICKS_PER_HOUR);
+        self.deliver_news();
         self.drain_economy_events();
         if self.clock.is_day_boundary() {
             self.economy.step_day();
+            self.drain_economy_events();
+            let hungry = self.economy.hungry_worlds();
+            let famines = self.famines.daily(&hungry, self.economy.day);
+            self.log_all(famines);
+            self.watch_hubs();
+            self.compact_history();
         }
+    }
+
+    /// Ships that docked this hour hand their sightings to any hub there.
+    fn deliver_news(&mut self) {
+        let today = self.economy.day;
+        for &(i, system) in &self.economy.arrivals {
+            let memory = &self.economy.traders[i].memory;
+            factions::deliver(&mut self.factions, system, memory, today);
+        }
+        self.economy.arrivals.clear();
+    }
+
+    fn watch_hubs(&mut self) {
+        let today = self.economy.day;
+        for f in &mut self.factions {
+            factions::watch_hub(f, &self.economy.local(f.hub), today);
+        }
+    }
+
+    /// Every 30 days, folds events older than the full-detail window into
+    /// the history (headlines into the chronicle).
+    fn compact_history(&mut self) {
+        let day = self.clock.0 / (TICKS_PER_HOUR * HOURS_PER_DAY);
+        let keep = u64::from(self.full_detail_days) * HOURS_PER_DAY * TICKS_PER_HOUR;
+        if !day.is_multiple_of(30) || self.clock.0 < keep {
+            return;
+        }
+        let old = self.log.drain_before(Tick(self.clock.0 - keep));
+        self.history.absorb(old, is_headline);
     }
 
     /// Advances `hours` strategic hours.
@@ -258,6 +314,18 @@ impl Sim {
         for _ in 0..hours {
             self.step_hour();
         }
+    }
+
+    /// The factions (belief holders and their hubs).
+    #[must_use]
+    pub fn factions(&self) -> &[Faction] {
+        &self.factions
+    }
+
+    /// The chronicle and per-decade counts of compacted events.
+    #[must_use]
+    pub fn history(&self) -> &History {
+        &self.history
     }
 
     /// Portable hash of the full state (the golden-hash tests compare this).
@@ -270,6 +338,9 @@ impl Sim {
         h.write_u64(self.clock.0);
         self.galaxy.hash_into(&mut h);
         self.economy.hash_into(&mut h);
+        for f in &self.factions {
+            f.hash_into(&mut h);
+        }
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {
@@ -278,6 +349,25 @@ impl Sim {
         }
         h.finish()
     }
+}
+
+/// Whether an event belongs in the chronicle: the galaxy's creation and
+/// famines starting and ending (not one recurring at a world that had a
+/// famine within `famine_repeat_years`).
+#[must_use]
+pub fn is_headline(kind: &EventKind) -> bool {
+    matches!(
+        kind,
+        EventKind::GalaxyGenerated { .. }
+            | EventKind::FamineBegan {
+                recurring: false,
+                ..
+            }
+            | EventKind::FamineEnded {
+                recurring: false,
+                ..
+            }
+    )
 }
 
 #[cfg(test)]

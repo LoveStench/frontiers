@@ -1,0 +1,12 @@
+# The truth log and the chronicle (DESIGN.md §16 item 6).
+# Events keep full detail for this many days; older ones are folded into
+# per-decade counts, except headlines, which are kept forever.
+full_detail_days = 365
+# A world whose people have been dying of hunger or thirst (population
+# falling, economy.toml `met_for_decline_pct`) this many days in a row is
+# in famine, a headline; it ends after as many days without deaths.
+# Ordinary shortages are detail events.
+famine_after_days = 14
+# A famine within this many years of the same world's last one is
+# recurring: still counted per decade, but not a headline.
+famine_repeat_years = 5

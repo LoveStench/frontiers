@@ -53,3 +53,7 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 7+ | Whole sim, three-phase hour, parallel planning (rayon, 4 threads), 5 years | 21,330 hours/s (47 µs/hour) | 18,980 hours/s | OK (about 12% headroom) |
 | 2026-11-27 | 7+ | Same, planning serially (what the sweep uses) | 18,340 hours/s | — | info (threads add about 16%) |
 | 2026-11-27 | 7+ | History sweep, 100 seeds × 50 years, 16 threads (unthrottled, serial planning) | 288 s | ≤10 min for 100 × 100 years | OK (projected ~9.6 min; close) |
+| 2026-11-27 | 8a | Whole sim with factions, news, famines and compaction; planning pool at half the cores, 5 years | ~20,300 hours/s | 18,980 hours/s | OK (about 7% headroom) |
+| 2026-11-27 | 8a | History sweep, 100 seeds × 50 years (unthrottled, serial planning) | ~290 s | ≤10 min for 100 × 100 years | OK (projected ~9.7 min; close) |
+| 2026-11-27 | 8a | Factions tab at fast-forward, map zooming every frame (debug extension) | 1.7 ms mean, 2.5 ms p95, 12.9 ms worst | 16.6 ms (p95) | OK (refreshes at most 4 times a second) |
+| 2026-11-27 | 8a | Market screen docked at fast-forward (debug extension), after limiting economy refreshes to 10 a second and skipping hidden views | 0.4 ms mean, 0.4 ms p95, 15.3 ms worst | 16.6 ms (p95) | OK (each economy refresh costs ~9 ms in the debug extension) |

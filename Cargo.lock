@@ -354,6 +354,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-ai"
+version = "0.0.0"
+dependencies = [
+ "sim-beliefs",
+ "sim-data",
+]
+
+[[package]]
+name = "sim-beliefs"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "sim-data",
+]
+
+[[package]]
 name = "sim-core"
 version = "0.0.0"
 dependencies = [
@@ -361,6 +377,8 @@ dependencies = [
  "postcard",
  "rayon",
  "serde",
+ "sim-ai",
+ "sim-beliefs",
  "sim-data",
 ]
 

@@ -7,6 +7,7 @@ mod content;
 mod content_hash;
 pub mod economy;
 mod error;
+pub mod factions;
 mod files;
 pub mod galaxy;
 pub mod scenario;

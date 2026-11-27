@@ -1,10 +1,11 @@
 class_name Main
 extends Control
 ## Root of the game. Owns the one SimBridge, shared by the player's trade
-## screen and the dev-only views (Galaxy god view, Ship, Combat, Boarding),
+## screen and the dev-only views (Galaxy god view, Ship, Combat, Boarding,
+## Factions),
 ## which sit behind the dev_views_toggle action (F12).
 
-const TAB_TITLES: Array[String] = ["Galaxy", "Ship", "Combat", "Boarding"]
+const TAB_TITLES: Array[String] = ["Galaxy", "Ship", "Combat", "Boarding", "Factions"]
 
 @onready var _tabs: TabContainer = $Tabs
 @onready var _trade: TradeScreen = $TradeScreen

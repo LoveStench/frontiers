@@ -2,7 +2,7 @@ use sim_data::Content;
 
 use super::chart::Chart;
 use super::trader::{Cargo, LocalMarket, Outlook, Pilot, Place, Plan, Sighting};
-use super::world::daily;
+use super::world::{Rates, WorldEconomy, daily};
 use super::*;
 use crate::config::GenConfig;
 use crate::time::HOURS_PER_DAY;
@@ -164,6 +164,8 @@ impl Owned {
             stock: &self.stock,
             use_per_day: &self.usage,
             needed: 0,
+            people: 1000,
+            short: 0,
         }
     }
 }
@@ -188,6 +190,8 @@ fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
         stock: vec![10 * 1000 / price, 0],
         target: vec![1000, 0],
         needed: 0,
+        people: 1000,
+        short: 0,
     }
 }
 
@@ -219,6 +223,16 @@ fn trader(memory: Vec<Sighting>) -> Trader {
     }
 }
 
+/// The planner's view of trader `t` (what it knows about itself).
+fn me_of(t: &Trader) -> super::trader::Me<'_> {
+    super::trader::Me {
+        bulk: t.bulk,
+        credits: t.credits,
+        cargo: t.hold.first().copied(),
+        memory: &t.memory,
+    }
+}
+
 fn tuning() -> TraderTuning {
     TraderTuning {
         explore_pct: 0,
@@ -243,7 +257,7 @@ fn line_routes() -> Routes {
             hours: 10,
         },
     ];
-    Routes::of(&g)
+    routes_of(&g)
 }
 
 fn outlook<'a>(
@@ -404,7 +418,7 @@ fn buyable_here_includes_only_goods_on_sale() {
     let m = market(10, 1000);
     let here = [m.view(0)];
     let o = outlook(&here, &routes, &t, &mt);
-    assert_eq!(trader(Vec::new()).buyable_here(&o), 0b01);
+    assert_eq!(me_of(&trader(Vec::new())).buyable_here(&o), 0b01);
 }
 
 #[test]
@@ -417,7 +431,7 @@ fn buyable_here_bulk_skips_goods_it_cannot_carry() {
     o.bulk_goods = 0b10;
     let mut tr = trader(Vec::new());
     tr.bulk = true;
-    assert_eq!(tr.buyable_here(&o), 0);
+    assert_eq!(me_of(&tr).buyable_here(&o), 0);
 }
 
 #[test]
@@ -425,7 +439,7 @@ fn buyable_here_with_no_markets_is_empty() {
     let routes = line_routes();
     let (t, mt) = (tuning(), market_tuning());
     let o = outlook(&[], &routes, &t, &mt);
-    assert_eq!(trader(Vec::new()).buyable_here(&o), 0);
+    assert_eq!(me_of(&trader(Vec::new())).buyable_here(&o), 0);
 }
 
 #[test]
@@ -496,4 +510,49 @@ fn routes_path_follows_the_line() {
     assert_eq!(r.path(0, 2), vec![1, 2]);
     assert_eq!(r.hours(0, 2), 20);
     assert!(r.path(1, 1).is_empty());
+}
+
+/// A world that does not make food or water, its people's needs stocked
+/// at `pct` % of the wanted stock (and everything else plentiful).
+fn importer_stocked_at(pct: u64) -> (WorldEconomy, Rates) {
+    let (_, e) = setup(3);
+    let (food, water) = (good("food"), good("water"));
+    let i = e
+        .worlds
+        .iter()
+        .position(|w| {
+            let r = &e.rates[usize::from(w.kind)];
+            r.makes[food] == 0 && r.makes[water] == 0
+        })
+        .unwrap_or_else(|| panic!("no importer"));
+    let mut w = e.worlds[i].clone();
+    let r = e.rates[usize::from(w.kind)].clone();
+    for g in 0..w.stock.len() {
+        let full = w.target(g).max(1) * 2;
+        w.stock[g] = if r.needs[g] > r.inputs[g] {
+            w.target(g) * pct / 100
+        } else {
+            full
+        };
+    }
+    (w, r)
+}
+
+#[test]
+fn world_fed_and_well_stocked_grows() {
+    let c = content();
+    let (mut w, r) = importer_stocked_at(90);
+    let before = w.people;
+    w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.people > before);
+}
+
+#[test]
+fn world_fed_but_running_down_its_stock_does_not_grow() {
+    let c = content();
+    let (mut w, r) = importer_stocked_at(20);
+    let before = w.people;
+    w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.fed_pct >= c.economy.tuning.production.met_for_growth_pct);
+    assert_eq!(w.people, before);
 }

@@ -17,7 +17,9 @@ use super::trader::{Outlook, Pilot, Place, Plan, Trader};
 use super::world::WorldEconomy;
 use super::{Economy, local_markets};
 
-/// Most threads the planning pool uses, leaving cores for the front end.
+/// Most threads the planning pool uses. It takes at most half the cores, so
+/// at fast-forward the front end's main and render threads keep theirs
+/// (with every core but one, frames stalled on a 6-core machine).
 const MAX_THREADS: usize = 4;
 
 impl Economy {
@@ -69,6 +71,7 @@ impl Economy {
     fn split_for_planning(&mut self) -> (&mut [Trader], PlanInputs<'_>) {
         let inputs = PlanInputs {
             worlds: &self.worlds,
+            short: &self.short,
             system_worlds: &self.system_worlds,
             neighbours: &self.neighbours,
             routes: &self.routes,
@@ -85,6 +88,7 @@ impl Economy {
 /// What a planner reads: the markets as they stand and the public rules.
 struct PlanInputs<'a> {
     worlds: &'a [WorldEconomy],
+    short: &'a [u32],
     system_worlds: &'a [Vec<u16>],
     neighbours: &'a [Vec<u16>],
     routes: &'a Routes,
@@ -99,7 +103,8 @@ impl PlanInputs<'_> {
     /// Trader `t`'s plan, docked at `system`, from the local markets and its
     /// own memory only (beliefs only, §16 item 3).
     fn plan(&self, t: &mut Trader, system: u16) -> Plan {
-        let local = local_markets(self.worlds, &self.system_worlds[usize::from(system)]);
+        let here = &self.system_worlds[usize::from(system)];
+        let local = local_markets(self.worlds, self.short, here);
         let outlook = Outlook {
             here: system,
             day: self.day,
@@ -122,7 +127,7 @@ fn pool() -> Option<&'static rayon::ThreadPool> {
     POOL.get_or_init(|| {
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         rayon::ThreadPoolBuilder::new()
-            .num_threads(cores.saturating_sub(1).clamp(1, MAX_THREADS))
+            .num_threads((cores / 2).clamp(1, MAX_THREADS))
             .thread_name(|i| format!("sim-plan-{i}"))
             .build()
             .ok()

@@ -152,9 +152,40 @@ pub enum EventKind {
         trader: u32,
         system: u16,
     },
+    /// World `world` ran short of a good it needs.
+    ShortageBegan {
+        world: u16,
+        good: u8,
+    },
+    /// World `world` is no longer short of `good`.
+    ShortageEnded {
+        world: u16,
+        good: u8,
+    },
+    /// People at `world` have been dying of hunger or thirst long enough
+    /// to call it a famine (a chronicle headline).
+    FamineBegan {
+        world: u16,
+        /// The world had another famine begin within `famine_repeat_years`
+        /// (not a headline; counted per decade).
+        recurring: bool,
+    },
+    /// The famine at `world` is over; it lasted `days` days.
+    FamineEnded {
+        world: u16,
+        days: u32,
+        /// As for the famine's start.
+        recurring: bool,
+    },
 }
 
 impl EventKind {
+    /// This kind's fixed hash code (the history counts events by it).
+    #[must_use]
+    pub fn code(&self) -> u64 {
+        self.fields().0
+    }
+
     /// `(code, a, b)`: a fixed numbering for hashing. Never renumber a code.
     /// Ship events add `1000 × ship` to their code.
     fn fields(&self) -> (u64, u64, u64) {
@@ -217,7 +248,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 37..=39: command-piloted trader events.
+    /// Codes 37..=43: trade and economy events.
     fn trade_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -236,6 +267,18 @@ impl EventKind {
                 (38, trader.into(), u64::from(from) << 16 | u64::from(to))
             }
             E::Arrived { trader, system } => (39, trader.into(), system.into()),
+            E::ShortageBegan { world, good } => (40, world.into(), good.into()),
+            E::ShortageEnded { world, good } => (41, world.into(), good.into()),
+            E::FamineBegan { world, recurring } => (42, world.into(), recurring.into()),
+            E::FamineEnded {
+                world,
+                days,
+                recurring,
+            } => (
+                43,
+                u64::from(world) << 1 | u64::from(recurring),
+                days.into(),
+            ),
             _ => return None,
         })
     }
@@ -317,6 +360,20 @@ impl EventLog {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.next_id == 0
+    }
+
+    /// Removes and returns the events logged before `before`, oldest
+    /// first (for compaction into the history). IDs and the digest are kept,
+    /// so later events keep their IDs and the hash is unchanged.
+    pub fn drain_before(&mut self, before: Tick) -> Vec<Event> {
+        let end = self.events.partition_point(|e| e.tick < before);
+        self.events.drain(..end).collect()
+    }
+
+    /// Events still held in full detail.
+    #[must_use]
+    pub fn held(&self) -> usize {
+        self.events.len()
     }
 
     /// Events with an ID at or after `from`, oldest first.

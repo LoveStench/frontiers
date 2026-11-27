@@ -18,6 +18,9 @@ const SECONDS_PER_HOUR_AT_X1: float = 60.0
 ## The sim to show. Left empty (the scene on its own, or in tests), the
 ## screen makes its own bridge.
 @export var bridge: SimBridge
+## Real seconds between economy refreshes at most (fast-forward changes the
+## economy every frame; x1-x10 change it once a game hour).
+@export var economy_refresh_seconds: float = 0.1
 
 var _bridge: SimBridge
 var _galaxy_serial: int = -1
@@ -27,6 +30,8 @@ var _goods: Array = []
 var _hour: int = -1
 var _since_hour: float = 0.0
 var _player_trader: int = -1
+var _since_economy: float = 0.0
+var _economy_pending: bool = false
 
 @onready var trade_map: TradeMap = %TradeMap
 @onready var market: MarketView = %MarketView
@@ -89,6 +94,9 @@ func _make_own_bridge() -> SimBridge:
 
 
 func _process(delta: float) -> void:
+	_since_economy += delta
+	if _economy_pending and _since_economy >= economy_refresh_seconds:
+		_refresh_economy()
 	if not is_visible_in_tree() or _bridge.is_paused():
 		return
 	var speed: int = _bridge.speed_index()
@@ -169,8 +177,18 @@ func _on_snapshot_changed() -> void:
 		_goods = _bridge.goods()
 		_economy_serial = -1
 	if _bridge.economy_serial() != _economy_serial:
-		_economy_serial = _bridge.economy_serial()
-		_show_economy()
+		_economy_pending = true
+		if _since_economy >= economy_refresh_seconds:
+			_refresh_economy()
+
+
+## Shows the newest economy. At fast-forward it changes every frame; the
+## screen catches up at most every `economy_refresh_seconds`.
+func _refresh_economy() -> void:
+	_economy_pending = false
+	_since_economy = 0.0
+	_economy_serial = _bridge.economy_serial()
+	_show_economy()
 
 
 func _show_economy() -> void:

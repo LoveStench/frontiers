@@ -10,15 +10,19 @@ pub mod combat;
 pub mod config;
 pub mod economy;
 pub mod event;
+pub mod factions;
+pub mod factions_view;
+pub mod famine;
 pub mod galaxy;
-pub mod hash;
+pub mod history;
 pub mod host;
-pub mod rng;
 pub mod save;
 pub mod seed;
 pub mod ship;
 pub mod sim;
 pub mod time;
+
+pub use sim_beliefs::{hash, rng};
 
 pub use build_id::BuildId;
 pub use config::GenConfig;

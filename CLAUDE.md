@@ -15,7 +15,9 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 - **Targets:** reference PC = RTX 3060 class, 6-8 core CPU, 16 GB RAM (1440p60, 4K60 via render scaling). Steam Deck: 800p at 30fps on low tiers. The dev PC is faster than the reference, so performance is judged on the throttled profile (see `docs/performance.md`).
 
 ## Project structure
-- `crates/sim-core/`: the simulation (galaxy, factions, economy, crews, ship, boarding). No Godot dependency.
+- `crates/sim-core/`: the simulation's ground truth (galaxy, factions, economy, crews, ship, boarding). No Godot dependency.
+- `crates/sim-beliefs/`: what a decision-maker can know: observation and belief types, the public rules, known geography, seeded RNG streams.
+- `crates/sim-ai/`: faction and crew decisions as pure functions over beliefs. Depends on `sim-beliefs` and `sim-data`, never `sim-core` (DESIGN.md §16 item 3).
 - `crates/sim-data/`: loading and validating content definitions.
 - `crates/godot-bridge/`: the only crate that knows about Godot. Exposes commands in, snapshots and events out.
 - `crates/headless-runner/`: batch runs and seed sweeps; writes results to `out/` (gitignored).
@@ -77,6 +79,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
 - Export and smoke-test (Windows; needs the 4.7.2 export templates installed): `& $env:GODOT_BIN --headless --path godot --export-release Windows ../build/windows/Frontiers.exe`, then `bash tools/smoke-export.sh build/windows/Frontiers.exe`. Builds go to `build/` (gitignored).
 - Headless runner (flags are defined in `crates/headless-runner/src/args.rs`; keep these lines current):
   - One run: `cargo run -p headless-runner --release -- run [--seed <string> | --seed-number <n>] [--years <n>]` prints the seed string, event count and state hash.
+  - Chronicle: `cargo run -p headless-runner --release -- chronicle [--seed <string> | --seed-number <n>] [--years <n>]` prints the headline history, per-decade counts, what each faction believes, and the save size.
   - Benchmark: `cargo run -p headless-runner --release -- bench --years 20` prints `PERF` lines; judge it under the throttled profile: `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20` (see `docs/performance.md`).
   - Ship benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
   - Combat benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50`.
@@ -114,4 +117,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 51). Build order approved (`docs/build-order.md`). Stages 0-7 merged (tags `stage-00` to `stage-07`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8a (beliefs and news); Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 53). Build order approved (`docs/build-order.md`). Stages 0-7 and 8a merged (tags `stage-00` to `stage-07`, `stage-08a`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 6b (trade logistics), then 8b. Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

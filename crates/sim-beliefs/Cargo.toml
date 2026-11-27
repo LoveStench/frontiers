@@ -1,0 +1,15 @@
+[package]
+name = "sim-beliefs"
+description = "What a Frontiers decision-maker can know: observations, beliefs, public rules, known geography and seeded RNG. No ground truth."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+sim-data.workspace = true
+
+[lints]
+workspace = true

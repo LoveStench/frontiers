@@ -58,6 +58,12 @@ var show_shortages: bool = false:
 	set(value):
 		show_shortages = value
 		queue_redraw()
+## Optional ring colour per system index (the Factions tab shades systems
+## by how old a faction's news of them is).
+var system_tints: Dictionary = { }:
+	set(value):
+		system_tints = value
+		queue_redraw()
 var selected: int = -1
 var selected_trader: int = -1
 ## Map units to pixels: pixels = map * zoom + offset.
@@ -331,6 +337,8 @@ func _draw_systems() -> void:
 			draw_arc(at, system_radius_px * 2.0, 0.0, TAU, 24, water_colour, 2.0, true)
 		if show_world_types:
 			_draw_world_dots(i, at)
+		if system_tints.has(i):
+			draw_arc(at, system_radius_px * 2.2, 0.0, TAU, 24, system_tints[i], 3.0, true)
 		if show_shortages and _short_systems.has(i):
 			draw_arc(at, system_radius_px * 2.6, 0.0, TAU, 24, shortage_colour, 2.0, true)
 		if i == selected:

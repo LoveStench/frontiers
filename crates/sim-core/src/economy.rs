@@ -4,8 +4,7 @@
 //! numbers (§16). No world or trader reads another's state except through
 //! the trader's own sightings (beliefs only, §16 item 3).
 
-pub mod chart;
-pub mod market;
+pub use sim_beliefs::{chart, market};
 pub mod orders;
 mod planning;
 mod player;
@@ -20,11 +19,12 @@ use serde::{Deserialize, Serialize};
 use sim_data::Content;
 use sim_data::economy::{MarketTuning, ProductionTuning, TraderTuning};
 
+use crate::event::EventKind;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 use chart::Chart;
-pub use routes::Routes;
+pub use routes::{Routes, routes_of};
 use trader::{LocalMarket, Pilot, Place, Trader};
 use trading::TradeNote;
 use world::{Rates, WorldEconomy};
@@ -75,9 +75,14 @@ pub struct Economy {
     /// The trader the player commands, if any.
     pub player: Option<usize>,
     player_memory: u32,
-    /// Events from command-piloted traders, drained into the log by the sim.
+    /// Truth events (shortages, command-piloted traders' actions), drained
+    /// into the log by the sim.
     #[serde(skip)]
-    pub(crate) events: Vec<crate::event::EventKind>,
+    pub(crate) events: Vec<EventKind>,
+    /// Traders that docked this hour, with the system:
+    /// the sim hands their news to any faction hub there.
+    #[serde(skip)]
+    pub(crate) arrivals: Vec<(usize, u16)>,
     /// Work out the hour's plans on several threads. Results are identical
     /// either way (plans read only start-of-phase state); the headless
     /// sweep leaves it off because it already runs a sim per core.
@@ -104,7 +109,7 @@ impl Economy {
             market: e.tuning.market,
             production: e.tuning.production,
             trading: e.tuning.traders,
-            routes: Routes::of(galaxy),
+            routes: routes_of(galaxy),
             world_system: galaxy.worlds.iter().map(|w| w.system).collect(),
             bulk_goods: common_goods(content),
             system_worlds: system_worlds(galaxy),
@@ -114,6 +119,7 @@ impl Economy {
             player: None,
             player_memory: e.tuning.player.memory,
             events: Vec::new(),
+            arrivals: Vec::new(),
             parallel: false,
         };
         let bases = economy.bases.clone();
@@ -146,7 +152,7 @@ impl Economy {
             t.observe(
                 system,
                 0,
-                &local_markets(&self.worlds, here),
+                &local_markets(&self.worlds, &self.short, here),
                 self.trading.memory,
             );
             self.traders.push(t);
@@ -160,7 +166,7 @@ impl Economy {
             .system_worlds
             .get(usize::from(system))
             .map_or(&[][..], Vec::as_slice);
-        local_markets(&self.worlds, here)
+        local_markets(&self.worlds, &self.short, here)
     }
 
     /// One strategic hour: every trader moves, docks or plans.
@@ -172,6 +178,7 @@ impl Economy {
     /// Phase 1 of the hour: every trader under way moves on, in index
     /// order; those reaching the end of their route dock (and planners sell).
     pub(crate) fn step_moves(&mut self, hour: u64) {
+        self.arrivals.clear();
         for i in 0..self.traders.len() {
             if let Place::Travelling {
                 to, arrive, rest, ..
@@ -230,6 +237,8 @@ impl Economy {
         self.day += 1;
     }
 
+    /// Works out each world's shortages for the day and logs every shortage
+    /// that began or ended (truth events; news of them travels by sightings).
     fn count_shortages(&mut self) {
         let mut worlds = 0;
         for (i, w) in self.worlds.iter().enumerate() {
@@ -237,11 +246,21 @@ impl Economy {
             let now: u32 = (0..w.stock.len())
                 .filter(|&g| w.short_of(r, g, &self.market))
                 .fold(0, |bits, g| bits | 1 << g);
-            self.stats.shortages_started += u64::from((now & !self.short[i]).count_ones());
+            let was = self.short[i];
+            self.stats.shortages_started += u64::from((now & !was).count_ones());
+            log_shortage_changes(&mut self.events, i, was, now);
             self.short[i] = now;
             worlds += u32::from(now != 0);
         }
         self.stats.shortage_worlds = worlds;
+    }
+
+    /// Whether each world's people are dying of hunger or thirst (food and
+    /// water met below the population's decline line), by world index.
+    #[must_use]
+    pub fn hungry_worlds(&self) -> Vec<bool> {
+        let line = self.production.met_for_decline_pct;
+        self.worlds.iter().map(|w| w.fed_pct < line).collect()
     }
 
     /// Goods world `w` is short of, as a bitset by good index.
@@ -320,8 +339,13 @@ fn populate(
         .collect()
 }
 
-/// Borrowed views of the markets of the worlds in `here`.
-fn local_markets<'a>(worlds: &'a [WorldEconomy], here: &[u16]) -> Vec<LocalMarket<'a>> {
+/// Borrowed views of the markets of the worlds in `here`, as anyone docked
+/// there sees them (`short` is each world's shortage bitset).
+fn local_markets<'a>(
+    worlds: &'a [WorldEconomy],
+    short: &[u32],
+    here: &[u16],
+) -> Vec<LocalMarket<'a>> {
     here.iter()
         .map(|&w| {
             let world = &worlds[usize::from(w)];
@@ -332,9 +356,24 @@ fn local_markets<'a>(worlds: &'a [WorldEconomy], here: &[u16]) -> Vec<LocalMarke
                 stock: &world.stock,
                 use_per_day: &world.use_per_day,
                 needed: world.needed,
+                people: world.people,
+                short: short.get(usize::from(w)).copied().unwrap_or(0),
             }
         })
         .collect()
+}
+
+/// Logs a `ShortageBegan` or `ShortageEnded` for each good whose bit
+/// differs between `was` and `now` at world `w`.
+fn log_shortage_changes(events: &mut Vec<EventKind>, w: usize, was: u32, now: u32) {
+    let world = u16::try_from(w).unwrap_or(u16::MAX);
+    for g in (0..32u8).filter(|g| (was ^ now) >> g & 1 == 1) {
+        events.push(if now >> g & 1 == 1 {
+            EventKind::ShortageBegan { world, good: g }
+        } else {
+            EventKind::ShortageEnded { world, good: g }
+        });
+    }
 }
 
 /// Goods of the common tier (what bulk freighters carry), as a bitset.

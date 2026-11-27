@@ -1,0 +1,16 @@
+# Factions (DESIGN.md §7, §14c). Stage 8a: the major powers that hold
+# beliefs and have a hub (§5c news). `home` is the region role they start
+# in; with two `home_edge` factions they take the edge regions in id order.
+# Pirates have no hub; they arrive in Stage 8c with havens.
+
+[factions.federation]
+name = "Federation of Sol"
+home = "home_central"
+
+[factions.merchants]
+name = "Merchants of the Glacier"
+home = "home_edge"
+
+[factions.cromdar]
+name = "The Brutal Regime of Cromdar"
+home = "home_edge"
