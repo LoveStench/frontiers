@@ -31,7 +31,7 @@ func test_first_snapshot_fills_hash_and_seed() -> void:
 
 func test_first_snapshot_shows_rules_and_regions() -> void:
 	var view: GalaxyDebug = await _ready_view()
-	assert_str((view.get_node("%RulesSummary") as Label).text).is_equal("10 / 10 pass")
+	assert_str((view.get_node("%RulesSummary") as Label).text).is_equal("11 / 11 pass")
 	assert_str((view.get_node("%RegionsText") as Label).text).contains("home, central")
 	assert_str((view.get_node("%StatsLabel") as Label).text).starts_with("60 systems")
 
