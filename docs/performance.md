@@ -41,3 +41,5 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 6 | Whole sim at target scale (60 systems, ~210 worlds, 402 traders), 5 years | 14,869 hours/s (67 µs/hour) | 14,600 × 1.3 = 18,980 hours/s | OVER the reference margin (passes the raw budget); see Stage 6 notes |
 | 2026-11-27 | 6 | Economy split, 1 year | traders 68 µs/hour, worlds 79 µs/day | — | info |
 | 2026-11-27 | 6 | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 415 s | ≤10 min for 100 × 100 years (§16) | OVER for 100 years (projected ~14 min); info |
+| 2026-11-27 | 6 | Galaxy tab with markets and trade ships, x10 (debug extension) | 5.8 ms mean, 5.9 ms p95 | 16.6 ms (p95) | OK |
+| 2026-11-27 | 6 | Ship / Combat / Boarding tabs re-run after Stage 6 (debug extension) | p95 2.5 / 2.4 / 3.3 ms | 16.6 ms (p95) | OK |
