@@ -114,4 +114,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 50). Build order approved (`docs/build-order.md`). Stages 0-6 merged (tags `stage-00` to `stage-06`). Next: merge `perf/trader-planning` (planner speed-up), then Stage 7 (trader slice). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 50). Build order approved (`docs/build-order.md`). Stages 0-7 merged (tags `stage-00` to `stage-07`). Next: parallel trader planning (`perf/parallel-planning`, rayon), then Stage 8 (factions v1 and beliefs). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
