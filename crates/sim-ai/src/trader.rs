@@ -81,7 +81,7 @@ impl Me<'_> {
                 let on_sale = self.buyable_here(o);
                 // Nothing on sale here: no buy-here run, so no views.
                 let here = (on_sale != 0)
-                    .then(|| self.best_buy(o, &self.views(o, on_sale)))
+                    .then(|| self.best_buy(o, &self.views(o, on_sale), on_sale))
                     .flatten();
                 better(here, self.best_in_system(o, on_sale))
             }
@@ -122,17 +122,21 @@ impl Me<'_> {
     }
 
     /// The most profitable buy-here, sell-there run per hour it remembers.
-    fn best_buy(&self, o: &Outlook, views: &[View]) -> Best {
-        let goods = o.local.first().map_or(0, |m| m.prices.len());
+    /// Only goods in `on_sale` are looked at: no other good can be bought
+    /// here, so the result is the same as looking at every good.
+    fn best_buy(&self, o: &Outlook, views: &[View], on_sale: u32) -> Best {
+        let goods = o.local.first().map_or(0, |m| m.prices.len()).min(MAX_GOODS);
+        let candidates: Vec<usize> = (0..goods).filter(|&g| on_sale & 1 << g != 0).collect();
         // The best remembered price for each good (trust applied), to skip
         // goods nowhere pays more for.
-        let top: Vec<u64> = (0..goods)
-            .map(|g| views.iter().map(|v| v.expect[g]).max().unwrap_or(0))
-            .collect();
+        let mut top = [0u64; MAX_GOODS];
+        for &g in &candidates {
+            top[g] = views.iter().map(|v| v.expect[g]).max().unwrap_or(0);
+        }
         let margin = 100 + u64::from(o.tuning.min_margin_pct);
         let mut best: Option<(Score, Plan)> = None;
         for m in o.local {
-            for g in 0..goods {
+            for &g in &candidates {
                 let buy = u64::from(m.prices[g]);
                 if top[g] <= buy * margin || (self.bulk && o.bulk_goods & 1 << g == 0) {
                     continue;

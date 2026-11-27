@@ -105,9 +105,9 @@ will = 2000
 edge_pct = 150
 # Weariness: each day at war adds 1, each ship lost adds this many.
 loss_weariness = 30
-# A faction offers peace when its weariness passes this, or it believes
-# itself outmatched; the other side accepts once its own weariness passes
-# half of it.
+# A war ends on its goals: a side offers peace, and accepts it, when it is
+# done with the war: its weariness passes this, it believes itself
+# outmatched, or it has nothing left within reach to take.
 peace_weariness = 365
 # No new war between the same two for this many days after peace.
 truce_days = 1095
