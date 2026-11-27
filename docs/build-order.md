@@ -65,10 +65,26 @@ Phases at a glance:
 - Minimal galaxy map and market screen, whiteboarded and approved first; belief versus live prices shown differently.
 - Exit: **you can trade your way around a living economy** and see prices move from other ships' trade.
 
-### Stage 8: Factions v1 and beliefs
-- Decision framework, influence, abstract fleets (on the Stage 3 schema), war and supply, leaders, belief store (enforced by visibility), news along routes, chronicle.
-- Federation, Merchants, Cromdar and Pirates first.
-- Exit: hegemony and coalition cycles appear in the sweep; AI code cannot reach ground truth; a readable chronicle.
+### Stage 8: Factions v1 and beliefs (split into 8a-8d, each a stage and a playtest point)
+Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged: hegemony and coalition cycles appear in the sweep; AI code cannot reach ground truth; a readable chronicle.
+
+#### Stage 8a: Beliefs and news
+- `sim-beliefs` and `sim-ai` crates (DESIGN.md §16 item 3); the NPC trader planner moves into `sim-ai`.
+- Factions as belief holders with hubs; news carried by ships to a faction's hub, then known faction-wide (§5c); the chronicle and event-log compaction (§16 item 6).
+- Dev-only faction tab: beliefs against truth, the chronicle.
+- Exit: AI cannot reach ground truth (compile-time, plus a test); news arrives late and can be missed; a chronicle you can read.
+
+#### Stage 8b: Factions core
+- Influence on worlds, treasuries, the shared action set scored by drive, temperament, leader and desperation; leaders and succession; affinity and pacts. Peaceful expansion over independents.
+- Exit: factions grow, compete and make pacts on beliefs; the sweep stays stable.
+
+#### Stage 8c: Fleets and war
+- Fleets built from goods bought on the market; movement, supply lines and blockades; battles as pairings of Stage 3 duels; territory changing hands; pirate havens and prey.
+- Exit: wars start, run on supply and end; war demand shows in prices; parity holds.
+
+#### Stage 8d: The four majors, hegemony and coalitions
+- Federation restraint and deterrence, Merchants supplying both sides, Cromdar's war need, pirate clans, cells and tolls; hegemony score, coalitions and stickiness; §4 criteria 3 and 4 in the sweep.
+- Exit: the Stage 8 exit above.
 
 ### Stage 9: Reputation, contracts and crews
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
