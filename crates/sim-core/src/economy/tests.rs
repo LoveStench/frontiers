@@ -377,6 +377,48 @@ fn observe_records_goods_not_bought_as_wanting_none() {
 }
 
 #[test]
+fn observe_seeing_a_world_again_replaces_it_and_moves_it_last() {
+    let mut tr = trader(vec![sighting(1, 1, 1, 5), sighting(2, 2, 2, 5)]);
+    let m = market(10, 300);
+    tr.observe(0, 9, &[m.view(1)], 4);
+    let worlds: Vec<u16> = tr.memory.iter().map(|s| s.world).collect();
+    assert_eq!(worlds, vec![2, 1]);
+    assert_eq!(tr.memory[1].stock, vec![300, 0]);
+    assert_eq!(tr.memory[1].day, 9);
+}
+
+#[test]
+fn buyable_here_includes_only_goods_on_sale() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let o = outlook(&here, &routes, &t, &mt);
+    assert_eq!(trader(Vec::new()).buyable_here(&o), 0b01);
+}
+
+#[test]
+fn buyable_here_bulk_skips_goods_it_cannot_carry() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let mut o = outlook(&here, &routes, &t, &mt);
+    o.bulk_goods = 0b10;
+    let mut tr = trader(Vec::new());
+    tr.bulk = true;
+    assert_eq!(tr.buyable_here(&o), 0);
+}
+
+#[test]
+fn buyable_here_with_no_markets_is_empty() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let o = outlook(&[], &routes, &t, &mt);
+    assert_eq!(trader(Vec::new()).buyable_here(&o), 0);
+}
+
+#[test]
 fn routes_path_follows_the_line() {
     let r = line_routes();
     assert_eq!(r.path(0, 2), vec![1, 2]);

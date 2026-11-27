@@ -9,7 +9,7 @@
 //! is the first piece of the belief store; news and sharing come in Stage 8.
 
 use serde::{Deserialize, Serialize};
-use sim_data::economy::{MarketTuning, TraderTuning};
+use sim_data::economy::{MAX_GOODS, MarketTuning, TraderTuning};
 
 use super::market::{self, Demand};
 
@@ -142,14 +142,27 @@ impl Trader {
     /// `memory` sightings.
     pub fn observe(&mut self, here: u16, day: u32, local: &[LocalMarket], memory: u32) {
         for m in local {
-            self.memory.retain(|s| s.world != m.world);
+            // Replaces any older sighting of this world, reusing its buffers;
+            // the new one goes last, as memory order breaks ties in planning.
+            let (mut stock, mut target) = match self.memory.iter().position(|s| s.world == m.world)
+            {
+                Some(i) => {
+                    let old = self.memory.remove(i);
+                    (old.stock, old.target)
+                }
+                None => (Vec::new(), Vec::new()),
+            };
             let small = |v: &u64| u32::try_from(*v).unwrap_or(u32::MAX);
+            stock.clear();
+            stock.extend(m.stock.iter().map(small));
+            target.clear();
+            target.extend(m.target.iter().map(small));
             self.memory.push(Sighting {
                 world: m.world,
                 system: here,
                 day,
-                stock: m.stock.iter().map(small).collect(),
-                target: m.target.iter().map(small).collect(),
+                stock,
+                target,
                 needed: m.needed,
             });
         }
@@ -166,9 +179,11 @@ impl Trader {
     pub fn plan(&mut self, o: &Outlook) -> Plan {
         let explore = self.rng.below(100) < u64::from(o.tuning.explore_pct);
         let best = match self.cargo {
-            Some(c) => self.best_sale(o, c),
+            Some(c) => self.best_sale(&self.views(o, 1 << c.good), c),
             None if explore => None,
-            None => self.best_buy(o).or_else(|| self.best_fetch(o)),
+            None => self
+                .best_buy(o, &self.views(o, self.buyable_here(o)))
+                .or_else(|| self.best_fetch(o, &self.views(o, u32::MAX))),
         };
         match best {
             Some((_, plan)) => plan,
@@ -183,9 +198,9 @@ impl Trader {
     }
 
     /// The remembered market elsewhere that pays best per hour for `c`.
-    fn best_sale(&self, o: &Outlook, c: Cargo) -> Best {
+    fn best_sale(&self, views: &[View], c: Cargo) -> Best {
         let mut best: Option<(Score, Plan)> = None;
-        for v in self.views(o) {
+        for v in views {
             let g = usize::from(c.good);
             let expect = v.expect[g];
             if expect == 0 {
@@ -205,8 +220,7 @@ impl Trader {
     }
 
     /// The most profitable buy-here, sell-there run per hour it remembers.
-    fn best_buy(&self, o: &Outlook) -> Best {
-        let views = self.views(o);
+    fn best_buy(&self, o: &Outlook, views: &[View]) -> Best {
         let goods = o.local.first().map_or(0, |m| m.prices.len());
         // The best remembered price for each good (trust applied), to skip
         // goods nowhere pays more for.
@@ -225,7 +239,7 @@ impl Trader {
                 if qty == 0 {
                     continue;
                 }
-                for v in &views {
+                for v in views {
                     let expect = v.expect[g];
                     let units = qty.min(v.room[g]);
                     if units == 0 || expect <= buy * margin {
@@ -251,9 +265,8 @@ impl Trader {
     /// When nothing here is worth buying: the best run that starts by
     /// heading empty to a remembered market that had a good cheap, then
     /// carries it to the best remembered buyer.
-    fn best_fetch(&self, o: &Outlook) -> Best {
-        let views = self.views(o);
-        let goods = views.first().map_or(0, |v| v.expect.len());
+    fn best_fetch(&self, o: &Outlook, views: &[View]) -> Best {
+        let goods = views.first().map_or(0, |v| v.goods);
         let margin = 100 + u64::from(o.tuning.min_margin_pct);
         let mut best: Option<(Score, Plan)> = None;
         for g in (0..goods).filter(|g| !self.bulk || o.bulk_goods & 1 << g != 0) {
@@ -270,10 +283,11 @@ impl Trader {
                 .iter()
                 .filter(|s| s.sighting.world != d.sighting.world)
             {
-                let Some((buy, units)) = self.source(s, d, g, o) else {
+                let Some((buy, most)) = self.source(s, g, o) else {
                     continue;
                 };
-                if d.expect[g] <= buy * margin {
+                let units = most.min(d.room[g]);
+                if units == 0 || d.expect[g] <= buy * margin {
                     continue;
                 }
                 let onward = o.routes.hours(s.sighting.system, d.sighting.system);
@@ -292,9 +306,9 @@ impl Trader {
         best.map(|(s, p)| (s.value(), p))
     }
 
-    /// What good `g` cost at remembered market `s` and how many units
-    /// a run to `d` could carry, if `s` had any.
-    fn source(&self, s: &View, d: &View, g: usize, o: &Outlook) -> Option<(u64, u32)> {
+    /// What good `g` cost at remembered market `s` and the most units a run
+    /// could buy there (hold, surplus, credits), if `s` had any to sell.
+    fn source(&self, s: &View, g: usize, o: &Outlook) -> Option<(u64, u32)> {
         let stock = s.sighting.stock[g];
         if stock <= s.sighting.target[g] {
             return None;
@@ -311,21 +325,31 @@ impl Trader {
             o.tuning.capacity
         };
         let afford = u32::try_from(self.credits / buy.max(1)).unwrap_or(u32::MAX);
-        let units = hold.min(stock).min(d.room[g]).min(afford);
-        (units > 0).then_some((buy, units))
+        Some((buy, hold.min(stock).min(afford)))
     }
 
     /// Each remembered market elsewhere that can be reached, with its trip
-    /// hours and what it is expected to pay and take on arrival.
-    fn views<'a>(&'a self, o: &Outlook) -> Vec<View<'a>> {
+    /// hours and what it is expected to pay and take on arrival. Only the
+    /// goods in the bitset `goods` are worked out; the rest read as 0.
+    fn views<'a>(&'a self, o: &Outlook, goods: u32) -> Vec<View<'a>> {
         self.memory
             .iter()
             .filter(|s| s.system != o.here)
             .filter_map(|s| {
                 let hours = o.routes.hours(o.here, s.system);
-                (hours != NO_ROUTE).then(|| View::of(s, hours, o))
+                (hours != NO_ROUTE).then(|| View::of(s, hours, o, goods))
             })
             .collect()
+    }
+
+    /// Goods some market here has surplus of and this ship may carry, as a
+    /// bitset: the only goods a buy-here run can start with.
+    pub(super) fn buyable_here(&self, o: &Outlook) -> u32 {
+        let goods = o.local.first().map_or(0, |m| m.prices.len()).min(MAX_GOODS);
+        (0..goods)
+            .filter(|&g| !self.bulk || o.bulk_goods & 1 << g != 0)
+            .filter(|&g| o.local.iter().any(|m| m.for_sale(g) > 0))
+            .fold(0, |mask, g| mask | 1 << g)
     }
 
     /// Units of good `g` it can buy at `m` (hold, stock on sale, credits).
@@ -377,27 +401,29 @@ fn trust(s: &Sighting, o: &Outlook) -> u32 {
 
 /// A remembered market seen from here: per good, the expected price on
 /// arrival (x trust %, so in hundredths) and how much it is expected to take.
+/// Fixed-size per-good arrays (lint caps goods at `MAX_GOODS`), so building
+/// the views for a plan allocates once rather than twice per market.
 struct View<'a> {
     sighting: &'a Sighting,
     trip: u64,
-    expect: Vec<u64>,
-    room: Vec<u32>,
+    goods: usize,
+    expect: [u64; MAX_GOODS],
+    room: [u32; MAX_GOODS],
 }
 
 impl<'a> View<'a> {
     /// Assumes the market has kept using each good at its usual rate (its
     /// wanted stock over the cover days) since it was seen.
-    fn of(s: &'a Sighting, hours: u32, o: &Outlook) -> Self {
+    fn of(s: &'a Sighting, hours: u32, o: &Outlook, only: u32) -> Self {
         let days = u64::from(o.day.saturating_sub(s.day)) + u64::from(hours) / 24;
         let trust = u64::from(trust(s, o));
         let cover = u64::from(o.market.cover_days.max(1));
-        let mut expect = Vec::with_capacity(s.stock.len());
-        let mut room = Vec::with_capacity(s.stock.len());
-        for g in 0..s.stock.len() {
+        let goods = s.stock.len().min(MAX_GOODS);
+        let mut expect = [0; MAX_GOODS];
+        let mut room = [0; MAX_GOODS];
+        for g in 0..goods {
             let target = u64::from(s.target[g]);
-            if target == 0 {
-                expect.push(0);
-                room.push(0);
+            if target == 0 || only & 1 << g == 0 {
                 continue;
             }
             let left = u64::from(s.stock[g]).saturating_sub(target / cover * days);
@@ -406,12 +432,13 @@ impl<'a> View<'a> {
                 target,
                 need: s.needed & 1 << g != 0,
             };
-            expect.push(u64::from(market::price(demand, left, o.market)) * trust);
-            room.push(u32::try_from(target.saturating_sub(left)).unwrap_or(u32::MAX));
+            expect[g] = u64::from(market::price(demand, left, o.market)) * trust;
+            room[g] = u32::try_from(target.saturating_sub(left)).unwrap_or(u32::MAX);
         }
         Self {
             sighting: s,
             trip: u64::from(hours) + u64::from(o.tuning.dock_hours).max(1),
+            goods,
             expect,
             room,
         }
