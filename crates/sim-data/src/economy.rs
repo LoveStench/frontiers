@@ -115,6 +115,10 @@ struct IndustriesFile {
     types: BTreeMap<String, IndustryDef>,
 }
 
+/// Most goods the content may define: the sim keeps per-good flags (such as
+/// which goods a market needs) in a `u32` bitset.
+pub const MAX_GOODS: usize = 32;
+
 /// Parses and checks `goods.toml`.
 pub fn parse_goods(file: &str, text: &str, errors: &mut Errors) -> BTreeMap<String, GoodDef> {
     let goods = match toml::from_str::<GoodsFile>(text) {
@@ -124,8 +128,8 @@ pub fn parse_goods(file: &str, text: &str, errors: &mut Errors) -> BTreeMap<Stri
             return BTreeMap::new();
         }
     };
-    if goods.is_empty() || goods.len() > usize::from(u8::MAX) {
-        errors.push(file, "needs between 1 and 255 goods");
+    if goods.is_empty() || goods.len() > MAX_GOODS {
+        errors.push(file, format!("needs between 1 and {MAX_GOODS} goods"));
     }
     for (id, g) in &goods {
         if g.base_price == 0 {
