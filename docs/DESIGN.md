@@ -112,7 +112,7 @@ Why this size:
   - **Hub/station:** makes almost nothing itself; handles trade, luxuries and ship services (repair, fuel, shipyard).
   - **Wasteland:** small amounts of specimens, anomalous tech, research data; needs everything else; home of the exotic goods.
 - **Scarcity:** common (food, water, ore, fuel); mid (machinery, electronics, alloys, repair parts, chemicals, medicine); rare (ship components, munitions, arms, bio-tech, anomalous tech). Narcotics and organs come from illegal supply chains, mainly in pirate and Cult regions.
-- **Starting gaps:** the generator **guarantees each region lacks at least one important good**, so trade has a reason to exist. Food and medicine are never the gap: only farms make them, and a region without farms starved [Draft 54].
+- **Starting gaps:** the generator **guarantees each region lacks at least one important good**, so trade has a reason to exist. Food and medicine are never the gap: only farms make them, and a region without farms starved. And a gap may not take away a region's own food or water: of the goods it could lose, a region loses the one with fewest producers among those that leave each staple at or above `staple_cover_pct` (100%) of its own need at mid-range populations, or where it already was if lower; if every choice does harm, the least harmful [Draft 54]. Without this a fuel gap took every mine, and with them most of a region's water.
 - **Faction specialities (soft biases, not fixed rules):** Merchants lean luxuries and furs; Cromdar munitions and arms; Federation medicine and research data; Cult bio-tech.
 - **Water:** common in most places with a few water-poor regions that depend on water-world imports; never scarce enough to threaten the early game or the starter ship's oxygen. [Tunable.]
 - **Depth:** **simple one- or two-step chains** between related goods. **Revisit later**; multi-step supply chains could be an interesting expansion.
@@ -146,7 +146,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
   - explore a random neighbour (10% of the time, or when nothing is known).
 
 **Generation additions**
-- **Starting gaps:** each region loses the important good it has fewest producers of (machinery, repair parts, fuel or electronics; not food or medicine, Draft 54).
+- **Starting gaps:** each region loses the important good it has fewest producers of (machinery, repair parts, fuel or electronics; not food or medicine), among those that leave its own food and water no lower than 100% of its need (Draft 54; see §5b-2).
 - **Supply rule:** the galaxy must make at least 125% of every need at mid-range populations.
 - **Food rule (Stage 6b, Draft 54):** every world is within `food_hours` (48) of a world that makes food. After the gaps, the generator turns a world in the system farthest from food into a farm until the rule holds. Worlds more than about two days from food starved whatever traders did (in the Stage 6b diagnosis, 45% of worlds 48–96 h away and 91% beyond 96 h were hungry at least a tenth of the time, against 2% within a day).
 - That makes 11 rules.
@@ -154,11 +154,14 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 **Sweep criteria** (§4 criterion 1), measured over 50 years:
 - no population collapse;
 - galaxy trade never below 30% of the highest **30-day** trade reached so far, after a month's warm-up (weekly totals are too lumpy with 1500-unit loads);
-- shortages still starting after year one.
+- shortages still starting after year one;
+- **people rarely go hungry** (Stage 6b, Draft 54), counted after year one: each seed at most 2% of world-days hungry and no world hungry more than 25% of its days; the median seed at most 0.5% and its worst world at most 10%.
 
-**Result:** 100 of 100 seeds pass.
+**Result:** 100 of 100 seeds pass. After Stage 6b the worst world in any seed was hungry 12.7% of its days and the hungriest seed lost 0.2% of world-days (from 49.8% and 1.8% on the median seed before).
 
-**Cost and threading:** the strategic hour runs in three phases: every trader moves (docking and selling) in order; every planner due to plan works out its plan against that state; the plans are carried out in trader order, with buys clamped to what is still spare. Making a plan reads shared state and changes only the trader's own RNG stream, so plans are made on a small thread pool (at most 4 threads) with results identical to making them one by one (§16 item 1: deterministic parallelism, ordered reduction). The headless sweep plans serially because it already runs one sim per core. On the throttled profile the whole sim reaches about 21,300 hours/s against 18,980 (the 14,600 budget with the 1.3× reference-CPU margin); see `docs/performance.md`.
+**Generation-time budget (sweep):** the dev-PC sweep budget is **≤12 min for 100 seeds × 100 years** (raised from 10 in Stage 6b, when in-system runs made traders plan about 12% more often).
+
+**Cost and threading:** the strategic hour runs in three phases: every trader moves (docking and selling) in order; every planner due to plan works out its plan against that state; the plans are carried out in trader order, with buys clamped to what is still spare. Making a plan reads shared state and changes only the trader's own RNG stream, so plans are made on a small thread pool (at most 4 threads) with results identical to making them one by one (§16 item 1: deterministic parallelism, ordered reduction). The headless sweep plans serially because it already runs one sim per core. On the throttled profile the whole sim reaches about 19,800 hours/s (after Stage 6b; 21,300 before in-system runs) against 18,980 (the 14,600 budget with the 1.3× reference-CPU margin); see `docs/performance.md`.
 ### 5b-4. Player trading (Stage 7) [DECIDED]
 The player is a trader like the NPCs (§16 item 4): the same hold, markets, prices, travel and memory rules. The only difference is the **input source**: NPC traders are driven by the planner, the player's by commands from the UI. A test drives a command-piloted trader with the planner's own choices and checks it matches an NPC exactly.
 
@@ -648,7 +651,7 @@ Still open:
 - **Scale numbers** (~60/200/400): benchmarked in the galaxy-scale stage; data-driven design keeps them adjustable.
 - **Seeds:** a seed is **one shareable string** encoding game version, content-data hash and generation config. **The same seed and version give the same galaxy on every supported platform** (Windows and Linux/Steam Deck are both x86-64 and the determinism rules above cover the OS difference). A seed from a different version or content hash is **refused with a clear message**; galaxies are not reproducible across versions. Save files can be shared as-is. Format: `F1-<version>-<content hash, 8 hex>-<config in Crockford base32, 5 groups of 4>-<2 check characters>`; case and spaces are ignored and the check characters catch typos. The format tag is bumped when the config fields change.
 - **Save-format versioning:** every save carries a format version and content hash. A save from a newer version is refused; saves from older *released* versions are migrated. No compatibility promise before the first public release: until then any other game version or save format is refused. Layout: magic bytes, save-format version, game version, content hash, then the full sim state (serde + postcard). Goods, factions and ship classes are data-driven from day one.
-- **Generation-time budget** [PROPOSED; measured in the galaxy-scale stage]: a new galaxy with 100 years of pre-history in **≤60 s on the reference CPU** (stretch 30 s); a 100-seed × 100-year sweep in **≤10 min on the dev PC**.
+- **Generation-time budget** [PROPOSED; measured in the galaxy-scale stage]: a new galaxy with 100 years of pre-history in **≤60 s on the reference CPU** (stretch 30 s); a 100-seed × 100-year sweep in **≤12 min on the dev PC** (raised from 10 in Stage 6b, Draft 54).
 
 **Easy to change:** numbers and balance, faction names, tone and flavour, the goods list contents, UI layouts, contract templates.
 
@@ -661,7 +664,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
-- Draft 54 — Stage 6b: traders trade between worlds in the same system (§5b-3). Generation: food and medicine are never a region's starting gap, and a new food rule puts every world within 48 h of a farm (§5b-2, §5b-3, §14b). The hunger diagnosis showed chronic hunger came from worlds far from food, not from traders not knowing about them.
+- Draft 54 — Stage 6b: traders trade between worlds in the same system (§5b-3); a gap may not take a region's own food or water (§5b-2); hunger limits become sweep criteria (§5b-3); the sweep budget rises to 12 min (§16). Generation: food and medicine are never a region's starting gap, and a new food rule puts every world within 48 h of a farm (§5b-2, §5b-3, §14b). The hunger diagnosis showed chronic hunger came from worlds far from food, not from traders not knowing about them.
 - Draft 53 — Stage 8a as built: news carried by ships to faction hubs (§5c), the chronicle and compaction with famines as headlines (§16 item 6), population growth needs a stock buffer (§5b-3). Chronic hunger traced to the trader planner; Stage 6b added to the build order.
 - Draft 52 — Beliefs-only AI enforced by crate boundaries (`sim-beliefs`, `sim-ai`; §16 item 3). Many-ship battles as pairings of Stage 3 duels (§7b). Stage 8 split into 8a–8d (`docs/build-order.md`).
 - Draft 51 — Strategic hour in three phases with parallel trader planning (§5b-3); identical results serial or parallel.

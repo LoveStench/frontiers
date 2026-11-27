@@ -41,6 +41,11 @@ grow_with_cover_pct = 50
 # The galaxy as a whole must make at least this % of every good worlds need
 # (at mid-range populations), or the try is rerolled.
 supply_pct = 125
+# A region is given the gap with fewest producers that still leaves it making
+# at least this % of its own food and water (at mid-range populations); if
+# none can, the gap that leaves it the most. Without this a fuel gap took
+# every mine, and with them most of a region's water (Stage 6b).
+staple_cover_pct = 100
 # Food and medicine are left out: only farms make them, so a region given
 # either as its gap lost every farm and starved (Stage 6b).
 important = ["machinery", "repair_parts", "fuel", "electronics"]

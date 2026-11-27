@@ -1,8 +1,9 @@
 //! `sweep`: runs many seeds for many years with no player and checks the
 //! Stage 6 economy criteria (DESIGN.md §4): nothing breaks, galaxy trade
 //! never falls below 30% of its peak, and shortages keep appearing on their
-//! own. It also reports chronic hunger (information only until Stage 6b
-//! makes it a criterion). Writes `out/sweep_years.csv` (one row per seed-year) and
+//! own; and (Stage 6b) people rarely go hungry: per seed and across seeds,
+//! the share of world-days hungry and the worst world's share stay under
+//! the limits below. Writes `out/sweep_years.csv` (one row per seed-year) and
 //! `out/sweep_seeds.csv` (one row per seed) for `tools/analyse_sweep.py`.
 //! Seeds run on several threads; each seed is deterministic on its own.
 
@@ -26,6 +27,14 @@ pub const WARMUP_DAYS: u64 = 30;
 /// Days averaged when comparing trade with its peak (a month: single bulk
 /// loads make weekly totals lumpy).
 const SMOOTH_DAYS: usize = 30;
+
+/// Hunger limits (Stage 6b), per mille of days after the first year. Each
+/// seed: all worlds' hungry days, and the worst single world's.
+pub const SEED_HUNGRY_MAX: u64 = 20;
+pub const SEED_WORST_WORLD_MAX: u64 = 250;
+/// Across seeds: the median seed's figures.
+pub const MEDIAN_HUNGRY_MAX: u64 = 5;
+pub const MEDIAN_WORST_WORLD_MAX: u64 = 100;
 
 /// One year of one seed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,8 +77,51 @@ impl SeedRun {
         if self.years.iter().any(|y| y.people == 0) {
             out.push("population reached zero".to_owned());
         }
+        if self.hungry_permille > SEED_HUNGRY_MAX {
+            out.push(format!(
+                "world-days hungry {} per mille (most {SEED_HUNGRY_MAX})",
+                self.hungry_permille
+            ));
+        }
+        if self.worst_world_hungry_permille > SEED_WORST_WORLD_MAX {
+            out.push(format!(
+                "a world hungry {} per mille of days (most {SEED_WORST_WORLD_MAX})",
+                self.worst_world_hungry_permille
+            ));
+        }
         out
     }
+}
+
+/// The across-seed criteria the runs break (empty when they pass).
+#[must_use]
+pub fn galaxy_failures(runs: &[SeedRun]) -> Vec<String> {
+    let (hungry, worst) = hunger_medians(runs);
+    let mut out = Vec::new();
+    if hungry > MEDIAN_HUNGRY_MAX {
+        out.push(format!(
+            "median seed's world-days hungry {hungry} per mille (most {MEDIAN_HUNGRY_MAX})"
+        ));
+    }
+    if worst > MEDIAN_WORST_WORLD_MAX {
+        out.push(format!(
+            "median seed's worst world hungry {worst} per mille (most {MEDIAN_WORST_WORLD_MAX})"
+        ));
+    }
+    out
+}
+
+/// The median seed's (world-days hungry, worst world) per mille.
+fn hunger_medians(runs: &[SeedRun]) -> (u64, u64) {
+    let median = |f: fn(&SeedRun) -> u64| {
+        let mut v: Vec<u64> = runs.iter().map(f).collect();
+        v.sort_unstable();
+        v.get(v.len() / 2).copied().unwrap_or(0)
+    };
+    (
+        median(|r| r.hungry_permille),
+        median(|r| r.worst_world_hungry_permille),
+    )
 }
 
 /// Runs the sweep, writes the tables and fails if any seed breaks a criterion.
@@ -263,14 +315,19 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
         top(&worst)
     );
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
-    match failing.first() {
-        None => Ok(()),
-        Some(r) => Err(format!(
+    if let Some(r) = failing.first() {
+        return Err(format!(
             "{} seeds break a criterion (first: seed {}: {})",
             failing.len(),
             r.seed,
             r.failures().join("; ")
-        )),
+        ));
+    }
+    let galaxy = galaxy_failures(runs);
+    if galaxy.is_empty() {
+        Ok(())
+    } else {
+        Err(galaxy.join("; "))
     }
 }
 
@@ -333,5 +390,46 @@ mod tests {
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
+    }
+
+    /// A passing run with the given hunger figures.
+    fn fed(hungry: u64, worst: u64) -> SeedRun {
+        SeedRun {
+            seed: 1,
+            years: Vec::new(),
+            lowest_trade_pct: 100,
+            later_shortages: 1,
+            hungry_permille: hungry,
+            worst_world_hungry_permille: worst,
+            millis: 0,
+        }
+    }
+
+    #[test]
+    fn failures_hunger_at_the_limits_passes() {
+        assert!(
+            fed(SEED_HUNGRY_MAX, SEED_WORST_WORLD_MAX)
+                .failures()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn failures_hunger_over_the_limits_fails_each() {
+        assert_eq!(fed(SEED_HUNGRY_MAX + 1, 0).failures().len(), 1);
+        assert_eq!(fed(0, SEED_WORST_WORLD_MAX + 1).failures().len(), 1);
+    }
+
+    #[test]
+    fn galaxy_failures_judge_the_median_seed() {
+        let runs = [fed(0, 0), fed(6, 101), fed(20, 250)];
+        assert_eq!(galaxy_failures(&runs).len(), 2);
+        let runs = [fed(0, 0), fed(5, 100), fed(20, 250)];
+        assert!(galaxy_failures(&runs).is_empty());
+    }
+
+    #[test]
+    fn galaxy_failures_with_no_runs_pass() {
+        assert!(galaxy_failures(&[]).is_empty());
     }
 }

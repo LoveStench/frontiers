@@ -64,6 +64,7 @@ Phases at a glance:
 - Found in 8a: about 40 of ~210 worlds starve again and again on most seeds because the trader planner never connects distant gluts with starving regions (its memory fills with local markets, fetch runs are only a fallback, and it never trades between worlds in the same system).
 - Redesign how traders find and choose runs (in-system trade, knowledge of producers, comparing every kind of run) within the speed budget.
 - Exit: the sweep's chronic-hunger criterion passes (share of world-days hungry and the worst world's share under agreed limits), with every other §4 criterion and the speed budget still met.
+- As built: `headless-runner hunger` diagnosed it as distance and supply, not knowledge. Generation now keeps every world within 48 h of a farm, never makes food or medicine a region's gap, and never lets a gap take a region's own food or water; traders also trade between worlds in one system. Limits (per seed ≤2% of world-days hungry and no world above 25%; median seed ≤0.5% and its worst world ≤10%) are sweep criteria, and 100/100 seeds pass.
 
 ### Stage 7: Trader slice (first galaxy playable)
 - The player as a crew with an input source (no special cases): buy, sell, travel along lanes in real time with pause and speeds.

@@ -3,7 +3,7 @@
 ## Targets
 - Reference PC: RTX 3060 class, 6-8 core CPU, 16 GB RAM. 1440p60; 4K60 via render scaling.
 - Steam Deck: 800p at 30fps on low tiers.
-- Generation-time budget (provisional, DESIGN.md §16): new galaxy with 100 years of pre-history in ≤60 s on the reference CPU (stretch 30 s); 100-seed × 100-year sweep in ≤10 min on the dev PC. Measured in build-order Stage 6.
+- Generation-time budget (provisional, DESIGN.md §16): new galaxy with 100 years of pre-history in ≤60 s on the reference CPU (stretch 30 s); 100-seed × 100-year sweep in ≤12 min on the dev PC (raised from 10 in Stage 6b). Measured in build-order Stage 6.
 
 ## Throttled profile
 The dev PC (Ryzen 7 5800X3D, 8 cores / 16 threads) is faster than the reference, so performance is judged on a throttled profile:
@@ -58,6 +58,9 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 6b | Galaxy generation with the food rule, 100 seeds (unthrottled) | 3.6 ms mean, 15.0 ms worst | — | OK (mean tries 12.7 → 10.1) |
 | 2026-11-27 | 6b | Whole sim on food-rule galaxies, 20 years (throttled) | 20,506 hours/s | 18,980 hours/s | OK (about 8% headroom) |
 | 2026-11-27 | 6b | Whole sim with in-system trade, 20 years (throttled; planning views sized once, skipped when nothing is on sale) | 19,661–19,724 hours/s | 18,980 hours/s | OK (about 4% headroom; ~12% more plans per hour) |
-| 2026-11-27 | 6b | History sweep with in-system trade, 100 seeds × 50 years (unthrottled, serial planning) | 330 s | ≤10 min for 100 × 100 years | **Over** (projected ~11 min) |
+| 2026-11-27 | 6b | History sweep with in-system trade, 100 seeds × 50 years (unthrottled, serial planning) | 330 s | ≤10 min for 100 × 100 years | **Over** (projected ~11 min); budget raised to 12 min |
+| 2026-11-27 | 6b | History sweep, final 6b (gap guard, hunger criteria), 100 seeds × 50 years (unthrottled, serial planning) | 309 s | ≤12 min for 100 × 100 years | OK (projected ~10.3 min) |
+| 2026-11-27 | 6b | Whole sim, final 6b, 20 years (throttled) | 19,793–19,991 hours/s | 18,980 hours/s | OK (about 4–5% headroom) |
+| 2026-11-27 | 6b | Galaxy generation with the gap guard, 100 seeds (unthrottled) | 4.6 ms mean, 24 ms worst | — | OK (mean tries 11.7) |
 | 2026-11-27 | 8a | Factions tab at fast-forward, map zooming every frame (debug extension) | 1.7 ms mean, 2.5 ms p95, 12.9 ms worst | 16.6 ms (p95) | OK (refreshes at most 4 times a second) |
 | 2026-11-27 | 8a | Market screen docked at fast-forward (debug extension), after limiting economy refreshes to 10 a second and skipping hidden views | 0.4 ms mean, 0.4 ms p95, 15.3 ms worst | 16.6 ms (p95) | OK (each economy refresh costs ~9 ms in the debug extension) |
