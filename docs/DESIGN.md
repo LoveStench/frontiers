@@ -112,7 +112,7 @@ Why this size:
   - **Hub/station:** makes almost nothing itself; handles trade, luxuries and ship services (repair, fuel, shipyard).
   - **Wasteland:** small amounts of specimens, anomalous tech, research data; needs everything else; home of the exotic goods.
 - **Scarcity:** common (food, water, ore, fuel); mid (machinery, electronics, alloys, repair parts, chemicals, medicine); rare (ship components, munitions, arms, bio-tech, anomalous tech). Narcotics and organs come from illegal supply chains, mainly in pirate and Cult regions.
-- **Starting gaps:** the generator **guarantees each region lacks at least one important good**, so trade has a reason to exist.
+- **Starting gaps:** the generator **guarantees each region lacks at least one important good**, so trade has a reason to exist. Food and medicine are never the gap: only farms make them, and a region without farms starved [Draft 54].
 - **Faction specialities (soft biases, not fixed rules):** Merchants lean luxuries and furs; Cromdar munitions and arms; Federation medicine and research data; Cult bio-tech.
 - **Water:** common in most places with a few water-poor regions that depend on water-world imports; never scarce enough to threaten the early game or the starter ship's oxygen. [Tunable.]
 - **Depth:** **simple one- or two-step chains** between related goods. **Revisit later**; multi-step supply chains could be an interesting expansion.
@@ -145,9 +145,10 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
   - explore a random neighbour (10% of the time, or when nothing is known).
 
 **Generation additions**
-- **Starting gaps:** each region loses the important good it has fewest producers of.
+- **Starting gaps:** each region loses the important good it has fewest producers of (machinery, repair parts, fuel or electronics; not food or medicine, Draft 54).
 - **Supply rule:** the galaxy must make at least 125% of every need at mid-range populations.
-- That makes 10 rules.
+- **Food rule (Stage 6b, Draft 54):** every world is within `food_hours` (48) of a world that makes food. After the gaps, the generator turns a world in the system farthest from food into a farm until the rule holds. Worlds more than about two days from food starved whatever traders did (in the Stage 6b diagnosis, 45% of worlds 48–96 h away and 91% beyond 96 h were hungry at least a tenth of the time, against 2% within a day).
+- That makes 11 rules.
 
 **Sweep criteria** (§4 criterion 1), measured over 50 years:
 - no population collapse;
@@ -576,6 +577,7 @@ Earnest absurdism. Crabs, fur-loving glacier merchants, and sentient goo are tre
     - there are 6–8 chokepoints;
     - there are 3–5 water worlds, in different regions;
     - every lane takes 6–24 h;
+    - every world is within 48 h of a world that makes food (§5b-3);
     - the **average trip between region capitals** is 5–10 days. This is §5e's cross-region trip, measured over all region pairs: neighbouring capitals are only about 3–4 days apart, because no lane is longer than 24 h.
   - **Rerolls:** a try that breaks a rule is rerolled from the same seed, up to 100 tries. The default shape averages about 7 tries and about 2 ms per galaxy (throttled).
 
@@ -658,6 +660,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 54 — Stage 6b, generation: food and medicine are never a region's starting gap, and a new food rule puts every world within 48 h of a farm (§5b-2, §5b-3, §14b). The hunger diagnosis showed chronic hunger came from worlds far from food, not from traders not knowing about them.
 - Draft 53 — Stage 8a as built: news carried by ships to faction hubs (§5c), the chronicle and compaction with famines as headlines (§16 item 6), population growth needs a stock buffer (§5b-3). Chronic hunger traced to the trader planner; Stage 6b added to the build order.
 - Draft 52 — Beliefs-only AI enforced by crate boundaries (`sim-beliefs`, `sim-ai`; §16 item 3). Many-ship battles as pairings of Stage 3 duels (§7b). Stage 8 split into 8a–8d (`docs/build-order.md`).
 - Draft 51 — Strategic hour in three phases with parallel trader planning (§5b-3); identical results serial or parallel.

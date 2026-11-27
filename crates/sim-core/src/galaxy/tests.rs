@@ -184,6 +184,38 @@ fn rules_no_water_breaks_water() {
 }
 
 #[test]
+fn rules_no_farms_breaks_food() {
+    let mut g = galaxy(1);
+    let farm = g.world_types.iter().position(|t| t == "agricultural");
+    let other = u8::try_from(
+        g.world_types
+            .iter()
+            .position(|t| t == "mining")
+            .unwrap_or(0),
+    )
+    .unwrap_or(0);
+    for w in &mut g.worlds {
+        if Some(usize::from(w.kind)) == farm {
+            w.kind = other;
+        }
+    }
+    assert!(failed(&g, 1).contains(&"food".to_owned()));
+}
+
+#[test]
+fn galaxy_every_world_is_near_food_on_many_seeds() {
+    let c = content();
+    let limit = c.galaxy.generation.rules.food_hours;
+    for seed in 1..=10 {
+        assert_eq!(
+            food::worlds_beyond(&galaxy(seed), &c, limit),
+            0,
+            "seed {seed}"
+        );
+    }
+}
+
+#[test]
 fn rules_starter_without_borders_fails() {
     let mut g = galaxy(1);
     let starter = g.regions.iter().position(|r| r.role == RegionRole::Starter);
@@ -217,6 +249,7 @@ fn rules_details_read_as_sentences() {
             "water",
             "gaps",
             "supply",
+            "food",
             "lanes",
             "trips"
         ]

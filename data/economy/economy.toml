@@ -41,7 +41,9 @@ grow_with_cover_pct = 50
 # The galaxy as a whole must make at least this % of every good worlds need
 # (at mid-range populations), or the try is rerolled.
 supply_pct = 125
-important = ["machinery", "repair_parts", "food", "fuel", "electronics", "medicine"]
+# Food and medicine are left out: only farms make them, so a region given
+# either as its gap lost every farm and starved (Stage 6b).
+important = ["machinery", "repair_parts", "fuel", "electronics"]
 
 [traders]
 # NPC trade ships per 10 systems (67 gives about 400 for 60 systems).
