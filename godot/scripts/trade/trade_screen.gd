@@ -156,7 +156,7 @@ func travel_to(system: int) -> void:
 
 
 func _order(send: Callable) -> void:
-	_error.text = ""
+	_show_error("")
 	market.show_refusal("")
 	send.call()
 
@@ -207,9 +207,15 @@ func _on_events_added(events: Array) -> void:
 	audio.play_events(events, _player_trader)
 
 
+## The refusal line under the top bar, shown only when there is one.
+func _show_error(message: String) -> void:
+	_error.text = message
+	_error.visible = not message.is_empty()
+
+
 func _on_command_failed(message: String) -> void:
 	if not is_visible_in_tree():
 		return
-	_error.text = message
+	_show_error(message)
 	market.show_refusal(message)
 	audio.play("trade_refused")

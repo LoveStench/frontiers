@@ -72,11 +72,14 @@ func show_system(system: int) -> void:
 		_price_lines.text = ""
 	else:
 		_system_name.text = TradeFormat.system_name(system, _galaxy)
-		_system_info.text = "You are docked here: prices are live." if docked_here else TradeFormat.map_chip(
-			system,
-			_player,
+		_system_info.text = (
+			"You are docked here: prices are live."
+			if docked_here
+			else TradeFormat.map_chip(system, _player)
 		)
-		_price_lines.text = _memory_text(system)
+		_price_lines.text = (
+			"Live prices are on the market screen (T)." if docked_here else _memory_text(system)
+		)
 	_plot_button.disabled = docked_here or h < 0
 	_plot_button.text = "Plot route · %d h" % h if h >= 0 and not docked_here else "Plot route"
 

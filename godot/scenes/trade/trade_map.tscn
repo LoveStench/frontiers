@@ -32,79 +32,88 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 theme_override_font_sizes/font_size = 12
 text = "green: live, you are docked there   ·   grey: remembered, fades with age   ·   ? on a dashed lane: unknown, go there to chart it   ·   click a system · drag to pan · wheel to zoom"
+autowrap_mode = 3
 
-[node name="SidePanel" type="VBoxContainer" parent="."]
+[node name="SideScroll" type="ScrollContainer" parent="."]
 custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="SidePanel" type="VBoxContainer" parent="SideScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 10
 
-[node name="RouteBox" type="PanelContainer" parent="SidePanel"]
+[node name="RouteBox" type="PanelContainer" parent="SideScroll/SidePanel"]
 layout_mode = 2
 
-[node name="RouteVBox" type="VBoxContainer" parent="SidePanel/RouteBox"]
+[node name="RouteVBox" type="VBoxContainer" parent="SideScroll/SidePanel/RouteBox"]
 layout_mode = 2
 
-[node name="RouteTitle" type="Label" parent="SidePanel/RouteBox/RouteVBox"]
+[node name="RouteTitle" type="Label" parent="SideScroll/SidePanel/RouteBox/RouteVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 text = "Route"
 
-[node name="RouteLines" type="Label" parent="SidePanel/RouteBox/RouteVBox"]
+[node name="RouteLines" type="Label" parent="SideScroll/SidePanel/RouteBox/RouteVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Docked"
+autowrap_mode = 3
 
-[node name="StopButton" type="Button" parent="SidePanel/RouteBox/RouteVBox"]
+[node name="StopButton" type="Button" parent="SideScroll/SidePanel/RouteBox/RouteVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 disabled = true
 text = "Stop at the next system"
 
-[node name="HoldBox" type="PanelContainer" parent="SidePanel"]
+[node name="HoldBox" type="PanelContainer" parent="SideScroll/SidePanel"]
 layout_mode = 2
 
-[node name="HoldVBox" type="VBoxContainer" parent="SidePanel/HoldBox"]
+[node name="HoldVBox" type="VBoxContainer" parent="SideScroll/SidePanel/HoldBox"]
 layout_mode = 2
 
-[node name="HoldTitle" type="Label" parent="SidePanel/HoldBox/HoldVBox"]
+[node name="HoldTitle" type="Label" parent="SideScroll/SidePanel/HoldBox/HoldVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 text = "Hold"
 
-[node name="HoldLines" type="Label" parent="SidePanel/HoldBox/HoldVBox"]
+[node name="HoldLines" type="Label" parent="SideScroll/SidePanel/HoldBox/HoldVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Empty"
+autowrap_mode = 3
 
-[node name="SystemBox" type="PanelContainer" parent="SidePanel"]
+[node name="SystemBox" type="PanelContainer" parent="SideScroll/SidePanel"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="SystemVBox" type="VBoxContainer" parent="SidePanel/SystemBox"]
+[node name="SystemVBox" type="VBoxContainer" parent="SideScroll/SidePanel/SystemBox"]
 layout_mode = 2
 
-[node name="MapSystemName" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+[node name="MapSystemName" type="Label" parent="SideScroll/SidePanel/SystemBox/SystemVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Click a system"
 
-[node name="MapSystemInfo" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+[node name="MapSystemInfo" type="Label" parent="SideScroll/SidePanel/SystemBox/SystemVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 autowrap_mode = 3
 
-[node name="MapPriceLines" type="Label" parent="SidePanel/SystemBox/SystemVBox"]
+[node name="MapPriceLines" type="Label" parent="SideScroll/SidePanel/SystemBox/SystemVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 theme_override_font_sizes/font_size = 12
 autowrap_mode = 3
 
-[node name="PlotButton" type="Button" parent="SidePanel/SystemBox/SystemVBox"]
+[node name="PlotButton" type="Button" parent="SideScroll/SidePanel/SystemBox/SystemVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0

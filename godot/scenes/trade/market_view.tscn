@@ -73,6 +73,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "No trades seen here yet."
+autowrap_mode = 3
 
 [node name="TradePanel" type="PanelContainer" parent="."]
 custom_minimum_size = Vector2(360, 0)
@@ -87,11 +88,13 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Choose a good"
+autowrap_mode = 3
 
 [node name="TradeHeld" type="Label" parent="TradePanel/TradeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
+autowrap_mode = 3
 
 [node name="ModeRow" type="HBoxContainer" parent="TradePanel/TradeVBox"]
 layout_mode = 2
@@ -151,6 +154,7 @@ text = "All"
 [node name="PreviewLines" type="Label" parent="TradePanel/TradeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+autowrap_mode = 3
 
 [node name="ConfirmButton" type="Button" parent="TradePanel/TradeVBox"]
 unique_name_in_owner = true

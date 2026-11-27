@@ -95,3 +95,10 @@ func test_hold_is_listed() -> void:
 	assert_str((_make_map().get_node("%HoldLines") as Label).text).is_equal(
 		"Ore  50  (paid 20 each)"
 	)
+
+
+func test_selecting_where_you_are_points_to_the_market() -> void:
+	var map: TradeMap = _make_map()
+	map.canvas.select(0)
+	assert_str((map.get_node("%MapPriceLines") as Label).text) \
+			.is_equal("Live prices are on the market screen (T).")

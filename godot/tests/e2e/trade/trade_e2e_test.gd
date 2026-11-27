@@ -92,8 +92,10 @@ func test_plot_route_sets_off_and_docks_there() -> void:
 func _charted_neighbour(here: int) -> int:
 	var charted: PackedInt64Array = _bridge().player_state()["charted"]
 	for lane: Dictionary in _bridge().galaxy_state()["lanes"]:
-		var other: int = lane["b"] if lane["a"] == here else (
-			lane["a"] if lane["b"] == here else -1
+		var other: int = (
+			lane["b"]
+			if lane["a"] == here
+			else (lane["a"] if lane["b"] == here else -1)
 		)
 		if other >= 0 and charted[other] == 1:
 			return other
@@ -114,3 +116,25 @@ func test_dev_views_action_swaps_screens() -> void:
 	await _runner.simulate_frames(2)
 	assert_bool(_screen().visible).is_false()
 	assert_bool((_runner.find_child("Tabs") as Control).visible).is_true()
+
+
+## The screen's minimum size, which must fit the 1280x720 base window.
+func _needed() -> Vector2:
+	return _screen().get_combined_minimum_size()
+
+
+func _assert_fits(where: String) -> void:
+	var needed: Vector2 = _needed()
+	assert_bool(needed.x <= 1280.0 and needed.y <= 720.0) \
+			.override_failure_message("%s needs %s, more than 1280x720" % [where, needed]) \
+			.is_true()
+
+
+func test_screen_fits_the_base_window_on_the_map_and_the_market() -> void:
+	var map: TradeMap = _runner.find_child("TradeMap") as TradeMap
+	map.canvas.select(_docked())
+	await _runner.simulate_frames(2)
+	_assert_fits("the map, docked system selected")
+	_runner.simulate_action_pressed("trade_show_market")
+	await _runner.simulate_frames(2)
+	_assert_fits("the market")
