@@ -94,6 +94,8 @@ pub enum Cli {
     Gen(GenArgs),
     GenSweep(SweepArgs),
     Sweep(HistoryArgs),
+    /// Why worlds go hungry (Stage 6b diagnosis).
+    Hunger(HistoryArgs),
     /// Benchmark the ship sim for this many game seconds.
     BenchShip {
         seconds: u64,
@@ -136,7 +138,8 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "chronicle" => parse_run_args(rest).map(Cli::Chronicle),
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
-        "sweep" => parse_sweep(rest),
+        "sweep" => parse_history(rest).map(Cli::Sweep),
+        "hunger" => parse_history(rest).map(Cli::Hunger),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
         "bench-boarding" => {
@@ -211,7 +214,7 @@ fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
     Ok(Cli::BenchCombat { fights })
 }
 
-fn parse_sweep(args: &[String]) -> Result<Cli, String> {
+fn parse_history(args: &[String]) -> Result<HistoryArgs, String> {
     let mut out = HistoryArgs {
         seeds: DEFAULT_SWEEP_SEEDS,
         years: DEFAULT_SWEEP_YEARS,
@@ -224,7 +227,7 @@ fn parse_sweep(args: &[String]) -> Result<Cli, String> {
             out.years = n;
         }
     }
-    Ok(Cli::Sweep(out))
+    Ok(out)
 }
 
 fn parse_gen(args: &[String]) -> Result<Cli, String> {
@@ -444,6 +447,15 @@ mod tests {
         assert_eq!(
             parse(&args(&["sweep", "--seeds", "4", "--years", "2"])),
             Ok(Cli::Sweep(set))
+        );
+    }
+
+    #[test]
+    fn parse_hunger_takes_the_sweep_flags() {
+        let set = HistoryArgs { seeds: 3, years: 5 };
+        assert_eq!(
+            parse(&args(&["hunger", "--seeds", "3", "--years", "5"])),
+            Ok(Cli::Hunger(set))
         );
     }
 
