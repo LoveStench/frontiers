@@ -156,7 +156,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 
 **Result:** 100 of 100 seeds pass.
 
-**Cost:** about 50 µs per game hour for the whole economy after the planner was tightened (views only for goods a search can use, no per-market allocations). On the throttled profile the sim reaches about 20,650 hours/s, above the 14,600 budget with the 1.3× reference-CPU margin (18,980); see `docs/performance.md`. Parallel planning is not needed yet; it stays the next step if later stages push the cost back over.
+**Cost and threading:** the strategic hour runs in three phases: every trader moves (docking and selling) in order; every planner due to plan works out its plan against that state; the plans are carried out in trader order, with buys clamped to what is still spare. Making a plan reads shared state and changes only the trader's own RNG stream, so plans are made on a small thread pool (at most 4 threads) with results identical to making them one by one (§16 item 1: deterministic parallelism, ordered reduction). The headless sweep plans serially because it already runs one sim per core. On the throttled profile the whole sim reaches about 21,300 hours/s against 18,980 (the 14,600 budget with the 1.3× reference-CPU margin); see `docs/performance.md`.
 ### 5b-4. Player trading (Stage 7) [DECIDED]
 The player is a trader like the NPCs (§16 item 4): the same hold, markets, prices, travel and memory rules. The only difference is the **input source**: NPC traders are driven by the planner, the player's by commands from the UI. A test drives a command-piloted trader with the planner's own choices and checks it matches an NPC exactly.
 
@@ -657,6 +657,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 51 — Strategic hour in three phases with parallel trader planning (§5b-3); identical results serial or parallel.
 - Draft 50 — Stage 7 player trading pinned (§5b-4): the player is a command-piloted trader on NPC rules, mixed holds for all traders, immediate orders on the hourly clock, charts (NPCs know the galaxy, the player the starter region), recent trades per system.
 - Draft 49 — Goods capped at 32 by lint (§5b-3); economy cost updated after the planner speed-up, which brings the sim inside the reference-CPU margin without parallel planning.
 - Draft 48 — Stage 6 economy pinned (§5b-3): integer markets with a need ceiling, worlds sell only surplus, production and population rules, about 400 traders (half bulk freighters) planning from their own sightings with arrival estimates and fetch runs, starting gaps and the supply rule, sweep criteria.

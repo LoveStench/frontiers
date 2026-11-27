@@ -50,3 +50,6 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 7 | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 271 s | ≤10 min for 100 × 100 years | OK (projected ~9 min) |
 | 2026-11-27 | 7 | Trade map at x10 under way, zooming every frame (debug extension) | 1.7 ms mean, 1.7 ms p95 | 16.6 ms (p95) | OK |
 | 2026-11-27 | 7 | Market screen docked at fast-forward (debug extension) | 1.0 ms mean, 0.4 ms p95, 19 ms worst | 16.6 ms (p95) | OK (one slow frame; watch) |
+| 2026-11-27 | 7+ | Whole sim, three-phase hour, parallel planning (rayon, 4 threads), 5 years | 21,330 hours/s (47 µs/hour) | 18,980 hours/s | OK (about 12% headroom) |
+| 2026-11-27 | 7+ | Same, planning serially (what the sweep uses) | 18,340 hours/s | — | info (threads add about 16%) |
+| 2026-11-27 | 7+ | History sweep, 100 seeds × 50 years, 16 threads (unthrottled, serial planning) | 288 s | ≤10 min for 100 × 100 years | OK (projected ~9.6 min; close) |
