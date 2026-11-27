@@ -50,6 +50,11 @@ var _bridge: SimBridge
 func _ready() -> void:
 	_bridge = bridge if bridge != null else _make_own_bridge()
 	_bridge.snapshot_changed.connect(_on_snapshot_changed)
+	visibility_changed.connect(
+		func() -> void:
+			if is_visible_in_tree() and _bridge.has_snapshot():
+				_on_snapshot_changed(),
+	)
 	_bridge.command_failed.connect(_on_command_failed)
 	_bridge.game_saved.connect(_on_game_saved)
 	_pause_button.pressed.connect(toggle_pause)
@@ -136,7 +141,9 @@ func _on_snapshot_changed() -> void:
 	if _bridge.galaxy_serial() != _galaxy_serial:
 		_galaxy_serial = _bridge.galaxy_serial()
 		_show_galaxy(_bridge.galaxy_state(), _bridge.galaxy_rules())
-	if _bridge.economy_serial() != _economy_serial:
+	# Hidden (behind the trade screen or another tab), skip the costly
+	# economy rebuild; visibility_changed catches up when it is shown.
+	if is_visible_in_tree() and _bridge.economy_serial() != _economy_serial:
 		_economy_serial = _bridge.economy_serial()
 		_show_economy(_bridge.economy_state())
 	if not _first_snapshot_seen:

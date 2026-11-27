@@ -126,7 +126,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 **Worlds**
 - **Population** is drawn from a range set by the world's type.
 - Per million people per day, each type **makes** outputs and **needs** inputs. It also **wants** some goods, which it consumes when it can get them but which hurt nothing when missing. Everyone eats and drinks.
-- **Effects of shortage:** a short industry input cuts output, but never below 60%. Only food and water decide whether the population grows or shrinks (slowly; about +1%/year when fed).
+- **Effects of shortage:** a short industry input cuts output, but never below 60%. Only food and water decide whether the population grows or shrinks (slowly; about +1%/year when fed). It grows only while food and water are also **stocked at half the wanted stock or more** (`grow_with_cover_pct`), so a world levels off below what it can be supplied with instead of growing into famine again and again [Draft 53].
 
 **Markets**
 - A world wants 45 days of its own use in stock.
@@ -190,7 +190,7 @@ A world may love you while its faction hates you; each layer controls what it ac
 
 ### News [DECIDED]
 - **Any witness who survives can carry news.** Killing all witnesses suppresses it (a valid tactic; ties to Collector "impunity").
-- News travels by ship to a **hub node** of the faction (replaces "homeworld"; Pirates and Crabs lack a single capital). Once it reaches a hub it is **instantly known faction-wide**. This builds in a delay.
+- News travels by ship to a **hub node** of the faction (replaces "homeworld"; Pirates and Crabs lack a single capital). Once it reaches a hub it is **instantly known faction-wide**. This builds in a delay. **As built (Stage 8a, Draft 53):** ships carry their market sightings (stock, population, shortages with the day seen); any ship that docks at a faction's hub hands over whatever is newer than the faction knows, and a faction watches its own hub system every day. A change in a world's shortages since the last sighting becomes news heard, with the day seen and the day learned. Witnessed events (battles) and interception come with fleets in 8c.
 - Factions react to world events with the same delays. [PROPOSED] Couriers/news ships can potentially be intercepted.
 
 ### Opinion tiers & drift [DECIDED]
@@ -636,7 +636,7 @@ Still open:
 3. **Beliefs-only AI.** Every faction and crew decision reads from a belief store, never ground truth. **Enforced by crate boundaries** [DECIDED, Draft 52]: decision code lives in a `sim-ai` crate that depends only on `sim-beliefs` (observation and belief types, the public rules such as the price formula, known geography, seeded RNG streams) and `sim-data`, never on `sim-core`. `sim-core` builds each decision-maker's view from what it has observed, calls the AI as pure functions, and applies the chosen actions. The compiler therefore guarantees AI code cannot name a world, market or fleet. The NPC trader planner moves into `sim-ai` as well.
 4. **The player is just a crew with an input source.** No player special cases in sim logic; a scripted player bot uses the same input source.
 5. **The sim/UI boundary.** The sim runs **in-process via GDExtension on its own thread**. The UI sends **commands** into a queue and receives **immutable snapshots and an event stream**. No game rules in GDScript.
-6. **Event log and history compaction.** An **append-only truth log** of typed events with stable IDs, kept separate from belief state. Compaction by age: **full detail for about the last game year, per-decade summaries after that, headline chronicle entries kept forever**. [Thresholds tunable.]
+6. **Event log and history compaction.** An **append-only truth log** of typed events with stable IDs, kept separate from belief state. Compaction by age: **full detail for about the last game year, per-decade summaries after that, headline chronicle entries kept forever**. [Thresholds tunable.] **As built (Stage 8a, Draft 53):** `data/history/history.toml` sets the full-detail window (365 days); every 30 days older events fold into per-kind counts per decade. Headlines so far are the galaxy's creation and **famines**: a world whose people have been dying of hunger or thirst for `famine_after_days` (14) in a row, ended after as many days without deaths. A famine within `famine_repeat_years` (5) of the same world's last one is recurring: counted, not a headline. A 30-year save is about 0.6 MB with about 2,000 events in full detail.
 7. **Ship layout data format.** **Tiled JSON** maps with layers for the tile grid, rooms and zones, doors, hardpoints and conduits, validated by the lint command. Schema: `docs/ship-layout-format.md`.
 8. **NPC individuality granularity.** Opinions of you held at crew/ship level plus named key characters, not every crew member. **[DECIDED: crew-level opinions plus named key characters.]**
 
@@ -658,6 +658,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 53 — Stage 8a as built: news carried by ships to faction hubs (§5c), the chronicle and compaction with famines as headlines (§16 item 6), population growth needs a stock buffer (§5b-3). Chronic hunger traced to the trader planner; Stage 6b added to the build order.
 - Draft 52 — Beliefs-only AI enforced by crate boundaries (`sim-beliefs`, `sim-ai`; §16 item 3). Many-ship battles as pairings of Stage 3 duels (§7b). Stage 8 split into 8a–8d (`docs/build-order.md`).
 - Draft 51 — Strategic hour in three phases with parallel trader planning (§5b-3); identical results serial or parallel.
 - Draft 50 — Stage 7 player trading pinned (§5b-4): the player is a command-piloted trader on NPC rules, mixed holds for all traders, immediate orders on the hourly clock, charts (NPCs know the galaxy, the player the starter region), recent trades per system.

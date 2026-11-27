@@ -25,8 +25,12 @@ pub struct FactionDef {
 #[serde(deny_unknown_fields)]
 pub struct HistoryTuning {
     pub full_detail_days: u32,
-    /// Days a headline-good shortage must last to be a famine.
+    /// Days in a row a world's people must be dying of hunger to call it
+    /// a famine (and fed again to call it over).
     pub famine_after_days: u32,
+    /// A famine starting within this many years of the same world's last
+    /// one is recurring: counted per decade, not a headline.
+    pub famine_repeat_years: u32,
 }
 
 #[derive(Deserialize)]

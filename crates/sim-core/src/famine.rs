@@ -16,6 +16,8 @@ use crate::event::EventKind;
 struct Spell {
     hungry_since: u32,
     declared: bool,
+    /// Whether the famine (once declared) recurs within the repeat window.
+    recurring: bool,
     /// The day it stopped losing people, while recovering from a famine.
     fed_since: Option<u32>,
 }
@@ -23,15 +25,21 @@ struct Spell {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FamineWatch {
     after_days: u32,
+    /// A famine within this many days of the world's last one is recurring.
+    repeat_days: u32,
+    /// The day each world's latest famine began.
+    last_began: BTreeMap<u16, u32>,
     /// Worlds in a spell of hunger or recovering from a famine.
     spells: BTreeMap<u16, Spell>,
 }
 
 impl FamineWatch {
     #[must_use]
-    pub fn new(after_days: u32) -> Self {
+    pub fn new(after_days: u32, repeat_days: u32) -> Self {
         Self {
             after_days,
+            repeat_days,
+            last_began: BTreeMap::new(),
             spells: BTreeMap::new(),
         }
     }
@@ -55,12 +63,18 @@ impl FamineWatch {
         let spell = self.spells.entry(world).or_insert(Spell {
             hungry_since: today,
             declared: false,
+            recurring: false,
             fed_since: None,
         });
         spell.fed_since = None;
         if !spell.declared && today.saturating_sub(spell.hungry_since) >= self.after_days {
             spell.declared = true;
-            out.push(EventKind::FamineBegan { world });
+            let last = self.last_began.insert(world, today);
+            spell.recurring = last.is_some_and(|d| today.saturating_sub(d) < self.repeat_days);
+            out.push(EventKind::FamineBegan {
+                world,
+                recurring: spell.recurring,
+            });
         }
     }
 
@@ -75,8 +89,13 @@ impl FamineWatch {
         let since = *spell.fed_since.get_or_insert(today);
         if today.saturating_sub(since) >= self.after_days {
             let days = since.saturating_sub(spell.hungry_since);
+            let recurring = spell.recurring;
             self.spells.remove(&world);
-            out.push(EventKind::FamineEnded { world, days });
+            out.push(EventKind::FamineEnded {
+                world,
+                days,
+                recurring,
+            });
         }
     }
 }

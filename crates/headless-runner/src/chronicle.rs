@@ -58,13 +58,13 @@ fn headline(e: &Event, sim: &Sim) -> String {
         EventKind::GalaxyGenerated { systems, .. } => {
             format!("The galaxy takes shape: {systems} systems.")
         }
-        EventKind::FamineBegan { world } => {
+        EventKind::FamineBegan { world, .. } => {
             format!(
                 "Famine on {}: people are dying of hunger and thirst.",
                 place(sim, world)
             )
         }
-        EventKind::FamineEnded { world, days } => {
+        EventKind::FamineEnded { world, days, .. } => {
             format!(
                 "The famine on {} is over after {days} days.",
                 place(sim, world)

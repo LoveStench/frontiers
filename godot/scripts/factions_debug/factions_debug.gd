@@ -9,7 +9,14 @@ extends Control
 ## view makes its own bridge.
 @export var bridge: SimBridge
 
+## Real seconds between refreshes at most (the sim may change every frame
+## at fast-forward; a dev view need not keep up with every hour).
+@export var refresh_seconds: float = 0.25
+
 var faction: int = 0
+var _since_refresh: float = 0.0
+var _pending: bool = false
+var _chronicle_key: String = ""
 var _bridge: SimBridge
 var _galaxy_serial: int = -1
 var _factions_serial: int = -1
@@ -62,9 +69,23 @@ func select_faction(index: int) -> void:
 	_show()
 
 
+func _process(delta: float) -> void:
+	_since_refresh += delta
+	if _pending and _since_refresh >= refresh_seconds:
+		_refresh()
+
+
 func _on_snapshot_changed() -> void:
 	if not is_visible_in_tree():
 		return
+	_pending = true
+	if _since_refresh >= refresh_seconds:
+		_refresh()
+
+
+func _refresh() -> void:
+	_pending = false
+	_since_refresh = 0.0
 	if _bridge.galaxy_serial() != _galaxy_serial:
 		_galaxy_serial = _bridge.galaxy_serial()
 		_galaxy = _bridge.galaxy_state()
@@ -99,8 +120,16 @@ func _show() -> void:
 	_summary.text = FactionsDebugFormat.summary(f)
 	_map.system_tints = FactionsDebugFormat.tints(f, _galaxy, today)
 	_show_selected()
+	_show_chronicle(_state.get("chronicle", []))
+
+
+## Rebuilds the chronicle list only when its entries changed.
+func _show_chronicle(lines: Array) -> void:
+	var key: String = "%d:%s" % [lines.size(), str(lines.back()) if not lines.is_empty() else ""]
+	if key == _chronicle_key:
+		return
+	_chronicle_key = key
 	_chronicle.clear()
-	var lines: Array = _state.get("chronicle", [])
 	for i: int in range(lines.size() - 1, -1, -1):
 		_chronicle.add_item(FactionsDebugFormat.chronicle_line(lines[i], _galaxy, _goods))
 
@@ -111,7 +140,6 @@ func _show_selected() -> void:
 		_world_lines.text = "Click a system to compare belief with truth."
 		return
 	var lines: Array[String] = []
-	var economy: Dictionary = _bridge.economy_state()
 	var worlds: Array = _galaxy.get("worlds", [])
 	for w: int in worlds.size():
 		if worlds[w].get("system", -1) == _map.selected:
@@ -119,7 +147,7 @@ func _show_selected() -> void:
 				FactionsDebugFormat.world_lines(
 					w,
 					factions[faction],
-					economy,
+					_bridge.market_state(w),
 					_galaxy,
 					_goods,
 					_bridge.day(),

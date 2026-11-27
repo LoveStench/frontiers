@@ -40,11 +40,11 @@ func test_goods_in_lists_names_or_none() -> void:
 
 
 func test_world_lines_belief_then_truth() -> void:
-	var economy: Dictionary = { "markets": [{ "people": 2100000, "short": 0 }, { }, { }] }
+	var market: Dictionary = { "people": 2100000, "short": 0 }
 	var lines: Array[String] = FactionsDebugFormat.world_lines(
 		0,
 		_faction(),
-		economy,
+		market,
 		TradeFixtures.galaxy(),
 		TradeFixtures.goods(),
 		12,
@@ -58,11 +58,11 @@ func test_world_lines_belief_then_truth() -> void:
 
 
 func test_world_lines_unknown_world() -> void:
-	var economy: Dictionary = { "markets": [{ }, { "people": 0, "short": 0 }, { }] }
+	var market: Dictionary = { "people": 0, "short": 0 }
 	var lines: Array[String] = FactionsDebugFormat.world_lines(
 		1,
 		_faction(),
-		economy,
+		market,
 		TradeFixtures.galaxy(),
 		TradeFixtures.goods(),
 		12,

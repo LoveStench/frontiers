@@ -101,8 +101,8 @@ fn chronicle(sim: &Sim) -> Vec<ChronicleEntry> {
 fn entry(day: u64, kind: &EventKind) -> Option<ChronicleEntry> {
     let (kind, world, days) = match *kind {
         EventKind::GalaxyGenerated { .. } => ("galaxy_generated", -1, 0),
-        EventKind::FamineBegan { world } => ("famine_began", world.into(), 0),
-        EventKind::FamineEnded { world, days } => ("famine_ended", world.into(), days),
+        EventKind::FamineBegan { world, .. } => ("famine_began", world.into(), 0),
+        EventKind::FamineEnded { world, days, .. } => ("famine_ended", world.into(), days),
         _ => return None,
     };
     Some(ChronicleEntry {

@@ -208,8 +208,21 @@ fn sim_headlines_are_galaxy_creation_and_famines() {
         attempts: 1,
     };
     assert!(is_headline(&start));
-    assert!(is_headline(&EventKind::FamineBegan { world: 0 }));
-    let over = EventKind::FamineEnded { world: 0, days: 20 };
+    let new = EventKind::FamineBegan {
+        world: 0,
+        recurring: false,
+    };
+    let again = EventKind::FamineBegan {
+        world: 0,
+        recurring: true,
+    };
+    assert!(is_headline(&new));
+    assert!(!is_headline(&again));
+    let over = EventKind::FamineEnded {
+        world: 0,
+        days: 20,
+        recurring: false,
+    };
     assert!(is_headline(&over));
     assert!(!is_headline(&EventKind::ShortageBegan {
         world: 0,

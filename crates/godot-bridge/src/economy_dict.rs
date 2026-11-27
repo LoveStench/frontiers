@@ -41,7 +41,8 @@ fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-fn market(m: &MarketView) -> VarDictionary {
+/// One world's market (the same fields as in `economy`).
+pub fn market(m: &MarketView) -> VarDictionary {
     let stock: PackedInt64Array = m.stock.iter().map(|s| to_i64(*s)).collect();
     let prices: PackedInt64Array = m.prices.iter().map(|p| i64::from(*p)).collect();
     let trend: PackedInt64Array = m.trend.iter().map(|t| i64::from(*t)).collect();

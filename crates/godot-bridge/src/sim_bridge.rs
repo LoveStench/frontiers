@@ -456,6 +456,19 @@ impl SimBridge {
         self.read(|s| economy_dict::economy(&s.economy))
     }
 
+    /// One world's market (see `economy_dict::economy`), without building
+    /// the whole economy; empty for an unknown world.
+    #[func]
+    fn market_state(&self, world: i64) -> VarDictionary {
+        self.read(|s| {
+            usize::try_from(world)
+                .ok()
+                .and_then(|w| s.economy.markets.get(w))
+                .map(economy_dict::market)
+                .unwrap_or_default()
+        })
+    }
+
     /// `[{id, name}]` for every good, in the order the economy's per-good
     /// arrays use.
     #[func]

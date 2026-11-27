@@ -1,7 +1,8 @@
 //! `sweep`: runs many seeds for many years with no player and checks the
 //! Stage 6 economy criteria (DESIGN.md §4): nothing breaks, galaxy trade
 //! never falls below 30% of its peak, and shortages keep appearing on their
-//! own. Writes `out/sweep_years.csv` (one row per seed-year) and
+//! own. It also reports chronic hunger (information only until Stage 6b
+//! makes it a criterion). Writes `out/sweep_years.csv` (one row per seed-year) and
 //! `out/sweep_seeds.csv` (one row per seed) for `tools/analyse_sweep.py`.
 //! Seeds run on several threads; each seed is deterministic on its own.
 

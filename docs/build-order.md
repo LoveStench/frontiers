@@ -60,6 +60,11 @@ Phases at a glance:
 - **Scale benchmark:** measure per-tick cost at target size and set the generation-time budget (§16).
 - Exit: 50 sim years across seeds with no NaNs, the global-trade floor held, shortages emerging on their own; benchmark results against the budget.
 
+### Stage 6b: Trade logistics (added during 8a)
+- Found in 8a: about 40 of ~210 worlds starve again and again on most seeds because the trader planner never connects distant gluts with starving regions (its memory fills with local markets, fetch runs are only a fallback, and it never trades between worlds in the same system).
+- Redesign how traders find and choose runs (in-system trade, knowledge of producers, comparing every kind of run) within the speed budget.
+- Exit: the sweep's chronic-hunger criterion passes (share of world-days hungry and the worst world's share under agreed limits), with every other §4 criterion and the speed budget still met.
+
 ### Stage 7: Trader slice (first galaxy playable)
 - The player as a crew with an input source (no special cases): buy, sell, travel along lanes in real time with pause and speeds.
 - Minimal galaxy map and market screen, whiteboarded and approved first; belief versus live prices shown differently.

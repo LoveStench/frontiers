@@ -29,13 +29,22 @@ static func system_age(system: int, faction: Dictionary, galaxy: Dictionary, tod
 	return best
 
 
-## Ring colours for every system the faction knows something about.
+## Ring colours for every system the faction knows something about (the
+## freshest news of any of its worlds). One pass over the worlds.
 static func tints(faction: Dictionary, galaxy: Dictionary, today: int) -> Dictionary:
+	var seen: PackedInt64Array = faction.get("seen_day", PackedInt64Array())
+	var worlds: Array = galaxy.get("worlds", [])
+	var freshest: Dictionary = { }
+	for w: int in mini(seen.size(), worlds.size()):
+		if seen[w] < 0:
+			continue
+		var s: int = worlds[w].get("system", -1)
+		var age: int = today - seen[w]
+		if not freshest.has(s) or age < freshest[s]:
+			freshest[s] = age
 	var out: Dictionary = { }
-	for s: int in galaxy.get("systems", []).size():
-		var age: int = system_age(s, faction, galaxy, today)
-		if age >= 0:
-			out[s] = age_colour(age)
+	for s: int in freshest:
+		out[s] = age_colour(freshest[s])
 	return out
 
 
@@ -61,17 +70,17 @@ static func goods_in(bits: int, goods: Array) -> String:
 	return "none" if names.is_empty() else ", ".join(names)
 
 
-## Belief next to truth for world `w`: two lines.
+## Belief next to truth for world `w` (`market`: its live market from
+## SimBridge.market_state): two lines.
 static func world_lines(
 	w: int,
 	faction: Dictionary,
-	economy: Dictionary,
+	market: Dictionary,
 	galaxy: Dictionary,
 	goods: Array,
 	today: int,
 ) -> Array[String]:
 	var name: String = galaxy["worlds"][w].get("name", "?")
-	var market: Dictionary = economy.get("markets", [])[w]
 	var truth: String = (
 		"  truth: %d k people; short of %s"
 		% [int(market.get("people", 0)) / 1000, goods_in(market.get("short", 0), goods)]

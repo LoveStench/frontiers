@@ -1,4 +1,4 @@
-﻿//! Golden-hash test (DESIGN.md Â§16, CLAUDE.md "Determinism tests").
+//! Golden-hash test (DESIGN.md §16, CLAUDE.md "Determinism tests").
 //!
 //! Generates the galaxy for a fixed seed, runs 10 game years and compares the
 //! state hash with a pinned value (the galaxy covers the integer geometry and
@@ -13,7 +13,7 @@ use sim_data::Content;
 
 const GOLDEN_SEED: u64 = 0x00F0_57E1_2026_0001;
 const GOLDEN_YEARS: u64 = 10;
-const GOLDEN_HASH: u64 = 0x4257_0FD5_1151_6C14;
+const GOLDEN_HASH: u64 = 0xABE2_E762_6B4D_D3B7;
 
 #[test]
 fn golden_hash_ten_years_matches_pinned_value() {

@@ -166,11 +166,16 @@ pub enum EventKind {
     /// to call it a famine (a chronicle headline).
     FamineBegan {
         world: u16,
+        /// The world had another famine begin within `famine_repeat_years`
+        /// (not a headline; counted per decade).
+        recurring: bool,
     },
     /// The famine at `world` is over; it lasted `days` days.
     FamineEnded {
         world: u16,
         days: u32,
+        /// As for the famine's start.
+        recurring: bool,
     },
 }
 
@@ -264,8 +269,16 @@ impl EventKind {
             E::Arrived { trader, system } => (39, trader.into(), system.into()),
             E::ShortageBegan { world, good } => (40, world.into(), good.into()),
             E::ShortageEnded { world, good } => (41, world.into(), good.into()),
-            E::FamineBegan { world } => (42, world.into(), 0),
-            E::FamineEnded { world, days } => (43, world.into(), days.into()),
+            E::FamineBegan { world, recurring } => (42, world.into(), recurring.into()),
+            E::FamineEnded {
+                world,
+                days,
+                recurring,
+            } => (
+                43,
+                u64::from(world) << 1 | u64::from(recurring),
+                days.into(),
+            ),
             _ => return None,
         })
     }

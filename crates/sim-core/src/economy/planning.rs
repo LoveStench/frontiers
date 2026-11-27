@@ -17,7 +17,9 @@ use super::trader::{Outlook, Pilot, Place, Plan, Trader};
 use super::world::WorldEconomy;
 use super::{Economy, local_markets};
 
-/// Most threads the planning pool uses, leaving cores for the front end.
+/// Most threads the planning pool uses. It takes at most half the cores, so
+/// at fast-forward the front end's main and render threads keep theirs
+/// (with every core but one, frames stalled on a 6-core machine).
 const MAX_THREADS: usize = 4;
 
 impl Economy {
@@ -125,7 +127,7 @@ fn pool() -> Option<&'static rayon::ThreadPool> {
     POOL.get_or_init(|| {
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         rayon::ThreadPoolBuilder::new()
-            .num_threads(cores.saturating_sub(1).clamp(1, MAX_THREADS))
+            .num_threads((cores / 2).clamp(1, MAX_THREADS))
             .thread_name(|i| format!("sim-plan-{i}"))
             .build()
             .ok()

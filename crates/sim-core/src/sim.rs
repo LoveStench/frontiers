@@ -24,7 +24,10 @@ use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::history::History;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
-use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
+use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
+
+/// Days in a game year, for day counts kept in `u32`.
+const DAYS_PER_YEAR_U32: u32 = DAYS_PER_YEAR as u32;
 
 /// The whole simulated state of a run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,7 +70,10 @@ impl Sim {
             factions,
             log,
             history: History::default(),
-            famines: FamineWatch::new(content.history.famine_after_days),
+            famines: FamineWatch::new(
+                content.history.famine_after_days,
+                content.history.famine_repeat_years * DAYS_PER_YEAR_U32,
+            ),
             full_detail_days: content.history.full_detail_days,
             bubble: None,
         })
@@ -346,14 +352,21 @@ impl Sim {
 }
 
 /// Whether an event belongs in the chronicle: the galaxy's creation and
-/// famines starting and ending.
+/// famines starting and ending (not one recurring at a world that had a
+/// famine within `famine_repeat_years`).
 #[must_use]
 pub fn is_headline(kind: &EventKind) -> bool {
     matches!(
         kind,
         EventKind::GalaxyGenerated { .. }
-            | EventKind::FamineBegan { .. }
-            | EventKind::FamineEnded { .. }
+            | EventKind::FamineBegan {
+                recurring: false,
+                ..
+            }
+            | EventKind::FamineEnded {
+                recurring: false,
+                ..
+            }
     )
 }
 

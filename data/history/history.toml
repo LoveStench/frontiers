@@ -7,3 +7,6 @@ full_detail_days = 365
 # in famine, a headline; it ends after as many days without deaths.
 # Ordinary shortages are detail events.
 famine_after_days = 14
+# A famine within this many years of the same world's last one is
+# recurring: still counted per decade, but not a headline.
+famine_repeat_years = 5
