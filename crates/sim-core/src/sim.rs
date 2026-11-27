@@ -329,6 +329,7 @@ impl Sim {
             cores: &self.cores,
             strengths: &strengths,
             tuning: &self.faction_tuning,
+            supply_reach: self.military.tuning.supply_reach_hours,
         };
         factions::daily(
             &mut self.factions,
@@ -406,6 +407,7 @@ impl Sim {
             today: self.economy.day,
             wars: &self.wars,
             strengths: &strengths,
+            supply_reach: self.military.tuning.supply_reach_hours,
         };
         factions::navy::navy_day(&self.factions, &mut self.military, &w);
         self.log_all(events);
@@ -420,8 +422,21 @@ impl Sim {
             &self.wars,
             &mut self.economy,
             (&self.control, &self.cores),
-            (&t.war, munitions, t.influence.max, t.expand.core_gain_pct),
+            (&t.war, munitions, t.influence.max, t.war.occupy_core_pct),
         );
+    }
+
+    /// Each faction's shipyard world (where it builds its ships), if any.
+    #[must_use]
+    pub fn shipyards(&self) -> Vec<Option<u16>> {
+        self.factions
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let me = u8::try_from(i).unwrap_or(u8::MAX);
+                factions::navy::shipyard_of(f, me, &self.economy, &self.control)
+            })
+            .collect()
     }
 
     /// The wars under way and truces.

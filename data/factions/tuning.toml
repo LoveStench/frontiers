@@ -108,11 +108,13 @@ loss_weariness = 30
 # A faction offers peace when its weariness passes this, or it believes
 # itself outmatched; the other side accepts once its own weariness passes
 # half of it.
-peace_weariness = 540
+peace_weariness = 365
 # No new war between the same two for this many days after peace.
-truce_days = 730
+truce_days = 1095
 # A fleet holding orbit over enemy worlds with no enemy fleet there takes
-# this much influence a day from the ruler of each (`expand.core_gain_pct`
-# of it in the ruler's home region), using this many munitions a day.
+# this much influence a day from the ruler of each (`occupy_core_pct` % of
+# it in the ruler's home region: heartlands hold out), using this many
+# munitions a day.
 occupy_gain = 40
+occupy_core_pct = 10
 occupy_munitions = 5

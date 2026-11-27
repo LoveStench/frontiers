@@ -289,7 +289,7 @@ impl Economy {
     /// public rule. Returns (units, credits).
     pub fn sell_surplus(&mut self, w: usize, g: usize, qty: u64, budget: u64) -> (u64, u64) {
         let world = &self.worlds[w];
-        let mut units = qty.min(world.stock[g].saturating_sub(world.target(g)));
+        let mut units = qty.min(world.stock[g].saturating_sub(world.own_target(g)));
         let cost = |u: u64| {
             market::buy_cost(
                 world.demand(g, &self.bases),

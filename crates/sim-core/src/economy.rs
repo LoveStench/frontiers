@@ -218,12 +218,20 @@ impl Economy {
 
     /// One economy day: every world produces and consumes; stats roll over.
     pub fn step_day(&mut self) {
-        for w in &mut self.worlds {
-            let r = &self.rates[usize::from(w.kind)];
-            w.step_day(r, &self.market, &self.production);
-        }
-        for w in &mut self.worlds {
-            w.reprice_all(&self.bases, &self.market);
+        let (rates, market, production, bases) =
+            (&self.rates, &self.market, &self.production, &self.bases);
+        // Each world's day depends only on itself, so on the planning pool
+        // when parallel; identical results either way.
+        let one = |w: &mut WorldEconomy| {
+            w.step_day(&rates[usize::from(w.kind)], market, production);
+            w.reprice_all(bases, market);
+        };
+        match planning::pool().filter(|_| self.parallel) {
+            Some(pool) => pool.install(|| {
+                use rayon::prelude::*;
+                self.worlds.par_iter_mut().for_each(one);
+            }),
+            None => self.worlds.iter_mut().for_each(one),
         }
         if self.day.is_multiple_of(7) {
             for w in &mut self.worlds {
@@ -293,6 +301,14 @@ impl Economy {
     #[must_use]
     pub fn world_systems(&self) -> &[u16] {
         &self.world_system
+    }
+
+    /// Sets the outside order for good `g` at world `w` (a shipyard's
+    /// outstanding needs) and reprices it.
+    pub fn set_order(&mut self, w: usize, g: usize, units: u64) {
+        let world = &mut self.worlds[w];
+        world.set_order(g, units);
+        world.reprice(g, &self.bases, &self.market);
     }
 
     /// Each good's base price (public knowledge).

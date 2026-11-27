@@ -667,3 +667,13 @@ fn in_system_run_never_sells_for_a_commanded_trader() {
     e.step_moves(5);
     assert_eq!(e.traders[0].hold.len(), 1);
 }
+
+#[test]
+fn step_day_in_parallel_matches_serial_exactly() {
+    let (_, mut serial) = setup(3);
+    let mut parallel = serial.clone();
+    parallel.parallel = true;
+    run_days(&mut serial, 30);
+    run_days(&mut parallel, 30);
+    assert_eq!(serial.worlds, parallel.worlds);
+}

@@ -33,6 +33,7 @@ pub struct WarTuning {
     pub peace_weariness: u32,
     pub truce_days: u32,
     pub occupy_gain: u32,
+    pub occupy_core_pct: u32,
     pub occupy_munitions: u32,
 }
 

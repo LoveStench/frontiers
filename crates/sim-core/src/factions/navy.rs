@@ -25,7 +25,7 @@ pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
         }
         station(
             military,
-            me,
+            (me, factions[f].hub),
             &sim_ai::war::stations(&o, military.fleets_of(me).count()),
         );
     }
@@ -87,15 +87,27 @@ fn threat(o: &sim_ai::faction::Outlook) -> u32 {
 /// Faction `me`'s shipyard: its most populous world in its hub system, or
 /// anywhere if it holds none there.
 fn shipyard(faction: &Faction, me: u8, w: &World) -> Option<u16> {
-    let systems = w.economy.world_systems();
-    let held = |x: usize| w.control[x] == me;
-    let people = |x: usize| w.economy.worlds[x].people;
-    let in_hub = (0..w.control.len())
+    shipyard_of(faction, me, w.economy, w.control)
+}
+
+/// As `shipyard`, from the economy and who controls what.
+#[must_use]
+pub fn shipyard_of(
+    faction: &Faction,
+    me: u8,
+    economy: &crate::economy::Economy,
+    control: &[u8],
+) -> Option<u16> {
+    let w = (economy, control);
+    let systems = w.0.world_systems();
+    let held = |x: usize| w.1[x] == me;
+    let people = |x: usize| w.0.worlds[x].people;
+    let in_hub = (0..w.1.len())
         .filter(|&x| held(x) && systems[x] == faction.hub)
         .max_by_key(|&x| people(x));
     in_hub
         .or_else(|| {
-            (0..w.control.len())
+            (0..w.1.len())
                 .filter(|&x| held(x))
                 .max_by_key(|&x| people(x))
         })
@@ -103,10 +115,16 @@ fn shipyard(faction: &Faction, me: u8, w: &World) -> Option<u16> {
 }
 
 /// Gives faction `me`'s fleets (strongest first) their stations.
-fn station(military: &mut Military, me: u8, stations: &[u16]) {
+fn station(military: &mut Military, (me, hub): (u8, u16), stations: &[u16]) {
     let classes = military.classes.clone();
+    // A hungry fleet goes home to resupply; the rest take the stations.
+    for f in &mut military.fleets {
+        if f.owner == me && f.hungry_days > 0 {
+            f.station = hub;
+        }
+    }
     let mut mine: Vec<(u32, usize)> = (0..military.fleets.len())
-        .filter(|&i| military.fleets[i].owner == me)
+        .filter(|&i| military.fleets[i].owner == me && military.fleets[i].hungry_days == 0)
         .map(|i| (military.fleets[i].strength(&classes), i))
         .collect();
     mine.sort_unstable_by_key(|&(s, i)| (std::cmp::Reverse(s), i));

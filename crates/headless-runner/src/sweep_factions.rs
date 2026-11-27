@@ -6,6 +6,9 @@ use sim_core::Sim;
 use sim_core::event::EventId;
 use sim_core::factions::INDEPENDENT;
 
+/// At most this % of seeds may see a major fall (hold no worlds at the end;
+/// defeat is in the design, its fates come in 8d).
+pub const FALLEN_MAX_PCT: u64 = 15;
 /// No faction may hold more than this % of all worlds at the end.
 pub const LARGEST_MAX_PCT: u64 = 60;
 /// At least this % of worlds stay independent.
@@ -15,6 +18,20 @@ pub const PACTS_MIN: u64 = 1;
 
 /// Goods whose prices show war demand (what shipyards and fleets buy).
 pub const WAR_GOODS: [&str; 3] = ["alloys", "ship_components", "munitions"];
+
+/// Criteria judged across all seeds: majors fall in few of them.
+#[must_use]
+pub fn galaxy_failures(rows: &[FactionRow]) -> Vec<String> {
+    let fallen = rows.iter().filter(|r| r.smallest_worlds == 0).count() as u64;
+    let pct = (fallen * 100).checked_div(rows.len() as u64).unwrap_or(0);
+    if pct > FALLEN_MAX_PCT {
+        vec![format!(
+            "a major fell in {pct}% of seeds (most {FALLEN_MAX_PCT}%)"
+        )]
+    } else {
+        Vec::new()
+    }
+}
 
 /// Event codes (`EventKind::code`).
 const CHANGED_HANDS: u64 = 44;
@@ -73,7 +90,7 @@ impl WarWatch {
     }
 
     /// Records today: whether any war is on, and the war goods' mean price
-    /// as % of base over every world.
+    /// as % of base at the factions' shipyards.
     pub fn daily(&mut self, sim: &Sim) {
         let e = sim.economy();
         let today = e.day;
@@ -84,7 +101,12 @@ impl WarWatch {
         let bases = e.bases();
         let mut sum = 0u64;
         let mut n = 0u64;
-        for world in &e.worlds {
+        for world in sim
+            .shipyards()
+            .into_iter()
+            .flatten()
+            .map(|w| &e.worlds[usize::from(w)])
+        {
             for &g in &self.goods {
                 sum += u64::from(world.price[g]) * 100 / u64::from(bases[g].max(1));
                 n += 1;
@@ -161,9 +183,6 @@ impl FactionRow {
     #[must_use]
     pub fn failures(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.smallest_worlds == 0 {
-            out.push("a faction holds no worlds".to_owned());
-        }
         if self.largest_pct > LARGEST_MAX_PCT {
             out.push(format!(
                 "a faction holds {}% of worlds (most {LARGEST_MAX_PCT}%)",
@@ -225,12 +244,25 @@ mod tests {
     fn failures_name_each_broken_criterion() {
         let r = FactionRow {
             largest_pct: LARGEST_MAX_PCT + 1,
-            smallest_worlds: 0,
             independent_pct: INDEPENDENT_MIN_PCT - 1,
             signed: 0,
             ..row()
         };
-        assert_eq!(r.failures().len(), 4);
+        assert_eq!(r.failures().len(), 3);
+    }
+
+    #[test]
+    fn fallen_majors_are_judged_across_seeds() {
+        let fallen = FactionRow {
+            smallest_worlds: 0,
+            ..row()
+        };
+        assert!(fallen.failures().is_empty(), "one seed's fall is allowed");
+        let mut rows = vec![row(); 85];
+        rows.extend(vec![fallen; 15]);
+        assert!(galaxy_failures(&rows).is_empty());
+        rows.extend(vec![fallen; 2]);
+        assert_eq!(galaxy_failures(&rows).len(), 1, "17 of 102 is over 15%");
     }
 
     #[test]

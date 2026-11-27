@@ -82,6 +82,11 @@ pub struct Outlook<'a> {
     pub wars: &'a [(u8, u32)],
     /// Factions it is in a truce with.
     pub truces: &'a [u8],
+    /// Systems where it holds worlds and an enemy fleet sits (its
+    /// governors report them), with the enemy strength there.
+    pub invaded: &'a [(u16, u32)],
+    /// Hours from its worlds a fleet can still be supplied.
+    pub supply_reach: u32,
 }
 
 /// A scored option.

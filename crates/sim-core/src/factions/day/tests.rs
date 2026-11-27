@@ -48,6 +48,7 @@ impl Fixture {
             cores: &self.cores,
             strengths: &strengths,
             tuning: &self.t,
+            supply_reach: 72,
         };
         daily(
             &mut self.f,

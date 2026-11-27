@@ -116,6 +116,8 @@ impl Fixture {
             strength: 0,
             wars: &[],
             truces: &[],
+            invaded: &[],
+            supply_reach: 72,
         }
     }
 

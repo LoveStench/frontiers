@@ -62,6 +62,7 @@ impl Military {
                 self.buy_for(y, economy, factions);
             }
         }
+        self.place_orders(economy);
         let today = economy.day;
         let mut y = 0;
         while y < self.yards.len() {
@@ -74,6 +75,43 @@ impl Military {
                 });
             } else {
                 y += 1;
+            }
+        }
+    }
+
+    /// Puts what the yards still need on order at their worlds (war demand:
+    /// the price there rises and traders bring the goods), and clears
+    /// orders no yard needs any more.
+    fn place_orders(&self, economy: &mut Economy) {
+        let mut wanted: Vec<(u16, u8, u64)> = Vec::new();
+        for yard in self.yards.iter().filter(|y| y.ready_day.is_none()) {
+            for (k, &(g, want)) in self.builds[usize::from(yard.class)].iter().enumerate() {
+                let missing = u64::from(want.saturating_sub(yard.bought[k]));
+                match wanted
+                    .iter_mut()
+                    .find(|(w, x, _)| *w == yard.world && *x == g)
+                {
+                    Some((_, _, units)) => *units += missing,
+                    None => wanted.push((yard.world, g, missing)),
+                }
+            }
+        }
+        for w in 0..economy.worlds.len() {
+            for g in 0..economy.worlds[w].orders.len() {
+                let now = economy.worlds[w].orders[g];
+                let next = wanted
+                    .iter()
+                    .find(|&&(x, k, _)| usize::from(x) == w && usize::from(k) == g)
+                    .map_or(0, |e| e.2);
+                if now != next {
+                    economy.set_order(w, g, next);
+                }
+            }
+        }
+        for (w, g, units) in wanted {
+            let (w, g) = (usize::from(w), usize::from(g));
+            if economy.worlds[w].orders.get(g).copied().unwrap_or(0) != units {
+                economy.set_order(w, g, units);
             }
         }
     }

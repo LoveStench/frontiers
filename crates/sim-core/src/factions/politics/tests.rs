@@ -91,6 +91,7 @@ fn world<'a>(
         today: 100,
         wars: NO_WARS.get_or_init(crate::war::Wars::default),
         strengths: &[0, 0, 0],
+        supply_reach: 72,
     }
 }
 

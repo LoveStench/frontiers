@@ -27,6 +27,8 @@ pub struct World<'a> {
     pub wars: &'a Wars,
     /// Each faction's own fleet strength.
     pub strengths: &'a [u32],
+    /// Hours from its worlds a fleet can be supplied (fleet tuning).
+    pub supply_reach: u32,
 }
 
 /// Faction `f`'s own records (influence everywhere, worlds held) and pacts
@@ -42,6 +44,7 @@ pub struct Records {
     feelings: Vec<i32>,
     wars: Vec<(u8, u32)>,
     truces: Vec<u8>,
+    invaded: Vec<(u16, u32)>,
 }
 
 impl Records {
@@ -69,6 +72,7 @@ impl Records {
                 .into_iter()
                 .map(|e| (e, w.wars.weariness(me, e)))
                 .collect(),
+            invaded: invaded(w, me),
             truces: (0..factions.len())
                 .filter_map(|o| u8::try_from(o).ok())
                 .filter(|&o| w.wars.in_truce(me, o, w.today))
@@ -111,8 +115,31 @@ impl Records {
             strength: w.strengths.get(f).copied().unwrap_or(0),
             wars: &self.wars,
             truces: &self.truces,
+            invaded: &self.invaded,
+            supply_reach: w.supply_reach,
         }
     }
+}
+
+/// Systems where faction `me` holds a world and enemy forces sit, with
+/// their strength (its governors report it).
+fn invaded(w: &World, me: u8) -> Vec<(u16, u32)> {
+    let enemies = w.wars.enemies_of(me);
+    let systems = w.economy.world_systems();
+    let mut out: Vec<(u16, u32)> = Vec::new();
+    for (x, world) in w.economy.worlds.iter().enumerate() {
+        if w.control[x] != me || out.iter().any(|(s, _)| *s == systems[x]) {
+            continue;
+        }
+        let strength: u32 = enemies
+            .iter()
+            .map(|&e| u32::from(world.forces.get(usize::from(e)).copied().unwrap_or(0)))
+            .sum();
+        if strength > 0 {
+            out.push((systems[x], strength));
+        }
+    }
+    out
 }
 
 /// On each world faction `me` holds, the strongest other faction's

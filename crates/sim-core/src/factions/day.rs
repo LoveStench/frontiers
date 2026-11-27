@@ -19,6 +19,8 @@ pub struct Ground<'a> {
     /// Each faction's own fleet strength.
     pub strengths: &'a [u32],
     pub tuning: &'a FactionTuning,
+    /// Hours from its worlds a fleet can be supplied.
+    pub supply_reach: u32,
 }
 
 /// Runs one day for every faction. `control` is each world's controller as
@@ -44,6 +46,7 @@ pub fn daily(
         today,
         wars,
         strengths: g.strengths,
+        supply_reach: g.supply_reach,
     };
     politics::expire_pacts(factions, &w, events);
     successions(factions, &w, events);
@@ -188,6 +191,7 @@ fn world<'a>(economy: &'a Economy, control: &'a [u8], wars: &'a Wars, g: &'a Gro
         today: economy.day,
         wars,
         strengths: g.strengths,
+        supply_reach: g.supply_reach,
     }
 }
 

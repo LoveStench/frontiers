@@ -1,7 +1,9 @@
 //! War and peace decisions (DESIGN.md §7b war, decision-making): a
 //! faction declares war on a faction it hates enough for its aggression,
 //! has no pact or truce with, believes it outguns, and holds worlds within
-//! reach of; it offers peace
+//! reach of. A war ends on its goals: a side offers peace, and accepts it,
+//! when it is outmatched, has nothing left in reach to take, or is fully
+//! weary; it offers peace
 //! when weary or outmatched, and accepts peace once weary itself. Forces
 //! are believed from sightings (the newest sighting of each system).
 
@@ -33,6 +35,12 @@ pub fn believed_forces(o: &Outlook) -> Vec<u32> {
 /// most populous first.
 #[must_use]
 pub fn prizes(o: &Outlook, enemy: u8) -> Vec<(u16, u64)> {
+    prizes_within(o, enemy, o.tuning.expand.reach_hours)
+}
+
+/// As `prizes`, within `hours` of the worlds it holds.
+#[must_use]
+pub fn prizes_within(o: &Outlook, enemy: u8, hours_max: u32) -> Vec<(u16, u64)> {
     let mut out: Vec<(u16, u64)> = o
         .known
         .iter()
@@ -47,7 +55,7 @@ pub fn prizes(o: &Outlook, enemy: u8) -> Vec<(u16, u64)> {
                 .get(usize::from(s.system))
                 .copied()
                 .unwrap_or(u32::MAX);
-            hours <= o.tuning.expand.reach_hours
+            hours <= hours_max
         })
         .map(|s| (s.world, s.people))
         .collect();
@@ -60,8 +68,8 @@ pub fn prizes(o: &Outlook, enemy: u8) -> Vec<(u16, u64)> {
 pub fn options(o: &Outlook) -> Vec<(i64, Action)> {
     let forces = believed_forces(o);
     let mut out = Vec::new();
-    for (&(enemy, weariness), _) in o.wars.iter().zip(0..) {
-        if weariness >= o.tuning.war.peace_weariness || outmatched(o, &forces, enemy) {
+    for &(enemy, _) in o.wars {
+        if done(o, &forces, enemy) {
             out.push((5000, Action::ProposePeace { with: enemy }));
         }
     }
@@ -99,23 +107,36 @@ fn war_score(o: &Outlook, forces: &[u32], on: u8) -> Option<i64> {
     (prizes > 0).then(|| i64::from(-feeling) * 40 + i64::from(o.drives[0]) * prizes)
 }
 
-/// Whether faction `o.me` accepts peace offered by `from`: it is weary
-/// (half the peace weariness) or believes itself outmatched.
-#[must_use]
-pub fn accepts_peace(o: &Outlook, from: u8) -> bool {
-    let weariness = o.wars.iter().find(|w| w.0 == from).map_or(0, |w| w.1);
-    weariness * 2 >= o.tuning.war.peace_weariness || outmatched(o, &believed_forces(o), from)
+/// Whether faction `o.me` is done with its war on `enemy`: fully weary,
+/// outmatched, or with nothing left in reach to take.
+fn done(o: &Outlook, forces: &[u32], enemy: u8) -> bool {
+    let weariness = o.wars.iter().find(|w| w.0 == enemy).map_or(0, |w| w.1);
+    weariness >= o.tuning.war.peace_weariness
+        || outmatched(o, forces, enemy)
+        || prizes(o, enemy).is_empty()
 }
 
-/// Where a faction at war sends its fleets (strongest first): the most
-/// populous enemy world in reach for the strongest, the next for the
-/// second when it has three or more; the rest hold the frontier, else the
-/// hub. In peace, the frontier then the hub.
+/// Whether faction `o.me` accepts peace offered by `from`: it is done with
+/// the war too (a winner with prizes left fights on until weary).
+#[must_use]
+pub fn accepts_peace(o: &Outlook, from: u8) -> bool {
+    done(o, &believed_forces(o), from)
+}
+
+/// Where a faction sends its fleets (strongest first): first to its own
+/// invaded systems (the most enemy strength first), then at war the most
+/// populous enemy world within supply reach for the next fleet (and the one after
+/// when it has three or more); the rest hold the frontier, else the hub.
 #[must_use]
 pub fn stations(o: &Outlook, fleets: usize) -> Vec<u16> {
+    let mut invaded: Vec<(u16, u32)> = o.invaded.to_vec();
+    invaded.sort_unstable_by_key(|&(s, p)| (std::cmp::Reverse(p), s));
+    let mut out: Vec<u16> = invaded.iter().map(|&(s, _)| s).take(fleets).collect();
+    let fleets = fleets - out.len();
     let mut targets: Vec<u16> = Vec::new();
+    let reach = o.supply_reach.min(o.tuning.expand.reach_hours);
     for &(enemy, _) in o.wars {
-        for (w, _) in prizes(o, enemy) {
+        for (w, _) in prizes_within(o, enemy, reach) {
             let system = o.world_system[usize::from(w)];
             if !targets.contains(&system) {
                 targets.push(system);
@@ -127,8 +148,9 @@ pub fn stations(o: &Outlook, fleets: usize) -> Vec<u16> {
     } else {
         usize::from(fleets >= 1)
     };
-    let mut out: Vec<u16> = targets.into_iter().take(attackers).collect();
-    let rest = crate::navy::stations(o, fleets.saturating_sub(out.len()));
+    let attack: Vec<u16> = targets.into_iter().take(attackers).collect();
+    let rest = crate::navy::stations(o, fleets.saturating_sub(attack.len()));
+    out.extend(attack);
     out.extend(rest);
     out
 }

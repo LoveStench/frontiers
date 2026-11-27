@@ -53,7 +53,27 @@ impl Economy {
             Some((system, inputs.plan(t, system)))
         };
         if parallel {
-            traders.par_iter_mut().map(plan_one).collect()
+            // Only the few traders due this hour go to the pool, split one
+            // each, so the threads share the real work evenly.
+            let n = traders.len();
+            let due: Vec<(usize, &mut Trader)> = traders
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, t)| {
+                    matches!(t.place, Place::Docked { until, .. } if hour >= until)
+                        && t.pilot == Pilot::Planner
+                })
+                .collect();
+            let made: Vec<(usize, Option<(u16, Plan)>)> = due
+                .into_par_iter()
+                .with_max_len(1)
+                .map(|(i, t)| (i, plan_one(t)))
+                .collect();
+            let mut out = vec![None; n];
+            for (i, plan) in made {
+                out[i] = plan;
+            }
+            out
         } else {
             traders.iter_mut().map(plan_one).collect()
         }
@@ -122,7 +142,7 @@ impl PlanInputs<'_> {
 
 /// The planning pool, built once; `None` if the platform refuses threads
 /// (planning then runs on the calling thread, with the same results).
-fn pool() -> Option<&'static rayon::ThreadPool> {
+pub(crate) fn pool() -> Option<&'static rayon::ThreadPool> {
     static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
     POOL.get_or_init(|| {
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);

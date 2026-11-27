@@ -101,7 +101,8 @@ impl SeedRun {
 #[must_use]
 pub fn galaxy_failures(runs: &[SeedRun]) -> Vec<String> {
     let (hungry, worst) = hunger_medians(runs);
-    let mut out = Vec::new();
+    let rows: Vec<FactionRow> = runs.iter().map(|r| r.factions).collect();
+    let mut out = crate::sweep_factions::galaxy_failures(&rows);
     if hungry > MEDIAN_HUNGRY_MAX {
         out.push(format!(
             "median seed's world-days hungry {hungry} per mille (most {MEDIAN_HUNGRY_MAX})"
