@@ -7,6 +7,7 @@
 pub mod chart;
 pub mod market;
 pub mod orders;
+mod planning;
 mod player;
 pub mod player_view;
 mod routes;
@@ -77,6 +78,11 @@ pub struct Economy {
     /// Events from command-piloted traders, drained into the log by the sim.
     #[serde(skip)]
     pub(crate) events: Vec<crate::event::EventKind>,
+    /// Work out the hour's plans on several threads. Results are identical
+    /// either way (plans read only start-of-phase state); the headless
+    /// sweep leaves it off because it already runs a sim per core.
+    #[serde(skip)]
+    pub parallel: bool,
 }
 
 impl Economy {
@@ -108,6 +114,7 @@ impl Economy {
             player: None,
             player_memory: e.tuning.player.memory,
             events: Vec::new(),
+            parallel: false,
         };
         let bases = economy.bases.clone();
         for w in &mut economy.worlds {
@@ -158,16 +165,19 @@ impl Economy {
 
     /// One strategic hour: every trader moves, docks or plans.
     pub fn step_hour(&mut self, hour: u64) {
-        for i in 0..self.traders.len() {
-            self.step_trader(i, hour);
-        }
+        self.step_moves(hour);
+        self.step_plans(hour);
     }
 
-    fn step_trader(&mut self, i: usize, hour: u64) {
-        match &self.traders[i].place {
-            Place::Travelling {
+    /// Phase 1 of the hour: every trader under way moves on, in index
+    /// order; those reaching the end of their route dock (and planners sell).
+    pub(crate) fn step_moves(&mut self, hour: u64) {
+        for i in 0..self.traders.len() {
+            if let Place::Travelling {
                 to, arrive, rest, ..
-            } if hour >= *arrive => {
+            } = &self.traders[i].place
+                && hour >= *arrive
+            {
                 let at = *to;
                 if rest.is_empty() {
                     self.dock(i, at, hour);
@@ -175,11 +185,6 @@ impl Economy {
                     self.next_hop(i, at, hour);
                 }
             }
-            Place::Docked { system, until } if hour >= *until => {
-                let at = *system;
-                self.plan_and_go(i, at, hour);
-            }
-            _ => {}
         }
     }
 

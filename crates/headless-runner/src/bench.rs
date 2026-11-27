@@ -21,6 +21,8 @@ const SAMPLE_HOURS: u64 = HOURS_PER_YEAR / 12;
 pub fn bench(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
     let content = Content::embedded().map_err(|e| format!("{e:?}"))?;
     let mut sim = Sim::new(run_args.config(build)?, &content).map_err(|e| e.to_string())?;
+    // As in the game; the sweep plans serially (it runs a sim per core).
+    sim.set_parallel_planning(true);
     let total_hours = run_args.years * HOURS_PER_YEAR;
     let mut samples = Vec::new();
     let mut done = 0;

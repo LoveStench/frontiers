@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::chart::charted_path;
 use super::market;
-use super::trader::{Cargo, Outlook, Pilot, Place, Plan};
+use super::trader::{Cargo, Pilot, Place, Plan};
 use super::{Economy, local_markets};
 use crate::event::EventKind;
 
@@ -144,6 +144,17 @@ impl Economy {
         )
     }
 
+    /// The planner's buy size at today's stock: `qty`, no more than the
+    /// world still has spare (other traders may have bought since the plan
+    /// was made), cut by tenths until it is affordable.
+    pub(crate) fn buyable(&self, i: usize, w: u16, good: u8, qty: u32) -> u32 {
+        let world = &self.worlds[usize::from(w)];
+        let g = usize::from(good);
+        let spare = world.stock[g].saturating_sub(world.target(g));
+        let qty = qty.min(u32::try_from(spare).unwrap_or(u32::MAX));
+        self.affordable(i, w, good, qty)
+    }
+
     /// The planner's buy size: `qty`, cut by tenths until it is affordable.
     pub(crate) fn affordable(&self, i: usize, w: u16, good: u8, qty: u32) -> u32 {
         let credits = self.traders[i].credits;
@@ -178,27 +189,9 @@ impl Economy {
         });
     }
 
-    /// The planner's next run for docked trader `i`, without acting on it.
-    pub(crate) fn choose(&mut self, i: usize, system: u16) -> Plan {
-        let here = &self.system_worlds[usize::from(system)];
-        let local = local_markets(&self.worlds, here);
-        let outlook = Outlook {
-            here: system,
-            day: self.day,
-            local: &local,
-            neighbours: &self.neighbours[usize::from(system)],
-            routes: &self.routes,
-            tuning: &self.trading,
-            bulk_goods: self.bulk_goods,
-            bases: &self.bases,
-            market: &self.market,
-        };
-        self.traders[i].plan(&outlook)
-    }
-
-    /// Plans and acts on the plan: buys, then sets off (or waits).
-    pub(super) fn plan_and_go(&mut self, i: usize, system: u16, hour: u64) {
-        let dest = match self.choose(i, system) {
+    /// Acts on trader `i`'s plan: buys, then sets off (or waits).
+    pub(super) fn carry_out(&mut self, i: usize, system: u16, plan: Plan, hour: u64) {
+        let dest = match plan {
             Plan::Buy {
                 world,
                 good,
@@ -206,7 +199,7 @@ impl Economy {
                 sell_at,
                 system: to,
             } => {
-                let qty = self.affordable(i, world, good, qty);
+                let qty = self.buyable(i, world, good, qty);
                 if qty > 0 {
                     self.buy(i, (world, good, qty), sell_at, hour);
                 }

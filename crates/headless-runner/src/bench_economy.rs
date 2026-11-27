@@ -16,6 +16,7 @@ pub fn bench_economy(days: u64) -> Result<(), String> {
     let config = GenConfig::with_seed(1);
     let galaxy = Galaxy::generate(&config, &content);
     let mut economy = Economy::new(&galaxy, &content, config.seed);
+    economy.parallel = true;
     let (mut hour_ns, mut day_ns) = (0u128, 0u128);
     for d in 0..days {
         let start = Instant::now();
