@@ -62,6 +62,8 @@ pub struct Rules {
     pub cross_region_days: [u32; 2],
     pub chokepoints: [u32; 2],
     pub chokepoint_detour: f64,
+    /// Most hours from any world to the nearest world that makes food.
+    pub food_hours: u32,
 }
 
 /// Relative chances of a world type, by the role of the region it is in.
@@ -131,6 +133,7 @@ fn check_generation(file: &str, g: &Generation, errors: &mut Errors) {
         ("regions.starter_share", g.regions.starter_share),
         ("regions.independent_share", g.regions.independent_share),
         ("worlds.per_system (min)", g.worlds.per_system[0]),
+        ("rules.food_hours", g.rules.food_hours),
     ];
     for (name, value) in positive {
         if value == 0 {

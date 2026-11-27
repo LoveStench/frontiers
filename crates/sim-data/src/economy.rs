@@ -91,6 +91,10 @@ pub struct ProductionTuning {
 #[serde(deny_unknown_fields)]
 pub struct GapsTuning {
     pub supply_pct: u32,
+    /// A gap may leave a region making no less than this % of its own
+    /// need of each staple (the people's own needs) at mid-range
+    /// populations, where any gap can.
+    pub staple_cover_pct: u32,
     pub important: Vec<String>,
 }
 

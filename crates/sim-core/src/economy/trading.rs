@@ -58,6 +58,19 @@ impl Economy {
         self.traders[i].place = Place::Docked { system, until };
     }
 
+    /// A docked planner whose dock period is over sells any cargo it
+    /// bought for a world in this same system (an in-system run).
+    pub(super) fn finish_in_system_run(&mut self, i: usize, hour: u64) {
+        let t = &self.traders[i];
+        let Place::Docked { system, until } = t.place else {
+            return;
+        };
+        let for_here = |c: &Cargo| self.world_system[usize::from(c.sell_at)] == system;
+        if t.pilot == Pilot::Planner && hour >= until && t.hold.iter().any(for_here) {
+            self.sell_all(i, system, hour);
+        }
+    }
+
     fn sell_all(&mut self, i: usize, system: u16, hour: u64) {
         let lots = self.traders[i].hold.clone();
         for c in lots {
@@ -218,7 +231,10 @@ impl Economy {
             Plan::Fetch { system: to } | Plan::Explore { system: to } => Some(to),
             Plan::Wait => None,
         };
-        let path = dest.and_then(|d| self.route(i, system, d));
+        // A run within this system stays docked for a dock period.
+        let path = dest
+            .filter(|&d| d != system)
+            .and_then(|d| self.route(i, system, d));
         match path {
             Some(path) => self.depart(i, system, &path, hour),
             None => {

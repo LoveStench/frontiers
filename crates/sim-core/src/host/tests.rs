@@ -198,7 +198,7 @@ fn host_bubble_save_load_restores_ship() {
 fn host_snapshot_carries_the_galaxy_and_its_checks() {
     let s = host().snapshot();
     assert_eq!(s.galaxy.systems.len(), 60);
-    assert_eq!(s.galaxy_checks.len(), 10);
+    assert_eq!(s.galaxy_checks.len(), 11);
     assert!(s.galaxy_checks.iter().all(|c| c.pass));
 }
 

@@ -191,6 +191,8 @@ impl Economy {
                 } else {
                     self.next_hop(i, at, hour);
                 }
+            } else {
+                self.finish_in_system_run(i, hour);
             }
         }
     }
@@ -285,6 +287,13 @@ impl Economy {
     #[must_use]
     pub fn world_system(&self, w: usize) -> u16 {
         self.world_system[w]
+    }
+
+    /// Hours along the quickest lanes from system `a` to `b` (`NO_ROUTE`
+    /// if none). For tools; planners use the routes their charts allow.
+    #[must_use]
+    pub fn route_hours(&self, a: u16, b: u16) -> u32 {
+        self.routes.hours(a, b)
     }
 
     pub fn hash_into(&self, h: &mut StateHasher) {

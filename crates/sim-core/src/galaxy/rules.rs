@@ -16,7 +16,7 @@ use crate::config::GenConfig;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleCheck {
     /// Stable id (`size`, `connected`, `borders`, `starter`, `chokepoints`,
-    /// `water`, `gaps`, `supply`, `lanes`, `trips`).
+    /// `water`, `gaps`, `supply`, `food`, `lanes`, `trips`).
     pub id: String,
     pub pass: bool,
     pub detail: String,
@@ -43,6 +43,7 @@ pub fn check(galaxy: &Galaxy, config: &GenConfig, content: &Content) -> Vec<Rule
         water(galaxy, tuning),
         gaps(galaxy, &content.economy),
         supply(galaxy, &content.economy),
+        food(galaxy, content),
         lanes(galaxy, tuning),
         trips(galaxy, tuning),
     ]
@@ -194,6 +195,18 @@ fn supply(galaxy: &Galaxy, economy: &EconomyContent) -> RuleCheck {
         format!("Galaxy makes too little {}", short.join(", "))
     };
     rule("supply", short.is_empty(), detail)
+}
+
+/// Every world is within `rules.food_hours` of a world that makes food.
+fn food(galaxy: &Galaxy, content: &Content) -> RuleCheck {
+    let limit = content.galaxy.generation.rules.food_hours;
+    let far = super::food::worlds_beyond(galaxy, content, limit);
+    let detail = if far == 0 {
+        format!("Every world within {limit} h of food")
+    } else {
+        format!("{far} worlds more than {limit} h from food")
+    };
+    rule("food", far == 0, detail)
 }
 
 fn lanes(galaxy: &Galaxy, tuning: &Generation) -> RuleCheck {

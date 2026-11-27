@@ -40,3 +40,7 @@ chokepoints = [6, 8]
 # A chokepoint is a no-man's-land system whose loss makes some trip between bordering
 # regions' capitals at least this many times longer, or impossible.
 chokepoint_detour = 1.5
+# Every world must be within this many hours of a world that makes food;
+# the generator turns a world into a farm wherever one is too far (Stage 6b:
+# worlds beyond about 48 h starved however traders planned).
+food_hours = 48

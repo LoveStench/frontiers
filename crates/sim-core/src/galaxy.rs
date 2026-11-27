@@ -9,6 +9,7 @@
 //! regions are joined only through short chains of unclaimed corridor systems
 //! (no-man's-land), which is where the chokepoints are measured. A try that breaks a §14b rule is rerolled from the same seed.
 
+pub mod food;
 pub mod gaps;
 mod geom;
 mod lanes;
@@ -148,6 +149,7 @@ impl Galaxy {
         routes::mark_chokepoints(&mut galaxy, tuning.rules.chokepoint_detour);
         worlds::populate(&mut galaxy, &content.galaxy, &mut stream(2));
         gaps::make_gaps(&mut galaxy, content, &mut stream(4));
+        food::bring_food_near(&mut galaxy, content);
         names::name_all(&mut galaxy, &content.galaxy.names, &mut stream(3));
         galaxy
     }

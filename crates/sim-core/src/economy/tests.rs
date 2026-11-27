@@ -556,3 +556,108 @@ fn world_fed_but_running_down_its_stock_does_not_grow() {
     assert!(w.fed_pct >= c.economy.tuning.production.met_for_growth_pct);
     assert_eq!(w.people, before);
 }
+
+/// A market at `price` for good 0 wanting 1000 and holding `stock`.
+fn buyer(price: u32, stock: u64) -> Owned {
+    Owned {
+        prices: vec![price, 50],
+        target: vec![1000, 1],
+        stock: vec![stock, 0],
+        usage: vec![0, 0],
+    }
+}
+
+#[test]
+fn plan_buys_here_to_sell_at_another_world_in_the_system() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let (seller, short) = (market(10, 1000), buyer(40, 100));
+    let here = [seller.view(0), short.view(1)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(
+        plan,
+        Plan::Buy {
+            world: 0,
+            good: 0,
+            qty: 400,
+            sell_at: 1,
+            system: 0
+        }
+    );
+}
+
+#[test]
+fn plan_in_system_takes_only_what_the_buyer_has_room_for() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let (seller, short) = (market(10, 1000), buyer(40, 900));
+    let here = [seller.view(0), short.view(1)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert!(
+        matches!(
+            plan,
+            Plan::Buy {
+                qty: 100,
+                sell_at: 1,
+                ..
+            }
+        ),
+        "{plan:?}"
+    );
+}
+
+#[test]
+fn plan_in_system_ignores_thin_margins() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let (seller, short) = (market(10, 1000), buyer(11, 100));
+    let here = [seller.view(0), short.view(1)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(plan, Plan::Explore { system: 1 });
+}
+
+/// Trader 0 docked in a system with two or more worlds, holding food for
+/// another world there; returns (economy, system, that world, food).
+fn in_system_run(until: u64) -> (Economy, u16, u16, usize) {
+    let (_, mut e) = setup(1);
+    let food = good("food");
+    let system = (0..e.system_worlds.len())
+        .find(|&s| e.system_worlds[s].len() >= 2)
+        .and_then(|s| u16::try_from(s).ok())
+        .unwrap_or(0);
+    let to = e.system_worlds[usize::from(system)][1];
+    let t = &mut e.traders[0];
+    t.pilot = Pilot::Planner;
+    t.place = Place::Docked { system, until };
+    t.hold = vec![Cargo {
+        good: u8::try_from(food).unwrap_or(0),
+        qty: 50,
+        paid: 1,
+        sell_at: to,
+    }];
+    (e, system, to, food)
+}
+
+#[test]
+fn in_system_run_sells_when_the_dock_period_ends() {
+    let (mut e, _, to, food) = in_system_run(5);
+    let before = e.worlds[usize::from(to)].stock[food];
+    e.step_moves(5);
+    assert!(e.traders[0].hold.is_empty());
+    assert_eq!(e.worlds[usize::from(to)].stock[food], before + 50);
+}
+
+#[test]
+fn in_system_run_waits_for_the_dock_period() {
+    let (mut e, _, _, _) = in_system_run(5);
+    e.step_moves(4);
+    assert_eq!(e.traders[0].hold.len(), 1);
+}
+
+#[test]
+fn in_system_run_never_sells_for_a_commanded_trader() {
+    let (mut e, _, _, _) = in_system_run(5);
+    e.traders[0].pilot = Pilot::Commands;
+    e.step_moves(5);
+    assert_eq!(e.traders[0].hold.len(), 1);
+}
