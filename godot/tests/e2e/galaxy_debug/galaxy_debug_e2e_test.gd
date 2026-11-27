@@ -11,6 +11,8 @@ var _runner: GdUnitSceneRunner
 
 func before_test() -> void:
 	_runner = scene_runner(MAIN_SCENE)
+	# The dev views sit behind F12 from Stage 7; the game opens on the trade screen.
+	_runner.simulate_action_pressed("dev_views_toggle")
 	await _runner.await_func_on(_bridge(), "has_snapshot").wait_until(3000).is_true()
 
 

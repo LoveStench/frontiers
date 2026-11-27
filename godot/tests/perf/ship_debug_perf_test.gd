@@ -29,6 +29,7 @@ func after() -> void:
 
 func test_ship_tab_frame_time_within_budget() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(MAIN_SCENE)
+	runner.simulate_action_pressed("dev_views_toggle")
 	(runner.find_child("Tabs") as TabContainer).current_tab = 1
 	var bridge: SimBridge = runner.find_child("SimBridge") as SimBridge
 	await runner.await_func_on(bridge, "has_ship").wait_until(3000).is_true()

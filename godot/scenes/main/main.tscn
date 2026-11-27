@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/galaxy_debug/galaxy_debug.tscn" id="2_galaxydebug"]
 [ext_resource type="PackedScene" path="res://scenes/ship_debug/ship_debug.tscn" id="3_shipdebug"]
 [ext_resource type="PackedScene" path="res://scenes/combat_debug/combat_debug.tscn" id="4_combatdebug"]
 [ext_resource type="PackedScene" path="res://scenes/boarding_debug/boarding_debug.tscn" id="5_boarding"]
+[ext_resource type="PackedScene" path="res://scenes/trade/trade_screen.tscn" id="6_trade"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -17,7 +18,12 @@ script = ExtResource("1_main")
 
 [node name="SimBridge" type="SimBridge" parent="."]
 
+[node name="TradeScreen" parent="." node_paths=PackedStringArray("bridge") instance=ExtResource("6_trade")]
+layout_mode = 1
+bridge = NodePath("../SimBridge")
+
 [node name="Tabs" type="TabContainer" parent="."]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

@@ -17,5 +17,10 @@ Brief for audio specialists. All current audio is **placeholder** (synthesised b
 | `medkit` | `MedkitUsed` | Healing: reassuring, rising. | Rising 660→880 Hz tone |
 | `surrender` | `Surrendered`, `BoardingCleared` | The fight is won: relief, not triumph (Earnest, not ironic). | Rising 440→660 Hz tone |
 | `officer_down` | `OfficerDown` | The raid is lost: heavy, final. | Long falling 330→90 Hz sweep |
+| `trade_buy` | `Traded` (the player buying) | Cargo coming aboard and credits going out: a short, satisfied two-note chime. Big purchases might later add a cargo-handling layer. | Rising 520→780 Hz tone |
+| `trade_sell` | `Traded` (the player selling) | Credits coming in: brighter and slightly longer than buying, so a good sale feels earned. | Rising 780→1040 Hz tone |
+| `depart` | `Departed` (the player's ship) | Undocking and engines spooling up for a lane: low, rising, unhurried. | Rising 90→180 Hz sweep |
+| `arrive` | `Arrived` (the player's ship) | Docking at the end of a route: the reverse of departure, settling. | Falling 180→90 Hz sweep |
+| `trade_refused` | An order refused (the UI's `command_failed` on the trade screen) | A soft "no": noticeable but never harsh, since refusals are common while learning the markets. | Falling 200→160 Hz tone |
 
 Recipes live in `tools/gen_sounds.ps1` (deterministic; regenerate with `.\tools\gen_sounds.ps1`). Cues are mapped from sim events in `godot/scripts/boarding_debug/boarding_audio.gd`. Still to brief: venting and fire ambience, footsteps, doors opening, alarms (need events or room-state sampling first).

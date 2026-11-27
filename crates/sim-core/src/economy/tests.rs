@@ -1,6 +1,7 @@
 use sim_data::Content;
 
-use super::trader::Sighting;
+use super::chart::Chart;
+use super::trader::{Cargo, LocalMarket, Outlook, Pilot, Place, Plan, Sighting};
 use super::world::daily;
 use super::*;
 use crate::config::GenConfig;
@@ -38,8 +39,14 @@ fn good(name: &str) -> usize {
 #[test]
 fn economy_new_places_about_400_traders_for_60_systems() {
     let (_, e) = setup(1);
-    assert_eq!(e.traders.len(), 402);
-    assert!(e.traders.iter().all(|t| !t.memory.is_empty()));
+    let npcs: Vec<&Trader> = e
+        .traders
+        .iter()
+        .filter(|t| t.pilot == Pilot::Planner)
+        .collect();
+    assert_eq!(npcs.len(), 402);
+    assert!(npcs.iter().all(|t| !t.memory.is_empty()));
+    assert_eq!(e.traders.len(), 403, "the NPCs plus the player");
 }
 
 #[test]
@@ -197,14 +204,17 @@ fn market_tuning() -> sim_data::economy::MarketTuning {
 
 fn trader(memory: Vec<Sighting>) -> Trader {
     Trader {
+        pilot: Pilot::Planner,
         bulk: false,
         place: Place::Docked {
             system: 0,
             until: 0,
         },
-        cargo: None,
+        hold: Vec::new(),
         credits: 100_000,
         memory,
+        memory_cap: 16,
+        chart: Chart::all(3),
         rng: RngStream::derive(1, key(99, 0)),
     }
 }
@@ -342,12 +352,12 @@ fn plan_with_unsold_cargo_carries_it_to_a_buyer() {
     let t = tuning();
     let mt = market_tuning();
     let mut tr = trader(vec![sighting(6, 2, 10, 40)]);
-    tr.cargo = Some(Cargo {
+    tr.hold = vec![Cargo {
         good: 0,
         qty: 100,
         paid: 10,
         sell_at: 0,
-    });
+    }];
     let plan = tr.plan(&outlook(&[], &routes, &t, &mt));
     assert_eq!(
         plan,
@@ -416,6 +426,68 @@ fn buyable_here_with_no_markets_is_empty() {
     let (t, mt) = (tuning(), market_tuning());
     let o = outlook(&[], &routes, &t, &mt);
     assert_eq!(trader(Vec::new()).buyable_here(&o), 0);
+}
+
+#[test]
+fn load_new_good_adds_a_lot() {
+    let mut tr = trader(Vec::new());
+    tr.load(2, 100, 1_200, 7);
+    assert_eq!(
+        tr.hold,
+        vec![Cargo {
+            good: 2,
+            qty: 100,
+            paid: 12,
+            sell_at: 7
+        }]
+    );
+}
+
+#[test]
+fn load_same_good_merges_at_average_paid() {
+    let mut tr = trader(Vec::new());
+    tr.load(2, 100, 1_000, 7);
+    tr.load(2, 300, 6_000, 7);
+    assert_eq!(tr.hold.len(), 1);
+    assert_eq!(tr.hold[0].qty, 400);
+    assert_eq!(tr.hold[0].paid, 17);
+}
+
+#[test]
+fn load_zero_units_changes_nothing() {
+    let mut tr = trader(Vec::new());
+    tr.load(2, 0, 0, 7);
+    assert!(tr.hold.is_empty());
+}
+
+#[test]
+fn held_sums_every_lot() {
+    let mut tr = trader(Vec::new());
+    tr.load(0, 100, 1_000, 0);
+    tr.load(1, 40, 2_000, 0);
+    assert_eq!(tr.held(), 140);
+}
+
+#[test]
+fn unload_part_of_a_lot_keeps_the_rest() {
+    let mut tr = trader(Vec::new());
+    tr.load(0, 100, 1_000, 0);
+    assert_eq!(tr.unload(0, 30), 30);
+    assert_eq!(tr.hold[0].qty, 70);
+}
+
+#[test]
+fn unload_more_than_held_empties_the_lot() {
+    let mut tr = trader(Vec::new());
+    tr.load(0, 100, 1_000, 0);
+    assert_eq!(tr.unload(0, 500), 100);
+    assert!(tr.hold.is_empty());
+}
+
+#[test]
+fn unload_good_not_held_takes_nothing() {
+    let mut tr = trader(Vec::new());
+    assert_eq!(tr.unload(3, 10), 0);
 }
 
 #[test]

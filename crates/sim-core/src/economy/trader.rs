@@ -13,6 +13,7 @@ use sim_data::economy::{MAX_GOODS, MarketTuning, TraderTuning};
 
 use super::market::{self, Demand};
 
+use super::chart::Chart;
 use super::routes::{NO_ROUTE, Routes};
 use crate::hash::StateHasher;
 use crate::rng::RngStream;
@@ -108,14 +109,31 @@ pub enum Plan {
     Wait,
 }
 
+/// What decides a trader's moves (DESIGN.md §16 item 4: the player is a
+/// trader with a different input source, never a special case).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pilot {
+    /// The NPC planner: plans from its sightings after each dock period.
+    Planner,
+    /// Orders from outside (the player's UI, or a scripted bot). Waits
+    /// docked until ordered; never sells or plans on its own.
+    Commands,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trader {
+    pub pilot: Pilot,
     /// A bulk freighter: carries only common goods, in a bigger hold.
     pub bulk: bool,
     pub place: Place,
-    pub cargo: Option<Cargo>,
+    /// Lots carried, at most one per good; their units never exceed the
+    /// hold's capacity.
+    pub hold: Vec<Cargo>,
     pub credits: u64,
     pub memory: Vec<Sighting>,
+    /// Most sightings it keeps.
+    pub memory_cap: u32,
+    pub chart: Chart,
     pub rng: RngStream,
 }
 
@@ -175,10 +193,51 @@ impl Trader {
         }
     }
 
+    /// Units in the hold, all goods together.
+    #[must_use]
+    pub fn held(&self) -> u32 {
+        self.hold.iter().map(|c| c.qty).sum()
+    }
+
+    /// Adds `qty` units of `good` bought for `cost` credits in all, merging
+    /// with a lot of the same good (paid becomes the average per unit).
+    pub fn load(&mut self, good: u8, qty: u32, cost: u64, sell_at: u16) {
+        if qty == 0 {
+            return;
+        }
+        match self.hold.iter_mut().find(|c| c.good == good) {
+            Some(c) => {
+                let total = u64::from(c.paid) * u64::from(c.qty) + cost;
+                c.qty += qty;
+                c.paid = u32::try_from(total / u64::from(c.qty)).unwrap_or(u32::MAX);
+                c.sell_at = sell_at;
+            }
+            None => self.hold.push(Cargo {
+                good,
+                qty,
+                paid: u32::try_from(cost / u64::from(qty)).unwrap_or(u32::MAX),
+                sell_at,
+            }),
+        }
+    }
+
+    /// Takes up to `qty` units of `good` out of the hold; returns how many.
+    pub fn unload(&mut self, good: u8, qty: u32) -> u32 {
+        let Some(i) = self.hold.iter().position(|c| c.good == good) else {
+            return 0;
+        };
+        let taken = qty.min(self.hold[i].qty);
+        self.hold[i].qty -= taken;
+        if self.hold[i].qty == 0 {
+            self.hold.remove(i);
+        }
+        taken
+    }
+
     /// Decides the next run from the local markets and memory only.
     pub fn plan(&mut self, o: &Outlook) -> Plan {
         let explore = self.rng.below(100) < u64::from(o.tuning.explore_pct);
-        let best = match self.cargo {
+        let best = match self.hold.first().copied() {
             Some(c) => self.best_sale(&self.views(o, 1 << c.good), c),
             None if explore => None,
             None => self
@@ -365,6 +424,8 @@ impl Trader {
     }
 
     pub fn hash_into(&self, h: &mut StateHasher) {
+        h.write_u64(u64::from(self.pilot == Pilot::Commands));
+        h.write_u64(u64::from(self.chart.count()));
         h.write_u64(u64::from(self.bulk));
         match &self.place {
             Place::Docked { system, until } => {
@@ -383,7 +444,7 @@ impl Trader {
                 h.write_u64(rest.len() as u64);
             }
         }
-        if let Some(c) = self.cargo {
+        for c in &self.hold {
             h.write_u64(u64::from(c.good) << 48 | u64::from(c.qty) << 16 | u64::from(c.sell_at));
             h.write_u64(u64::from(c.paid));
         }
@@ -395,8 +456,33 @@ impl Trader {
 
 /// How far a sighting is trusted (%): less as it ages, never below half.
 fn trust(s: &Sighting, o: &Outlook) -> u32 {
-    let age = o.day.saturating_sub(s.day);
-    100 - age.saturating_mul(o.tuning.stale_pct_per_day).min(50)
+    trust_pct(o.day.saturating_sub(s.day), o.tuning.stale_pct_per_day)
+}
+
+/// How far a sighting `age_days` old is trusted (%), never below half.
+#[must_use]
+pub fn trust_pct(age_days: u32, stale_pct_per_day: u32) -> u32 {
+    100 - age_days.saturating_mul(stale_pct_per_day).min(50)
+}
+
+/// The stock of good `g` a market seen in `s` is expected to hold `days`
+/// later, assuming it kept using its wanted stock over `cover` days.
+#[must_use]
+pub fn expected_left(s: &Sighting, g: usize, days: u64, cover: u64) -> u64 {
+    let target = u64::from(s.target[g]);
+    u64::from(s.stock[g]).saturating_sub(target / cover.max(1) * days)
+}
+
+/// The public price rule applied to stock `left` of good `g` at the market
+/// seen in `s`.
+#[must_use]
+pub fn price_at(s: &Sighting, g: usize, left: u64, bases: &[u32], m: &MarketTuning) -> u32 {
+    let demand = Demand {
+        base: bases[g],
+        target: u64::from(s.target[g]),
+        need: s.needed & 1 << g != 0,
+    };
+    market::price(demand, left, m)
 }
 
 /// A remembered market seen from here: per good, the expected price on
@@ -426,13 +512,8 @@ impl<'a> View<'a> {
             if target == 0 || only & 1 << g == 0 {
                 continue;
             }
-            let left = u64::from(s.stock[g]).saturating_sub(target / cover * days);
-            let demand = Demand {
-                base: o.bases[g],
-                target,
-                need: s.needed & 1 << g != 0,
-            };
-            expect[g] = u64::from(market::price(demand, left, o.market)) * trust;
+            let left = expected_left(s, g, days, cover);
+            expect[g] = u64::from(price_at(s, g, left, o.bases, o.market)) * trust;
             room[g] = u32::try_from(target.saturating_sub(left)).unwrap_or(u32::MAX);
         }
         Self {

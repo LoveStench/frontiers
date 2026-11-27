@@ -144,3 +144,15 @@ fn tuning_zero_capacity_is_error() {
             .any(|m| m.contains("traders.capacity"))
     );
 }
+
+#[test]
+fn tuning_zero_player_memory_is_error() {
+    let text = TUNING.replace("memory = 256", "memory = 0");
+    let mut errors = Errors::default();
+    parse_tuning("economy/economy.toml", &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("player.memory must be above 0"))
+    );
+}

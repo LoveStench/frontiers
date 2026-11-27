@@ -1,0 +1,119 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/trade/trade_screen.gd" id="1_screen"]
+[ext_resource type="PackedScene" path="res://scenes/trade/trade_map.tscn" id="2_map"]
+[ext_resource type="PackedScene" path="res://scenes/trade/market_view.tscn" id="3_market"]
+[ext_resource type="Script" path="res://scripts/trade/trade_audio.gd" id="4_audio"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_view"]
+
+[node name="TradeScreen" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+script = ExtResource("1_screen")
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 2
+
+[node name="TopRow" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MapButton" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Map (M)"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_view")
+text = "Map"
+
+[node name="MarketButton" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Market (T), while docked"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_view")
+text = "Market"
+
+[node name="LocationLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="TopBar/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TradeClockLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Day 0, 00:00"
+
+[node name="TradePauseButton" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Pause (Space)"
+toggle_mode = true
+text = "Pause"
+
+[node name="TradeX1Button" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "x1"
+
+[node name="TradeX3Button" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "x3"
+
+[node name="TradeX10Button" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "x10"
+
+[node name="TradeFFButton" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "FF"
+
+[node name="CreditsLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 cr"
+
+[node name="HoldLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hold 0 / 0"
+
+[node name="TradeErrorLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941176, 0.639216, 0.368627, 1)
+
+[node name="Views" type="MarginContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="TradeMap" parent="Views" instance=ExtResource("2_map")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MarketView" parent="Views" instance=ExtResource("3_market")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="TradeAudio" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4_audio")

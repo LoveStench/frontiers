@@ -46,3 +46,7 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 6+ | Whole sim after the planner speed-up (`perf/trader-planning`), 5 years | 20,650 hours/s (48 µs/hour) | 14,600 × 1.3 = 18,980 hours/s | OK (about 9% headroom; parallel planning held in reserve) |
 | 2026-11-27 | 6+ | Economy split after the speed-up, 1 year | traders 50 µs/hour, worlds 81 µs/day | — | info |
 | 2026-11-27 | 6+ | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 249 s | ≤10 min for 100 × 100 years (§16) | OK (projected ~8.3 min for 100 years) |
+| 2026-11-27 | 7 | Whole sim with the player trader, departure sightings and recent-trade lists, 5 years | 19,879 hours/s (50 µs/hour) | 18,980 hours/s | OK (about 5% headroom) |
+| 2026-11-27 | 7 | History sweep, 100 seeds × 50 years, 16 threads (unthrottled) | 271 s | ≤10 min for 100 × 100 years | OK (projected ~9 min) |
+| 2026-11-27 | 7 | Trade map at x10 under way, zooming every frame (debug extension) | 1.7 ms mean, 1.7 ms p95 | 16.6 ms (p95) | OK |
+| 2026-11-27 | 7 | Market screen docked at fast-forward (debug extension) | 1.0 ms mean, 0.4 ms p95, 19 ms worst | 16.6 ms (p95) | OK (one slow frame; watch) |

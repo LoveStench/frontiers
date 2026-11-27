@@ -17,6 +17,7 @@ use crate::bubble::Bubble;
 use crate::build_id::BuildId;
 use crate::combat::{self, Combat, CombatCommand};
 use crate::config::GenConfig;
+use crate::economy::orders::{Order, OrderError};
 use crate::economy::view::EconomyView;
 use crate::event::{Event, EventId};
 use crate::galaxy::{Galaxy, RuleCheck};
@@ -85,6 +86,8 @@ pub enum Command {
     SetAbstract(bool),
     /// The boarding officer's input for this frame.
     Boarding(OfficerInput),
+    /// A trade order for the player's trader.
+    Trade(Order),
 }
 
 /// Why a command failed. The message is shown to the player.
@@ -95,6 +98,7 @@ pub enum HostError {
     Ship(ShipCommandError),
     Scenario(String),
     Combat(String),
+    Trade(OrderError),
 }
 
 impl std::fmt::Display for HostError {
@@ -104,6 +108,7 @@ impl std::fmt::Display for HostError {
             HostError::Save(e) => e.fmt(f),
             HostError::Ship(e) => e.fmt(f),
             HostError::Scenario(message) | HostError::Combat(message) => f.write_str(message),
+            HostError::Trade(e) => e.fmt(f),
         }
     }
 }
@@ -255,6 +260,11 @@ impl Host {
                 .sim
                 .set_boarding_input(input)
                 .map_err(HostError::Ship)?,
+            Command::Trade(order) => {
+                // Prices change within the hour, so the cached view is stale.
+                self.economy_view.replace(None);
+                self.sim.apply_trade(order).map_err(HostError::Trade)?;
+            }
         }
         if self.paused {
             self.carry_micros = 0;

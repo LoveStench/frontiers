@@ -3,14 +3,21 @@
 
 use super::Economy;
 use super::market::{self, Demand};
+use super::player_view::PlayerView;
 use super::trader::{Place, Trader};
 use crate::economy::Stats;
+use sim_data::economy::MarketTuning;
 
 /// One world's market.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarketView {
     pub people: u64,
     pub stock: Vec<u64>,
+    /// Stock it wants of each good (0: it does not buy that good). It sells
+    /// only stock above this.
+    pub target: Vec<u64>,
+    /// Goods it needs (rather than merely wants), as a bitset.
+    pub needed: u32,
     pub prices: Vec<u32>,
     /// -1 falling, 0 steady, 1 rising (against last week).
     pub trend: Vec<i8>,
@@ -30,7 +37,7 @@ pub struct TraderView {
     pub progress: u16,
     /// Where its route ends (its current system while docked).
     pub dest: u16,
-    pub cargo: Option<CargoView>,
+    pub hold: Vec<CargoView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +58,19 @@ pub struct EconomyView {
     pub traders: Vec<TraderView>,
     pub stats: Stats,
     pub traders_idle: u32,
+    /// Base price of each good and the market rules (public knowledge), so
+    /// the front end can ask for quotes without game rules of its own.
+    pub bases: Vec<u32>,
+    pub market: MarketTuning,
+    pub player: Option<PlayerView>,
+}
+
+/// What a trade would come to at today's stock (§5b-3: priced at the stock
+/// halfway through it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Quote {
+    pub total: u64,
+    pub price_after: u32,
 }
 
 impl EconomyView {
@@ -61,7 +81,7 @@ impl EconomyView {
         let traders: Vec<TraderView> = e.traders.iter().map(|t| trader_view(e, t, hour)).collect();
         let traders_idle = traders
             .iter()
-            .filter(|t| t.from == t.to && t.cargo.is_none())
+            .filter(|t| t.from == t.to && t.hold.is_empty())
             .count();
         Self {
             day: e.day,
@@ -69,7 +89,39 @@ impl EconomyView {
             traders,
             stats: e.stats.clone(),
             traders_idle: u32::try_from(traders_idle).unwrap_or(u32::MAX),
+            bases: e.bases.clone(),
+            market: e.market,
+            player: e.player.map(|i| PlayerView::of(e, i)),
         }
+    }
+
+    /// The quote for buying (or selling) `qty` of good `g` at world `w`;
+    /// `None` for an unknown world or good. It does not check whether the
+    /// trade is allowed; the order does that.
+    #[must_use]
+    pub fn quote(&self, w: usize, g: usize, qty: u32, sell: bool) -> Option<Quote> {
+        let m = self.markets.get(w)?;
+        let (stock, target) = (*m.stock.get(g)?, *m.target.get(g)?);
+        let demand = Demand {
+            base: *self.bases.get(g)?,
+            target,
+            need: m.needed & 1 << g != 0,
+        };
+        let qty64 = u64::from(qty);
+        let (total, after) = if sell {
+            let after = stock.saturating_add(qty64);
+            (
+                market::sell_value(demand, stock, qty64, &self.market),
+                after,
+            )
+        } else {
+            let after = stock.saturating_sub(qty64);
+            (market::buy_cost(demand, stock, qty64, &self.market), after)
+        };
+        Some(Quote {
+            total,
+            price_after: market::price(demand, after, &self.market),
+        })
     }
 }
 
@@ -90,6 +142,8 @@ fn market_view(e: &Economy, w: usize) -> MarketView {
     MarketView {
         people: world.people,
         stock: world.stock.clone(),
+        target: world.target.clone(),
+        needed: world.needed,
         prices: world.price.clone(),
         trend,
         short: e.shortages(w),
@@ -114,7 +168,7 @@ fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
             (*from, *to, progress, rest.last().copied().unwrap_or(*to))
         }
     };
-    let cargo = t.cargo.map(|c| CargoView {
+    let hold = t.hold.iter().map(|c| CargoView {
         good: c.good,
         qty: c.qty,
         paid: c.paid,
@@ -127,7 +181,7 @@ fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
         to,
         progress,
         dest,
-        cargo,
+        hold: hold.collect(),
     }
 }
 
@@ -142,3 +196,6 @@ fn seen_price(e: &Economy, t: &Trader, w: u16, g: usize) -> Option<(u32, u32)> {
     let price = market::price(demand, u64::from(s.stock[g]), &e.market);
     Some((price, s.day))
 }
+
+#[cfg(test)]
+mod tests;

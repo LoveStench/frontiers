@@ -7,9 +7,10 @@ use sim_core::economy::view::{CargoView, EconomyView, MarketView, TraderView};
 /// `{day, stats, markets, traders}`.
 /// - stats: `{traded_yesterday, peak_daily, shortage_worlds, worlds, people,
 ///   traders, traders_idle}`.
-/// - market (one per world, galaxy order): `{people, stock, prices, trend,
-///   short, makes, uses}`; per-good arrays in goods order; `short`, `makes`
-///   and `uses` are bitsets by good index.
+/// - market (one per world, galaxy order): `{people, stock, target, needed,
+///   prices, trend, short, makes, uses}`; per-good arrays in goods order;
+///   `target` is the stock it keeps (it sells only above it; 0: it does not
+///   buy); `needed`, `short`, `makes` and `uses` are bitsets by good index.
 /// - trader: `{bulk, from, to, progress, dest, cargo}`; `progress` is ‰ along
 ///   the lane `from` -> `to` (`from == to` while docked); `cargo` is `{}` or
 ///   `{good, qty, paid, sell_at, seen_price, seen_day}` (`seen_*` -1 if the
@@ -44,9 +45,12 @@ fn market(m: &MarketView) -> VarDictionary {
     let stock: PackedInt64Array = m.stock.iter().map(|s| to_i64(*s)).collect();
     let prices: PackedInt64Array = m.prices.iter().map(|p| i64::from(*p)).collect();
     let trend: PackedInt64Array = m.trend.iter().map(|t| i64::from(*t)).collect();
+    let target: PackedInt64Array = m.target.iter().map(|s| to_i64(*s)).collect();
     vdict! {
         "people" => to_i64(m.people),
         "stock" => &stock.to_variant(),
+        "target" => &target.to_variant(),
+        "needed" => i64::from(m.needed),
         "prices" => &prices.to_variant(),
         "trend" => &trend.to_variant(),
         "short" => i64::from(m.short),
@@ -56,14 +60,15 @@ fn market(m: &MarketView) -> VarDictionary {
 }
 
 fn trader(t: &TraderView) -> VarDictionary {
-    let cargo = t.cargo.map_or_else(VarDictionary::new, |c| cargo(&c));
+    // The god view shows the first lot; NPC traders carry one at a time.
+    let first = t.hold.first().map_or_else(VarDictionary::new, cargo);
     vdict! {
         "bulk" => t.bulk,
         "from" => i64::from(t.from),
         "to" => i64::from(t.to),
         "progress" => i64::from(t.progress),
         "dest" => i64::from(t.dest),
-        "cargo" => &cargo.to_variant(),
+        "cargo" => &first.to_variant(),
     }
 }
 

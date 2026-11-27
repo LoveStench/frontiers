@@ -59,3 +59,8 @@ stale_pct_per_day = 2
 min_margin_pct = 15
 # Chance (%) of exploring a random neighbour instead of trading.
 explore_pct = 10
+
+[player]
+# Markets the player remembers. More than an NPC trader: the player is the
+# one reading the markets, and the list is shown on screen (DESIGN.md §5b-4).
+memory = 256

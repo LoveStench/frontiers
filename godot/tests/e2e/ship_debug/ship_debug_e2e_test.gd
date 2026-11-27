@@ -9,6 +9,8 @@ var _runner: GdUnitSceneRunner
 
 func before_test() -> void:
 	_runner = scene_runner(MAIN_SCENE)
+	# The dev views sit behind F12 from Stage 7; the game opens on the trade screen.
+	_runner.simulate_action_pressed("dev_views_toggle")
 	(_runner.find_child("Tabs") as TabContainer).current_tab = 1
 	await _runner.await_func_on(_bridge(), "has_ship").wait_until(3000).is_true()
 	await _runner.simulate_frames(2)

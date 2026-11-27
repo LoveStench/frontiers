@@ -53,3 +53,21 @@ What a final version needs:
 - **World type icons:** industrial, agricultural, mining, water, hub/station, wasteland, small enough to sit in a row under a system.
 - **Labels:** system and region names that stay legible when zoomed out and do not collide.
 - **Trade ships (Stage 6):** placeholder small triangles along lanes pointing the way they travel (general traders light, bulk freighters grey, selected yellow), and a red ring on systems with a shortage. A final version needs ship icons by role (freighter, trader, later warships), readable at map zoom, and a shortage marker that does not rely on red alone.
+
+### Trade map (Stage 7, player-facing; DESIGN.md §5b-4, §5d)
+Placeholder: charted systems as pink dots (faded where you have never docked), each with its name and a price-age chip under it ("live" in green, "seen 4 d" in grey, "no prices" dim); lanes between charted systems as thin lines; lanes leading off the charts dashed, ending in a dashed ring with "?" and "Unknown · 14 h"; the plotted route in yellow with a ring on its end; your ship a white arrowhead moving smoothly along its lane; other trade ships at your system as small grey triangles. All in code (`godot/scripts/trade/trade_map_painter.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Trade map artboard).
+
+What a final version needs:
+- **Belief versus truth at a glance:** a clear, colour-blind-safe difference between live information (where you are docked) and remembered information that fades with age; the fade must read on its own, without the text chip.
+- **Fog:** charted space, the frontier (systems you know exist one lane past your charts) and true unknown should read as three layers, with the frontier inviting exploration.
+- **Your ship:** unmistakable among other ships, with a heading; an under-way state and a docked state.
+- **Route:** a planned route that reads over lanes and systems, with arrival times on hover or as labels that do not collide.
+
+### Market screen (Stage 7, player-facing)
+Placeholder: Godot default theme. A row of world tabs; a green "LIVE" badge while docked; a table of goods (for sale, will buy, live price, change since your last visit with ▲ orange and ▼ blue, the best price you remember elsewhere in grey with its age, units in your hold), shortages in red; a traffic list of recent trades here; a trade panel with buy/sell toggle, quantity, a preview (total, average, price after, profit on what you paid, hold after), a confirm button and an orange refusal line. Built in `godot/scenes/trade/market_view.tscn`. Mock-up: Market screen artboard on the same canvas.
+
+What a final version needs:
+- **Goods icons** for the 19 goods (and later exotic and illicit goods), readable at table size.
+- **Live versus remembered prices:** the same visual language as the map, applied to numbers in a table.
+- **Price impact:** a small visual of how the price moves across a big trade (the preview lines today).
+- **Shortage and legality markers** that do not rely on colour alone.
