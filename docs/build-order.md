@@ -83,6 +83,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 #### Stage 8b: Factions core
 - Influence on worlds, treasuries, the shared action set scored by drive, temperament, leader and desperation; leaders and succession; affinity and pacts. Peaceful expansion over independents.
 - Exit: factions grow, compete and make pacts on beliefs; the sweep stays stable.
+- As built (DESIGN.md §7b "As built: factions core", Draft 55): influence 0-1000 with control at 600 and keep at 500; welfare-scaled levies against upkeep that grows with distance from the hub, and unrest that sheds a realm's costliest world; weekly decisions in `sim-ai` (expand, consolidate, propose or break a pact); leaders with strength, lifespans and succession; two-sided pacts that share beliefs; faction sweep criteria (every faction survives, none above 60%, at least 5% independent, pacts happen). 100/100 seeds pass. The dev Factions tab shows holdings, treasury, leader, pacts and control. Not in 8b: Pirates (8c), Cromdar's succession by challenge (needs wars), anything that spends the treasuries (8c fleets).
 
 #### Stage 8c: Fleets and war
 - Fleets built from goods bought on the market; movement, supply lines and blockades; battles as pairings of Stage 3 duels; territory changing hands; pirate havens and prey.
