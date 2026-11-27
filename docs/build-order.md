@@ -92,6 +92,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 #### Stage 8d: The four majors, hegemony and coalitions
 - Federation restraint and deterrence, Merchants supplying both sides, Cromdar's war need, pirate clans, cells and tolls; hegemony score, coalitions and stickiness; §4 criteria 3 and 4 in the sweep.
 - Exit: the Stage 8 exit above.
+- Balance carried over from 8b: on some seeds a faction whose home region costs more to run than it pays sheds most of it within a few years (seen: Cromdar 34 worlds to 6 in two years). Options are protecting home regions from unrest or making small worlds cheaper to hold; deferred until the other factions exist, since they will shift the balance anyway (decided 2026-11-27).
 
 ### Stage 9: Reputation, contracts and crews
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
