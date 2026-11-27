@@ -9,7 +9,10 @@ signal door_clicked(door: int)
 signal conduit_clicked(conduit: int)
 signal zone_clicked(zone: int)
 
-@export var tile_px: float = 32.0
+## The plan scales its tiles to fit the space it is given, between these
+## sizes; below the smallest it asks for more room (its scroll scrolls).
+@export var max_tile_px: float = 32.0
+@export var min_tile_px: float = 16.0
 @export var margin_px: Vector2 = Vector2(16, 16)
 @export var wall_colour: Color = Color("#8c96a6")
 @export var selected_colour: Color = Color("#ffd54a")
@@ -23,13 +26,33 @@ var selected_zone: int = -1
 var selected_crew: int = -1
 var _layout: Dictionary = { }
 var _state: Dictionary = { }
+## Pixels per tile right now (see `max_tile_px`).
+var tile_px: float = 32.0
+var _size_tiles: Vector2 = Vector2.ZERO
 
 
 func set_layout(layout: Dictionary) -> void:
 	_layout = layout
-	var size_tiles: Vector2 = Vector2(layout.get("width", 0), layout.get("height", 0))
-	custom_minimum_size = size_tiles * tile_px + margin_px * 2.0
+	_size_tiles = Vector2(layout.get("width", 0), layout.get("height", 0))
+	custom_minimum_size = _size_tiles * min_tile_px + margin_px * 2.0
+	_fit()
 	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_fit()
+		queue_redraw()
+
+
+## The largest tile size (within the limits) that shows the whole ship.
+func _fit() -> void:
+	if _size_tiles.x <= 0.0 or _size_tiles.y <= 0.0:
+		tile_px = max_tile_px
+		return
+	var room: Vector2 = size - margin_px * 2.0
+	var fit: float = minf(room.x / _size_tiles.x, room.y / _size_tiles.y)
+	tile_px = clampf(fit, min_tile_px, max_tile_px)
 
 
 func set_state(state: Dictionary) -> void:

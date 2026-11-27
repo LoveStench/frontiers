@@ -84,6 +84,9 @@ text = "paused"
 [node name="TradeLabel" type="Label" parent="Margin/Rows/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
 theme_override_colors/font_color = Color(0.77, 0.79, 0.83, 1)
 
 [node name="SeedTitle" type="Label" parent="Margin/Rows/TopBar"]
@@ -92,8 +95,8 @@ text = "Seed"
 
 [node name="SeedEdit" type="LineEdit" parent="Margin/Rows/TopBar"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 placeholder_text = "F2-0.0.0-XXXXXXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX"
 
 [node name="NewGameButton" type="Button" parent="Margin/Rows/TopBar"]

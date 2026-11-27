@@ -24,7 +24,7 @@ func _news_from_several_systems() -> bool:
 
 
 func _chronicle_has_lines() -> bool:
-	return (_runner.find_child("ChronicleList") as ItemList).item_count > 0
+	return not (_runner.find_child("ChronicleList") as RichTextLabel).text.is_empty()
 
 
 func test_news_spreads_to_more_systems_as_time_passes() -> void:
@@ -34,9 +34,10 @@ func test_news_spreads_to_more_systems_as_time_passes() -> void:
 
 
 func test_chronicle_starts_with_the_galaxy() -> void:
-	var list: ItemList = _runner.find_child("ChronicleList") as ItemList
+	var list: RichTextLabel = _runner.find_child("ChronicleList") as RichTextLabel
 	await _runner.await_func_on(self, "_chronicle_has_lines").wait_until(3000).is_true()
-	assert_str(list.get_item_text(list.item_count - 1)).ends_with("The galaxy takes shape.")
+	# Newest first, so the galaxy's creation is the last line.
+	assert_str(list.text).ends_with("The galaxy takes shape.")
 
 
 func test_picking_another_faction_changes_the_summary() -> void:

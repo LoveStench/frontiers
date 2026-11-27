@@ -69,7 +69,8 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 text = "Chronicle (newest first)"
 
-[node name="ChronicleList" type="ItemList" parent="Margin/Columns/Side"]
+[node name="ChronicleList" type="RichTextLabel" parent="Margin/Columns/Side"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/paragraph_separation = 6

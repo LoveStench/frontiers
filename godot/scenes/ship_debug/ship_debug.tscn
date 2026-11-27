@@ -230,6 +230,8 @@ size_flags_vertical = 3
 [node name="DeckPlan" parent="Margin/Rows/Body/Left/DeckScroll" instance=ExtResource("2_deck")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 
 [node name="LegendLabel" type="Label" parent="Margin/Rows/Body/Left"]
 unique_name_in_owner = true

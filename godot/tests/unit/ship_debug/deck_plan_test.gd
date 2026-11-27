@@ -53,8 +53,18 @@ func test_hit_empty_space_is_nothing() -> void:
 	assert_array(deck.hit(deck.to_px(Vector2(9.5, 0.2)))).is_equal(["", -1])
 
 
-func test_set_layout_sizes_control_to_ship() -> void:
+func test_set_layout_asks_for_the_ship_at_the_smallest_tiles() -> void:
 	var deck: DeckPlan = _make_deck()
 	assert_vector(deck.custom_minimum_size).is_equal(
-		Vector2(10, 6) * deck.tile_px + deck.margin_px * 2.0
+		Vector2(10, 6) * deck.min_tile_px + deck.margin_px * 2.0
 	)
+
+
+func test_tiles_scale_to_fit_the_space_given() -> void:
+	var deck: DeckPlan = _make_deck()
+	deck.size = Vector2(10, 6) * 24.0 + deck.margin_px * 2.0
+	assert_float(deck.tile_px).is_equal_approx(24.0, 0.01)
+	deck.size = Vector2(2000, 2000)
+	assert_float(deck.tile_px).is_equal(deck.max_tile_px)
+	deck.size = Vector2(50, 50)
+	assert_float(deck.tile_px).is_equal(deck.min_tile_px)
