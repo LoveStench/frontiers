@@ -149,3 +149,66 @@ func test_chronicle_lines_for_factions() -> void:
 			+ "Ylva Rimeholt, Careful broker.",
 		]
 	)
+
+
+func test_military_lists_wars_fleets_and_building() -> void:
+	var f: Dictionary = _faction()
+	f["wars"] = [{ "with": 1, "days": 120 }]
+	f["fleets"] = [
+		{ "id": 3, "ships": 5, "strength": 14, "system": 1, "hungry_days": 0 },
+		{ "id": 4, "ships": 2, "strength": 4, "system": -1, "hungry_days": 3 },
+	]
+	f["building"] = 1
+	var lines: PackedStringArray = (
+		FactionsDebugFormat.military(f, TradeFixtures.galaxy(), NAMES).split("\n")
+	)
+	assert_array(Array(lines)).is_equal(
+		[
+			"Wars: Merchants of the Glacier (120 days)",
+			"Fleets: #3 5 ships, strength 14, at Marmund; "
+			+ "#4 2 ships, strength 4, under way, hungry 3 d; 1 building",
+		]
+	)
+
+
+func test_military_at_peace_without_fleets_says_none() -> void:
+	assert_str(FactionsDebugFormat.military(_faction(), TradeFixtures.galaxy(), NAMES)) \
+			.is_equal("Wars: none\nFleets: none")
+
+
+func test_pirates_line_lists_cells_or_none() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	var cells: Array = [{ "id": 1, "haven": 2, "system": 0, "ships": 4 }]
+	assert_str(FactionsDebugFormat.pirates_line(cells, g)) \
+			.is_equal("Pirates: cell 1 at Elsk (haven Marmund II), 4 ships")
+	assert_str(FactionsDebugFormat.pirates_line([], g)).is_equal("Pirates: none")
+
+
+func test_chronicle_lines_for_wars_and_pirates() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	var peace: Dictionary = _event("peace_made", 0, 1)
+	peace["days"] = 200
+	var battle: Dictionary = _event("battle_fought", 0, 1)
+	battle.merge({ "system": 2, "lost_a": 1, "lost_b": 3 }, true)
+	var formed: Dictionary = _event("pirate_cell_formed", 2, -1)
+	formed["world"] = 2
+	var lines: Array[String] = []
+	for e: Dictionary in [
+		_event("war_declared", 1, 0),
+		peace,
+		battle,
+		formed,
+		_event("pirate_cell_gone", 2, -1),
+	]:
+		lines.append(FactionsDebugFormat.chronicle_line(e, g, NAMES))
+	assert_array(lines).is_equal(
+		[
+			"Year 0, day 40: Merchants of the Glacier declares war on Federation of Sol.",
+			"Year 0, day 40: Federation of Sol and Merchants of the Glacier make peace "
+			+ "after 200 days of war.",
+			"Year 0, day 40: Battle at Fenovane: Federation of Sol loses 1 ships, "
+			+ "Merchants of the Glacier loses 3.",
+			"Year 0, day 40: Pirate cell 2 makes its haven at Marmund II.",
+			"Year 0, day 40: Pirate cell 2 loses its last ship.",
+		]
+	)

@@ -595,6 +595,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::WarDeclared { .. }
             | EventKind::PeaceMade { .. }
             | EventKind::BattleFought { .. }
+            | EventKind::PirateCellFormed { .. }
+            | EventKind::PirateCellGone { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..
