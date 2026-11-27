@@ -8,22 +8,36 @@ fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-/// `{factions, chronicle}`.
-/// - faction: `{id, name, region, hub, seen_day, people, short, heard}`;
-///   `seen_day`, `people` and `short` are per-world arrays (galaxy order),
-///   with `seen_day` -1 where the faction knows nothing; `short` is a
-///   bitset of goods believed short. `heard`: `[{world, good, began,
-///   seen_day, learned_day}]`, oldest first.
-/// - chronicle: `[{day, kind, world, days}]`, oldest first; `kind`
-///   is `galaxy_generated`, `famine_began` or `famine_ended` (`days`: the
-///   famine's length).
+/// `{factions, control, chronicle}`.
+/// - faction: `{id, name, region, hub, seen_day, people, short, ruler,
+///   heard, treasury, held, peak, leader, pacts, influence}`; `seen_day`,
+///   `people`, `short` and `ruler` are its beliefs per world (galaxy
+///   order), with `seen_day` -1 where it knows nothing, `short` a bitset of
+///   goods believed short and `ruler` who it saw holding the world (faction
+///   index, -1 for no one). `heard`: `[{world, good, began, seen_day,
+///   learned_day}]`, oldest first. `pacts`: `[{with, until_day}]`.
+///   `influence`: its true influence per world.
+/// - control: who truly holds each world (faction index, -1 for no one).
+/// - chronicle: `[{day, kind, world, days, a, b, note}]`, oldest first
+///   (kinds and fields as `sim_core::factions_view::ChronicleEntry`).
 #[must_use]
 pub fn factions(v: &FactionsView) -> VarDictionary {
     let factions: VarArray = v.factions.iter().map(|f| faction(f).to_variant()).collect();
     let chronicle: VarArray = v.chronicle.iter().map(|e| entry(e).to_variant()).collect();
+    let control: PackedInt64Array = v.control.iter().map(|&c| side(c)).collect();
     vdict! {
         "factions" => &factions.to_variant(),
+        "control" => &control.to_variant(),
         "chronicle" => &chronicle.to_variant(),
+    }
+}
+
+/// A faction index, or -1 for no one.
+fn side(c: u8) -> i64 {
+    if c == sim_core::factions::INDEPENDENT {
+        -1
+    } else {
+        i64::from(c)
     }
 }
 
@@ -54,7 +68,7 @@ fn faction(f: &FactionView) -> VarDictionary {
             .to_variant()
         })
         .collect();
-    vdict! {
+    let mut out = vdict! {
         "id" => f.id.as_str(),
         "name" => f.name.as_str(),
         "region" => i64::from(f.region),
@@ -63,7 +77,33 @@ fn faction(f: &FactionView) -> VarDictionary {
         "people" => &people.to_variant(),
         "short" => &short.to_variant(),
         "heard" => &heard.to_variant(),
-    }
+    };
+    add_state(&mut out, f);
+    out
+}
+
+/// Ruler beliefs, treasury, holdings, leader, pacts and true influence.
+fn add_state(out: &mut VarDictionary, f: &FactionView) {
+    let ruler: PackedInt64Array = f
+        .worlds
+        .iter()
+        .map(|w| w.map_or(-1, |w| side(w.ruler)))
+        .collect();
+    let influence: PackedInt64Array = f.influence.iter().map(|&i| i64::from(i)).collect();
+    let pacts: VarArray = f
+        .pacts
+        .iter()
+        .map(|&(with, until)| {
+            vdict! { "with" => i64::from(with), "until_day" => i64::from(until) }.to_variant()
+        })
+        .collect();
+    out.set("ruler", &ruler.to_variant());
+    out.set("treasury", to_i64(f.treasury));
+    out.set("held", i64::from(f.held));
+    out.set("peak", i64::from(f.peak));
+    out.set("leader", f.leader.as_str());
+    out.set("pacts", &pacts.to_variant());
+    out.set("influence", &influence.to_variant());
 }
 
 fn entry(e: &ChronicleEntry) -> VarDictionary {
@@ -72,5 +112,8 @@ fn entry(e: &ChronicleEntry) -> VarDictionary {
         "kind" => e.kind,
         "world" => e.world,
         "days" => i64::from(e.days),
+        "a" => e.a,
+        "b" => e.b,
+        "note" => e.note.as_str(),
     }
 }

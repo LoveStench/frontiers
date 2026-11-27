@@ -329,6 +329,12 @@ impl Sim {
         &self.control
     }
 
+    /// How factions act (from content).
+    #[must_use]
+    pub fn faction_tuning(&self) -> &FactionTuning {
+        &self.faction_tuning
+    }
+
     /// Every 30 days, folds events older than the full-detail window into
     /// the history (headlines into the chronicle).
     fn compact_history(&mut self) {

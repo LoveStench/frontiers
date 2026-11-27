@@ -1,9 +1,11 @@
-//! What the dev god view's Factions tab shows: each faction's beliefs next
-//! to the truth, and the latest headlines. Built at most once per game hour.
+//! What the dev god view's Factions tab shows: each faction's state
+//! (worlds held, treasury, leader, pacts), its beliefs next to the truth,
+//! and the latest headlines. Built at most once per game hour.
 
 use sim_beliefs::belief::Heard;
 
 use crate::event::{EventId, EventKind};
+use crate::factions::{Faction, INDEPENDENT};
 use crate::sim::{Sim, is_headline};
 use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR};
 
@@ -18,6 +20,8 @@ pub struct WorldBelief {
     pub people: u64,
     /// Goods believed short, as a bitset.
     pub short: u32,
+    /// Who it was seen held by (faction index; `INDEPENDENT` for no one).
+    pub ruler: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,22 +34,40 @@ pub struct FactionView {
     pub worlds: Vec<Option<WorldBelief>>,
     /// News heard, oldest first.
     pub heard: Vec<Heard>,
+    pub treasury: u64,
+    /// Worlds held now, and the most ever held.
+    pub held: u32,
+    pub peak: u32,
+    /// "Ines Varga, Cautious diplomat".
+    pub leader: String,
+    /// `(partner, until day)`.
+    pub pacts: Vec<(u8, u32)>,
+    /// Its true influence on each world, by world index.
+    pub influence: Vec<u16>,
 }
 
-/// One headline: `kind` is `galaxy_generated`, `famine_began` or
-/// `famine_ended`; `world` is -1 where it does not apply; `days` is a
-/// famine's length when it ends (else 0).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One headline. `kind` is `galaxy_generated`, `famine_began`,
+/// `famine_ended`, `world_changed_hands` (`a` from, `b` to), `pact_signed`,
+/// `pact_lapsed` (`a`, `b` the partners), `pact_broken` (`a` by, `b` with)
+/// or `leader_succeeded` (`a` the faction, `b` 1 if in desperate times,
+/// `note` the new leader). Factions are indices, -1 for independence;
+/// `world` is -1 where it does not apply; `days` is a famine's length.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChronicleEntry {
     pub day: u64,
     pub kind: &'static str,
     pub world: i64,
     pub days: u32,
+    pub a: i64,
+    pub b: i64,
+    pub note: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FactionsView {
     pub factions: Vec<FactionView>,
+    /// Who holds each world (faction index; `INDEPENDENT` for no one).
+    pub control: Vec<u8>,
     /// The newest headlines, oldest first.
     pub chronicle: Vec<ChronicleEntry>,
 }
@@ -53,16 +75,40 @@ pub struct FactionsView {
 impl FactionsView {
     #[must_use]
     pub fn of(sim: &Sim) -> Self {
-        let factions = sim.factions().iter().map(faction_view).collect();
+        let control = sim.control().to_vec();
+        let factions = sim
+            .factions()
+            .iter()
+            .enumerate()
+            .map(|(i, f)| faction_view(sim, i, f))
+            .collect();
         Self {
             factions,
+            control,
             chronicle: chronicle(sim),
         }
     }
 }
 
-fn faction_view(f: &crate::factions::Faction) -> FactionView {
+fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
+    let t = sim.faction_tuning();
+    let held = sim
+        .control()
+        .iter()
+        .filter(|&&c| usize::from(c) == i)
+        .count();
     FactionView {
+        treasury: f.treasury,
+        held: u32::try_from(held).unwrap_or(u32::MAX),
+        peak: f.peak_worlds,
+        leader: leader_text(f, f.leader.archetype, f.leader.name),
+        pacts: f.pacts.iter().map(|p| (p.with, p.until_day)).collect(),
+        influence: sim
+            .economy()
+            .worlds
+            .iter()
+            .map(|w| w.influence.get(i).copied().unwrap_or(0))
+            .collect(),
         id: f.id.clone(),
         name: f.name.clone(),
         region: f.region,
@@ -76,6 +122,7 @@ fn faction_view(f: &crate::factions::Faction) -> FactionView {
                     day: s.day,
                     people: s.people,
                     short: s.short,
+                    ruler: crate::factions::controller(&s.influence, t),
                 })
             })
             .collect(),
@@ -92,25 +139,73 @@ fn chronicle(sim: &Sim) -> Vec<ChronicleEntry> {
         .chronicle
         .iter()
         .chain(recent.filter(|e| is_headline(&e.kind)))
-        .filter_map(|e| entry(e.tick.0 / (TICKS_PER_HOUR * HOURS_PER_DAY), &e.kind))
+        .filter_map(|e| entry(sim, e.tick.0 / (TICKS_PER_HOUR * HOURS_PER_DAY), &e.kind))
         .collect();
     let skip = all.len().saturating_sub(CHRONICLE_LINES);
     all[skip..].to_vec()
 }
 
-fn entry(day: u64, kind: &EventKind) -> Option<ChronicleEntry> {
-    let (kind, world, days) = match *kind {
-        EventKind::GalaxyGenerated { .. } => ("galaxy_generated", -1, 0),
-        EventKind::FamineBegan { world, .. } => ("famine_began", world.into(), 0),
-        EventKind::FamineEnded { world, days, .. } => ("famine_ended", world.into(), days),
-        _ => return None,
-    };
-    Some(ChronicleEntry {
+fn entry(sim: &Sim, day: u64, kind: &EventKind) -> Option<ChronicleEntry> {
+    let mut e = ChronicleEntry {
         day,
-        kind,
-        world,
-        days,
-    })
+        kind: "",
+        world: -1,
+        days: 0,
+        a: -1,
+        b: -1,
+        note: String::new(),
+    };
+    match *kind {
+        EventKind::GalaxyGenerated { .. } => e.kind = "galaxy_generated",
+        EventKind::FamineBegan { world, .. } => (e.kind, e.world) = ("famine_began", world.into()),
+        EventKind::FamineEnded { world, days, .. } => {
+            (e.kind, e.world, e.days) = ("famine_ended", world.into(), days);
+        }
+        _ => return faction_entry(sim, e, kind),
+    }
+    Some(e)
+}
+
+/// Headlines about factions (`a`, `b` as described on `ChronicleEntry`).
+fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
+    let side = |f: u8| if f == INDEPENDENT { -1 } else { i64::from(f) };
+    match *kind {
+        EventKind::WorldChangedHands { world, from, to } => {
+            (e.kind, e.world, e.a, e.b) =
+                ("world_changed_hands", world.into(), side(from), side(to));
+        }
+        EventKind::PactSigned { a, b } => (e.kind, e.a, e.b) = ("pact_signed", side(a), side(b)),
+        EventKind::PactLapsed { a, b } => (e.kind, e.a, e.b) = ("pact_lapsed", side(a), side(b)),
+        EventKind::PactBroken { by, with } => {
+            (e.kind, e.a, e.b) = ("pact_broken", side(by), side(with));
+        }
+        EventKind::LeaderSucceeded {
+            faction,
+            archetype,
+            name,
+            desperate,
+        } => {
+            let f = sim.factions().get(usize::from(faction))?;
+            (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), i64::from(desperate));
+            e.note = leader_text(f, archetype, name);
+        }
+        _ => return None,
+    }
+    Some(e)
+}
+
+/// "Ines Varga, Cautious diplomat".
+fn leader_text(f: &Faction, archetype: u16, name: u16) -> String {
+    f.leader_defs
+        .get(usize::from(archetype))
+        .and_then(|d| {
+            Some(format!(
+                "{}, {}",
+                d.names.get(usize::from(name))?,
+                d.archetype
+            ))
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

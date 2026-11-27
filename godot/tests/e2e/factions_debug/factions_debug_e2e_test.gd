@@ -30,7 +30,7 @@ func _chronicle_has_lines() -> bool:
 func test_news_spreads_to_more_systems_as_time_passes() -> void:
 	_runner.simulate_action_pressed("sim_speed_4")
 	await _runner.await_func_on(self, "_news_from_several_systems").wait_until(10000).is_true()
-	assert_str((_runner.find_child("FactionSummary") as Label).text).contains("knows")
+	assert_str((_runner.find_child("FactionSummary") as Label).text).contains("Knows ")
 
 
 func test_chronicle_starts_with_the_galaxy() -> void:

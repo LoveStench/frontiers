@@ -117,7 +117,7 @@ func _show() -> void:
 		return
 	var f: Dictionary = factions[faction]
 	var today: int = _bridge.day()
-	_summary.text = FactionsDebugFormat.summary(f)
+	_summary.text = FactionsDebugFormat.summary(f, FactionsDebugFormat.names(_state))
 	_map.system_tints = FactionsDebugFormat.tints(f, _galaxy, today)
 	_show_selected()
 	_show_chronicle(_state.get("chronicle", []))
@@ -130,8 +130,9 @@ func _show_chronicle(lines: Array) -> void:
 		return
 	_chronicle_key = key
 	_chronicle.clear()
+	var names: Array[String] = FactionsDebugFormat.names(_state)
 	for i: int in range(lines.size() - 1, -1, -1):
-		_chronicle.add_item(FactionsDebugFormat.chronicle_line(lines[i], _galaxy, _goods))
+		_chronicle.add_item(FactionsDebugFormat.chronicle_line(lines[i], _galaxy, names))
 
 
 func _show_selected() -> void:
@@ -151,6 +152,7 @@ func _show_selected() -> void:
 					_galaxy,
 					_goods,
 					_bridge.day(),
+					_state,
 				)
 			)
 	_world_lines.text = "\n".join(lines)
