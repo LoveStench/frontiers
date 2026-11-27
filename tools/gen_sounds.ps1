@@ -60,3 +60,11 @@ New-Cue 'use'            0.20 'tone'   520    520   0.06   0.5
 New-Cue 'medkit'         0.30 'tone'   660    880   0.12   0.5
 New-Cue 'surrender'      0.90 'tone'   440    660   0.40   0.5
 New-Cue 'officer_down'   1.00 'sweep'  330    90    0.40   0.6
+
+# Trade (Stage 7): the player's own trades and travel.
+#        name            secs  kind    f0     f1    decay  gain
+New-Cue 'trade_buy'      0.25 'tone'   520    780   0.08   0.45
+New-Cue 'trade_sell'     0.35 'tone'   780    1040  0.12   0.45
+New-Cue 'depart'         0.90 'sweep'  90     180   0.40   0.55
+New-Cue 'arrive'         0.90 'sweep'  180    90    0.40   0.55
+New-Cue 'trade_refused'  0.22 'tone'   200    160   0.08   0.45
