@@ -17,7 +17,7 @@ const HEADERS: Array[String] = [
 
 ## One toggle button per world in `worlds`, the chosen one pressed.
 static func sync_world_tabs(
-	box: HBoxContainer,
+	box: Container,
 	worlds: Array[int],
 	chosen: int,
 	galaxy: Dictionary,

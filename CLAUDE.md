@@ -60,6 +60,7 @@ After any change, run the checks that apply:
 - Data (if `data/` changed): `cargo run -p headless-runner -- lint`. A change to ship content or tuning also changes the golden ship hash; update it deliberately and say why in the commit.
 - Determinism and parity: the golden-hash tests (`crates/sim-core/tests/golden_*.rs`, part of `cargo test`) must pass on every build. The parity tests (`crates/sim-core/tests/combat_parity.rs`) are ignored in debug builds; run `cargo test -p sim-core --release --test combat_parity` whenever ship, combat or LOD code or content changes.
 - Performance: run the probes if a change touches drawing, scenes or the per-tick sim cost.
+- UI screenshots (every test run where `godot/`, the bridge or anything the UI shows changed): run the screenshot suite and **look at every image** in `out/screenshots/` (start and after years of fast-forward, trade screens and each dev tab) for clipping, overflow, overlap, unreadable or contradictory text and anything else broken, before reporting the task done. Each shot also fails if the trade screen needs more than 1280x720.
 A task is not done until all of these pass.
 
 ## Testing
@@ -90,6 +91,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
   - History sweep: `cargo run -p headless-runner --release -- sweep [--seeds 100] [--years 50]` runs seeds on every core, checks the economy criteria and writes `out/sweep_years.csv` and `out/sweep_seeds.csv`; then `python tools/analyse_sweep.py` writes `out/sweep_report.html` (dev-only; needs `pip install duckdb`).
   - Hunger diagnosis: `cargo run -p headless-runner --release -- hunger [--seeds 100] [--years 50]` writes `out/hunger_worlds.csv` (per world: days hungry, staples short, deliveries against need, traders with a fresh sighting, hours to the nearest makers) and prints a summary.
   - Economy benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-economy --days 365` times the hourly trader step and the daily world step.
+- UI screenshots (window opens), from `godot/` with `$env:GODOT_BIN` set: `.ddons\gdUnit4untest.cmd -a res://tests/screenshots`, then open the PNGs in `out/screenshots/`.
 - Godot perf probes (window opens; leave the PC alone), from `godot/` with `$env:GODOT_BIN` set: `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf`, then read the `PERF` lines.
 - Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.

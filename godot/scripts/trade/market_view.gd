@@ -31,7 +31,7 @@ var _goods: Array = []
 var _rows: Array[Dictionary] = []
 var _cells: Array = []
 
-@onready var _world_tabs: HBoxContainer = %WorldTabs
+@onready var _world_tabs: HFlowContainer = %WorldTabs
 @onready var _live_badge: Label = %LiveBadge
 @onready var _grid: GridContainer = %GoodsGrid
 @onready var _traffic: Label = %TrafficLines

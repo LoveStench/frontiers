@@ -22,7 +22,7 @@ func test_docked_view_picks_the_first_world_here() -> void:
 
 
 func test_world_tabs_list_the_worlds_here() -> void:
-	var tabs: HBoxContainer = _make_view().get_node("%WorldTabs") as HBoxContainer
+	var tabs: Container = _make_view().get_node("%WorldTabs") as Container
 	assert_int(tabs.get_child_count()).is_equal(2)
 	assert_str((tabs.get_child(1) as Button).text).is_equal("Elsk Station · hub")
 
@@ -101,3 +101,16 @@ func test_traffic_lists_newest_first() -> void:
 	assert_str((_make_view().get_node("%TrafficLines") as Label).text).starts_with(
 		"22:00  Ship 117 sold"
 	)
+
+
+func test_many_worlds_here_still_fit_the_window() -> void:
+	var view: MarketView = _make_view()
+	var galaxy: Dictionary = TradeFixtures.galaxy()
+	for n: int in 4:
+		galaxy["worlds"].append(
+			{ "system": 0, "name": "Elsk Outer Reach %d" % n, "kind": "industrial" },
+		)
+	view.set_state(galaxy, TradeFixtures.economy(), TradeFixtures.player(), TradeFixtures.goods())
+	await await_idle_frame()
+	# The trade screen gives the market the base width less its margins.
+	assert_float(view.get_combined_minimum_size().x).is_less_equal(1248.0)

@@ -21,11 +21,8 @@ theme_override_constants/separation = 10
 [node name="WorldBar" type="HBoxContainer" parent="MainColumn"]
 layout_mode = 2
 
-[node name="WorldTabs" type="HBoxContainer" parent="MainColumn/WorldBar"]
+[node name="WorldTabs" type="HFlowContainer" parent="MainColumn/WorldBar"]
 unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Spacer" type="Control" parent="MainColumn/WorldBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 
