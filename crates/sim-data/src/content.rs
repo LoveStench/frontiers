@@ -16,6 +16,7 @@ use crate::factions::{
     self, FACTION_TUNING_FILE, FACTIONS_FILE, FactionDef, FactionTuning, HISTORY_FILE,
     HistoryTuning,
 };
+use crate::fleets::{self, FLEETS_FILE, FleetsContent};
 use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
@@ -42,6 +43,7 @@ pub struct Content {
     pub factions: BTreeMap<String, FactionDef>,
     pub faction_tuning: FactionTuning,
     pub history: HistoryTuning,
+    pub fleets: FleetsContent,
 }
 
 mod embedded {
@@ -74,12 +76,7 @@ impl Content {
         for (path, text) in files {
             route(path, text, &mut loaded, &mut errors);
         }
-        let Some(ship_tuning) = loaded.tuning.take() else {
-            errors.push(TUNING_FILE, "missing (ship-sim tuning is required)");
-            return Err(errors.into_vec());
-        };
-        let Some(boarding) = loaded.boarding.take() else {
-            errors.push(BOARDING_FILE, "missing (boarding tuning is required)");
+        let Some((ship_tuning, boarding, fleets)) = loaded.ship_parts(&mut errors) else {
             return Err(errors.into_vec());
         };
         let Some(galaxy) = loaded.galaxy(&mut errors) else {
@@ -106,6 +103,7 @@ impl Content {
             factions,
             faction_tuning,
             history,
+            fleets,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -127,6 +125,9 @@ impl Content {
             self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
         }
         economy_files::check(&self.economy, &self.galaxy, errors);
+        let scenarios: Vec<&String> = self.scenarios.keys().collect();
+        let goods: Vec<&String> = self.economy.goods.keys().collect();
+        fleets::check(&self.fleets, &scenarios, &goods, errors);
     }
 
     fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
@@ -247,9 +248,30 @@ struct Loaded {
     factions: Option<BTreeMap<String, FactionDef>>,
     faction_tuning: Option<FactionTuning>,
     history: Option<HistoryTuning>,
+    fleets: Option<FleetsContent>,
 }
 
 impl Loaded {
+    /// Ship-sim and boarding tuning and the fleet classes, or an error for
+    /// each missing file.
+    fn ship_parts(
+        &mut self,
+        errors: &mut Errors,
+    ) -> Option<(ShipTuning, BoardingTuning, FleetsContent)> {
+        let (tuning, boarding, fleets) =
+            (self.tuning.take(), self.boarding.take(), self.fleets.take());
+        for (file, missing, what) in [
+            (TUNING_FILE, tuning.is_none(), "ship-sim tuning"),
+            (BOARDING_FILE, boarding.is_none(), "boarding tuning"),
+            (FLEETS_FILE, fleets.is_none(), "fleets"),
+        ] {
+            if missing {
+                errors.push(file, format!("missing ({what} is required)"));
+            }
+        }
+        Some((tuning?, boarding?, fleets?))
+    }
+
     /// The faction definitions and tuning and the history tuning, or an
     /// error for each missing file.
     fn factions_and_history(
@@ -299,6 +321,8 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
     }
     if path == FACTIONS_FILE {
         loaded.factions = Some(factions::parse_factions(path, text, errors));
+    } else if path == FLEETS_FILE {
+        loaded.fleets = fleets::parse(path, text, errors);
     } else if path == FACTION_TUNING_FILE {
         loaded.faction_tuning = factions::parse_tuning(path, text, errors);
     } else if path == HISTORY_FILE {

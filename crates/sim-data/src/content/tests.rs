@@ -13,6 +13,13 @@ const INDUSTRIES: &str = include_str!("../../../../data/economy/industries.toml"
 const ECONOMY: &str = include_str!("../../../../data/economy/economy.toml");
 const FACTIONS: &str = include_str!("../../../../data/factions/factions.toml");
 const FACTION_TUNING: &str = include_str!("../../../../data/factions/tuning.toml");
+const FLEETS: &str = include_str!("../../../../data/fleets/fleets.toml");
+const CORVETTE: &str = include_str!("../../../../data/ships/corvette.tmj");
+const FRIGATE: &str = include_str!("../../../../data/ships/frigate.tmj");
+const CRUISER: &str = include_str!("../../../../data/ships/cruiser.tmj");
+const CORVETTE_CREW: &str = include_str!("../../../../data/scenarios/corvette_crew.toml");
+const FRIGATE_CREW: &str = include_str!("../../../../data/scenarios/frigate_crew.toml");
+const CRUISER_CREW: &str = include_str!("../../../../data/scenarios/cruiser_crew.toml");
 const HISTORY: &str = include_str!("../../../../data/history/history.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
@@ -30,6 +37,13 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("economy/economy.toml", ECONOMY.to_owned()),
         ("factions/factions.toml", FACTIONS.to_owned()),
         ("factions/tuning.toml", FACTION_TUNING.to_owned()),
+        ("fleets/fleets.toml", FLEETS.to_owned()),
+        ("ships/corvette.tmj", CORVETTE.to_owned()),
+        ("ships/frigate.tmj", FRIGATE.to_owned()),
+        ("ships/cruiser.tmj", CRUISER.to_owned()),
+        ("scenarios/corvette_crew.toml", CORVETTE_CREW.to_owned()),
+        ("scenarios/frigate_crew.toml", FRIGATE_CREW.to_owned()),
+        ("scenarios/cruiser_crew.toml", CRUISER_CREW.to_owned()),
         ("history/history.toml", HISTORY.to_owned()),
     ]
 }

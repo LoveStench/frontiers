@@ -159,6 +159,8 @@ fn kind_name(code: u64) -> String {
         47 => "pacts lapsed".into(),
         48 => "pacts broken".into(),
         49 => "leaders succeeded".into(),
+        50 => "ships commissioned".into(),
+        51 => "ships lost".into(),
         other => format!("event {other}"),
     }
 }
@@ -197,8 +199,35 @@ Factions now"
                 pacts.join(", ")
             }
         );
+        print_fleets(sim, u8::try_from(i).unwrap_or(u8::MAX));
     }
     println!("  independent: {independent} of {} worlds", control.len());
+}
+
+/// One line per fleet of faction `owner`: its ships and where it stands.
+fn print_fleets(sim: &Sim, owner: u8) {
+    let m = sim.military();
+    for fleet in m.fleets_of(owner) {
+        let ships: Vec<&str> = fleet
+            .ships
+            .iter()
+            .map(|s| m.classes[usize::from(s.class)].name.as_str())
+            .collect();
+        let at = fleet.system().map_or_else(
+            || "under way".to_owned(),
+            |s| sim.galaxy().systems[usize::from(s)].name.clone(),
+        );
+        let strength = fleet.strength(&m.classes);
+        println!(
+            "    fleet {}: {} (strength {strength}), at {at}",
+            fleet.id,
+            ships.join(", ")
+        );
+    }
+    let building = m.yards.iter().filter(|y| y.owner == owner).count();
+    if building > 0 {
+        println!("    {building} ships being built");
+    }
 }
 
 fn print_beliefs(sim: &Sim) {

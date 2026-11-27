@@ -13,7 +13,7 @@ use sim_data::Content;
 
 const GOLDEN_SEED: u64 = 0x00F0_57E1_2026_0001;
 const GOLDEN_YEARS: u64 = 10;
-const GOLDEN_HASH: u64 = 0x5E0A_DC03_E34C_0B9C;
+const GOLDEN_HASH: u64 = 0xF1EE_65AE_F0DE_DC2D;
 
 #[test]
 fn golden_hash_ten_years_matches_pinned_value() {

@@ -295,6 +295,12 @@ impl Economy {
         &self.world_system
     }
 
+    /// Each good's base price (public knowledge).
+    #[must_use]
+    pub fn bases(&self) -> &[u32] {
+        &self.bases
+    }
+
     /// Travel times between systems (public geography).
     #[must_use]
     pub fn routes(&self) -> &Routes {

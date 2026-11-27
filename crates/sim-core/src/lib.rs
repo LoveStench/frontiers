@@ -13,6 +13,7 @@ pub mod event;
 pub mod factions;
 pub mod factions_view;
 pub mod famine;
+pub mod fleets;
 pub mod galaxy;
 pub mod history;
 pub mod host;

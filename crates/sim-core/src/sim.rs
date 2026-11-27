@@ -21,6 +21,7 @@ use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
 use crate::factions::{self, Faction};
 use crate::famine::FamineWatch;
+use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::history::History;
@@ -44,6 +45,8 @@ pub struct Sim {
     /// The faction whose home region each world is in (or `INDEPENDENT`).
     cores: Vec<u8>,
     faction_tuning: FactionTuning,
+    /// Every faction's fleets and the ships being built.
+    military: Military,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -79,6 +82,7 @@ impl Sim {
             cores,
             control,
             faction_tuning: content.faction_tuning,
+            military: Military::new(content, config.seed),
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -277,7 +281,9 @@ impl Sim {
     /// The hourly step (traders, then news to hubs), and the daily step
     /// (worlds, factions watching their hubs, compaction) at midnight.
     fn strategic_step(&mut self) {
-        self.economy.step_hour(self.clock.0 / TICKS_PER_HOUR);
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        self.economy.step_hour(hour);
+        self.military.move_hour(&self.economy, hour);
         self.deliver_news();
         self.drain_economy_events();
         if self.clock.is_day_boundary() {
@@ -288,6 +294,7 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.military_day();
             self.compact_history();
         }
     }
@@ -321,6 +328,35 @@ impl Sim {
             &mut events,
         );
         self.log_all(events);
+    }
+
+    /// Shipbuilding, supply, and the factions' navy orders and stations.
+    fn military_day(&mut self) {
+        let mut events = Vec::new();
+        self.military
+            .build_day(&mut self.economy, &mut self.factions, &mut events);
+        let none = |_: u8, _: u16| false;
+        self.military.supply_day(
+            &mut self.economy,
+            (&mut self.factions, &self.control),
+            &none,
+            &mut events,
+        );
+        let w = factions::World {
+            economy: &self.economy,
+            control: &self.control,
+            cores: &self.cores,
+            tuning: &self.faction_tuning,
+            today: self.economy.day,
+        };
+        factions::navy::navy_day(&self.factions, &mut self.military, &w);
+        self.log_all(events);
+    }
+
+    /// Every faction's fleets and the ships being built.
+    #[must_use]
+    pub fn military(&self) -> &Military {
+        &self.military
     }
 
     /// Each world's controller (faction index, `factions::INDEPENDENT`).
@@ -379,6 +415,7 @@ impl Sim {
         for f in &self.factions {
             f.hash_into(&mut h);
         }
+        self.military.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {

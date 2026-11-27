@@ -1,0 +1,163 @@
+//! Fleet ship classes and fleet tuning (`fleets/fleets.toml`, DESIGN.md
+//! §7b fleets, war and supply). Cross-references (crew scenarios, goods)
+//! are checked by `Content`.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::Errors;
+
+pub const FLEETS_FILE: &str = "fleets/fleets.toml";
+
+/// One warship class a fleet can field.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClassDef {
+    pub name: String,
+    /// The scenario giving its layout and crew.
+    pub scenario: String,
+    /// Goods bought at the shipyard to build one, by good id.
+    pub build: BTreeMap<String, u32>,
+    pub build_days: u32,
+    /// Lane travel time, % of a trade ship's.
+    pub speed_pct: u32,
+    /// Goods one ship uses a day, by good id.
+    pub supply: BTreeMap<String, u32>,
+    /// Points it adds to its fleet's visible strength.
+    pub strength: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FleetTuning {
+    pub fleets_max: u32,
+    pub ships_max: u32,
+    pub supply_days: u32,
+    pub starve_days: u32,
+    pub supply_reach_hours: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FleetsContent {
+    /// Classes by id, in id order.
+    pub classes: BTreeMap<String, ClassDef>,
+    #[serde(rename = "fleets")]
+    pub tuning: FleetTuning,
+}
+
+/// Parses and checks `fleets.toml` (numbers only; names are checked later).
+pub fn parse(file: &str, text: &str, errors: &mut Errors) -> Option<FleetsContent> {
+    let f: FleetsContent = match toml::from_str(text) {
+        Ok(f) => f,
+        Err(e) => {
+            errors.push(file, e.to_string());
+            return None;
+        }
+    };
+    if f.classes.is_empty() {
+        errors.push(file, "needs at least one class");
+    }
+    for (id, c) in &f.classes {
+        if c.build_days == 0 || c.speed_pct == 0 || c.strength == 0 {
+            errors.push(
+                file,
+                format!("[classes.{id}] build_days, speed_pct and strength must be above 0"),
+            );
+        }
+        if c.build.is_empty() {
+            errors.push(
+                file,
+                format!("[classes.{id}] build needs at least one good"),
+            );
+        }
+    }
+    let t = &f.tuning;
+    let positive = [
+        t.fleets_max,
+        t.ships_max,
+        t.supply_days,
+        t.starve_days,
+        t.supply_reach_hours,
+    ];
+    if positive.contains(&0) {
+        errors.push(file, "[fleets] values must all be above 0");
+    }
+    Some(f)
+}
+
+/// Every class's scenario and goods exist.
+pub fn check(f: &FleetsContent, scenarios: &[&String], goods: &[&String], errors: &mut Errors) {
+    for (id, c) in &f.classes {
+        if !scenarios.iter().any(|s| **s == c.scenario) {
+            errors.push(
+                FLEETS_FILE,
+                format!("[classes.{id}] unknown scenario `{}`", c.scenario),
+            );
+        }
+        for g in c.build.keys().chain(c.supply.keys()) {
+            if !goods.contains(&g) {
+                errors.push(FLEETS_FILE, format!("[classes.{id}] unknown good `{g}`"));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FLEETS: &str = include_str!("../../../data/fleets/fleets.toml");
+
+    fn messages(text: &str) -> Vec<String> {
+        let mut errors = Errors::default();
+        parse(FLEETS_FILE, text, &mut errors);
+        errors.into_vec().into_iter().map(|e| e.message).collect()
+    }
+
+    #[test]
+    fn fleets_real_file_parses_with_three_classes() {
+        let mut errors = Errors::default();
+        let f = parse(FLEETS_FILE, FLEETS, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        let ids: Vec<String> = f
+            .map(|f| f.classes.into_keys().collect())
+            .unwrap_or_default();
+        assert_eq!(ids, ["corvette", "cruiser", "frigate"]);
+    }
+
+    #[test]
+    fn fleets_zero_strength_is_error() {
+        let text = FLEETS.replace("strength = 2", "strength = 0");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("[classes.corvette]"))
+        );
+    }
+
+    #[test]
+    fn fleets_zero_tuning_is_error() {
+        let text = FLEETS.replace("ships_max = 6", "ships_max = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("[fleets]")));
+    }
+
+    #[test]
+    fn check_unknown_scenario_and_good_are_errors() {
+        let mut errors = Errors::default();
+        let f = parse(FLEETS_FILE, FLEETS, &mut errors).expect("fleets");
+        let scenario = "corvette_crew".to_owned();
+        let alloys = "alloys".to_owned();
+        check(&f, &[&scenario], &[&alloys], &mut errors);
+        let all: Vec<String> = errors.into_vec().into_iter().map(|e| e.message).collect();
+        assert!(
+            all.iter()
+                .any(|m| m.contains("unknown scenario `frigate_crew`"))
+        );
+        assert!(
+            all.iter()
+                .any(|m| m.contains("unknown good `ship_components`"))
+        );
+    }
+}

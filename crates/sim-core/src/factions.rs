@@ -17,10 +17,12 @@ use crate::hash::StateHasher;
 
 pub use day::daily;
 pub use leader::Leader;
+pub(crate) use politics::World;
 pub use realm::{INDEPENDENT, claim_homes, controller, cores};
 
 mod day;
 mod leader;
+pub mod navy;
 mod politics;
 mod realm;
 
@@ -40,6 +42,8 @@ pub struct Faction {
     /// Its drives (expand, consolidate, pact) before its leader's tilt.
     pub drives: [i32; 3],
     pub principle: i32,
+    /// How much fleet it keeps per world held (0-100).
+    pub navy: u32,
     /// How it feels about each faction, by index (its own entry 0).
     pub affinity: Vec<i32>,
     /// Grudges against each faction (taken off affinity), fading weekly.
@@ -79,36 +83,47 @@ pub fn place(galaxy: &Galaxy, content: &Content, seed: u64) -> Vec<Faction> {
         };
         used[r] = true;
         let index = out.len() as u64;
-        let mut rng = RngStream::derive(
-            seed,
-            StreamKey {
-                subsystem: SUBSYSTEM_FACTION,
-                index,
-            },
-        );
-        let leader = Leader::draw(&mut rng, &def.leaders, 0, &content.faction_tuning);
-        out.push(Faction {
-            id: id.clone(),
-            name: def.name.clone(),
-            region: u16::try_from(r).unwrap_or(u16::MAX),
-            hub: galaxy.regions[r].capital,
-            beliefs: Beliefs::new(galaxy.worlds.len()),
-            treasury: content.faction_tuning.treasury.start,
-            drives: def.drives.all(),
-            principle: i32::try_from(def.principle).unwrap_or(0),
-            affinity: Vec::new(),
-            grudges: Vec::new(),
-            betrayals: Vec::new(),
-            leader,
-            leader_defs: def.leaders.clone(),
-            pacts: Vec::new(),
-            peak_worlds: 0,
-            unpaid: false,
-            rng,
-        });
+        out.push(new_faction((id, def), (galaxy, r), content, (seed, index)));
     }
     set_affinities(&mut out, content);
     out
+}
+
+/// Faction `id` on home region `r`, with its own random stream `index`.
+fn new_faction(
+    (id, def): (&String, &sim_data::factions::FactionDef),
+    (galaxy, r): (&Galaxy, usize),
+    content: &Content,
+    (seed, index): (u64, u64),
+) -> Faction {
+    let mut rng = RngStream::derive(
+        seed,
+        StreamKey {
+            subsystem: SUBSYSTEM_FACTION,
+            index,
+        },
+    );
+    let leader = Leader::draw(&mut rng, &def.leaders, 0, &content.faction_tuning);
+    Faction {
+        id: id.clone(),
+        name: def.name.clone(),
+        region: u16::try_from(r).unwrap_or(u16::MAX),
+        hub: galaxy.regions[r].capital,
+        beliefs: Beliefs::new(galaxy.worlds.len()),
+        treasury: content.faction_tuning.treasury.start,
+        drives: def.drives.all(),
+        principle: i32::try_from(def.principle).unwrap_or(0),
+        navy: def.navy,
+        affinity: Vec::new(),
+        grudges: Vec::new(),
+        betrayals: Vec::new(),
+        leader,
+        leader_defs: def.leaders.clone(),
+        pacts: Vec::new(),
+        peak_worlds: 0,
+        unpaid: false,
+        rng,
+    }
 }
 
 /// Fills each faction's affinity for the others (by index) from content.

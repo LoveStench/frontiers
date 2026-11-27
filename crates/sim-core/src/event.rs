@@ -213,6 +213,18 @@ pub enum EventKind {
         name: u16,
         desperate: bool,
     },
+    /// Faction `owner` launched a ship of fleet class `class`.
+    ShipCommissioned {
+        owner: u8,
+        class: u16,
+    },
+    /// Faction `owner` lost a ship of class `class` (`starved`: for want
+    /// of supply rather than in battle).
+    ShipLost {
+        owner: u8,
+        class: u16,
+        starved: bool,
+    },
 }
 
 impl EventKind {
@@ -320,7 +332,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 44..=49: faction events.
+    /// Codes 44..=51: faction and fleet events.
     fn faction_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         let pair = |a: u8, b: u8| u64::from(a) << 8 | u64::from(b);
@@ -340,6 +352,12 @@ impl EventKind {
                 u64::from(faction) << 1 | u64::from(desperate),
                 u64::from(archetype) << 16 | u64::from(name),
             ),
+            E::ShipCommissioned { owner, class } => (50, owner.into(), class.into()),
+            E::ShipLost {
+                owner,
+                class,
+                starved,
+            } => (51, u64::from(owner) << 1 | u64::from(starved), class.into()),
             _ => return None,
         })
     }

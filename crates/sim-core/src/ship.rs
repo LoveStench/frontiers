@@ -157,6 +157,18 @@ impl Ship {
         }
     }
 
+    /// Gives this ship its own random stream `stream` within `seed` (for a
+    /// ship copied from a prototype, so copies do not share their rolls).
+    pub fn reseed(&mut self, seed: u64, stream: u64) {
+        self.rng = RngStream::derive(
+            seed,
+            StreamKey {
+                subsystem: SUBSYSTEM_SHIP,
+                index: stream,
+            },
+        );
+    }
+
     #[must_use]
     pub fn layout(&self) -> &Arc<Layout> {
         &self.layout

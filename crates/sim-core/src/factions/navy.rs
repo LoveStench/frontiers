@@ -1,0 +1,106 @@
+//! The navy step (DESIGN.md §7b fleets): on its decision day each faction
+//! may lay down a ship at its shipyard, and stations its fleets, both
+//! decided in `sim_ai::navy` from its own records and beliefs.
+
+use sim_ai::navy::{self, NavyOutlook};
+
+use super::Faction;
+use super::politics::{Records, World};
+use crate::fleets::Military;
+
+/// Each faction whose decision day it is orders ships and stations fleets.
+pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
+    let every = w.tuning.decide_every_days.max(1);
+    for f in 0..factions.len() {
+        if w.today % every != u32::try_from(f).unwrap_or(0) % every {
+            continue;
+        }
+        let records = Records::of(factions, f, w);
+        let o = records.outlook(&factions[f], f, w);
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        if let Some(class) = navy::build_order(&navy_outlook(&factions[f], me, military, &o, w))
+            && let Some(world) = shipyard(&factions[f], me, w)
+        {
+            military.order(me, world, class);
+        }
+        station(
+            military,
+            me,
+            &navy::stations(&o, military.fleets_of(me).count()),
+        );
+    }
+}
+
+/// What faction `me` weighs about its navy.
+fn navy_outlook(
+    faction: &Faction,
+    me: u8,
+    military: &Military,
+    o: &sim_ai::faction::Outlook,
+    w: &World,
+) -> NavyOutlook {
+    let classes: Vec<(u32, u64)> = (0..military.classes.len())
+        .map(|i| {
+            let class = u16::try_from(i).unwrap_or(0);
+            (
+                military.classes[i].strength,
+                military.base_cost(class, w.economy.bases()),
+            )
+        })
+        .collect();
+    let on_order: Vec<u16> = military
+        .yards
+        .iter()
+        .filter(|y| y.owner == me)
+        .map(|y| y.class)
+        .collect();
+    let ships: usize =
+        military.fleets_of(me).map(|f| f.ships.len()).sum::<usize>() + on_order.len();
+    let t = &military.tuning;
+    let cap = usize::try_from(t.fleets_max * t.ships_max).unwrap_or(0);
+    NavyOutlook {
+        navy: faction.navy,
+        strength: military.strength_of(me),
+        building: on_order
+            .iter()
+            .map(|&c| military.classes[usize::from(c)].strength)
+            .sum(),
+        held: u32::try_from(o.held.iter().filter(|&&h| h).count()).unwrap_or(0),
+        threat: 0,
+        treasury: faction.treasury,
+        reserve: o.reserve,
+        classes,
+        room: u32::try_from(cap.saturating_sub(ships)).unwrap_or(0),
+    }
+}
+
+/// Faction `me`'s shipyard: its most populous world in its hub system, or
+/// anywhere if it holds none there.
+fn shipyard(faction: &Faction, me: u8, w: &World) -> Option<u16> {
+    let systems = w.economy.world_systems();
+    let held = |x: usize| w.control[x] == me;
+    let people = |x: usize| w.economy.worlds[x].people;
+    let in_hub = (0..w.control.len())
+        .filter(|&x| held(x) && systems[x] == faction.hub)
+        .max_by_key(|&x| people(x));
+    in_hub
+        .or_else(|| {
+            (0..w.control.len())
+                .filter(|&x| held(x))
+                .max_by_key(|&x| people(x))
+        })
+        .and_then(|x| u16::try_from(x).ok())
+}
+
+/// Gives faction `me`'s fleets (strongest first) their stations.
+fn station(military: &mut Military, me: u8, stations: &[u16]) {
+    let classes = military.classes.clone();
+    let mut mine: Vec<(u32, usize)> = (0..military.fleets.len())
+        .filter(|&i| military.fleets[i].owner == me)
+        .map(|i| (military.fleets[i].strength(&classes), i))
+        .collect();
+    mine.sort_unstable_by_key(|&(s, i)| (std::cmp::Reverse(s), i));
+    for ((_, i), &system) in mine.iter().zip(stations) {
+        military.fleets[*i].station = system;
+    }
+}
