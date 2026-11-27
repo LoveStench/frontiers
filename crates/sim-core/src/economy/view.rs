@@ -30,7 +30,7 @@ pub struct TraderView {
     pub progress: u16,
     /// Where its route ends (its current system while docked).
     pub dest: u16,
-    pub cargo: Option<CargoView>,
+    pub hold: Vec<CargoView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +61,7 @@ impl EconomyView {
         let traders: Vec<TraderView> = e.traders.iter().map(|t| trader_view(e, t, hour)).collect();
         let traders_idle = traders
             .iter()
-            .filter(|t| t.from == t.to && t.cargo.is_none())
+            .filter(|t| t.from == t.to && t.hold.is_empty())
             .count();
         Self {
             day: e.day,
@@ -114,7 +114,7 @@ fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
             (*from, *to, progress, rest.last().copied().unwrap_or(*to))
         }
     };
-    let cargo = t.cargo.map(|c| CargoView {
+    let hold = t.hold.iter().map(|c| CargoView {
         good: c.good,
         qty: c.qty,
         paid: c.paid,
@@ -127,7 +127,7 @@ fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
         to,
         progress,
         dest,
-        cargo,
+        hold: hold.collect(),
     }
 }
 

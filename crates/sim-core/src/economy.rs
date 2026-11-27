@@ -112,7 +112,7 @@ impl Economy {
             let mut t = Trader {
                 bulk: rng.below(100) < u64::from(self.trading.bulk_pct),
                 place: Place::Docked { system, until },
-                cargo: None,
+                hold: Vec::new(),
                 credits: u64::from(self.trading.start_credits),
                 memory: Vec::new(),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
@@ -183,12 +183,18 @@ impl Economy {
         };
     }
 
-    /// Sells the cargo at its destination world if it is here and buying,
-    /// otherwise at the best-paying world here that buys it.
+    /// Sells every lot here that some world buys; lots nobody here buys
+    /// stay in the hold.
     fn sell(&mut self, i: usize, system: u16) {
-        let Some(c) = self.traders[i].cargo else {
-            return;
-        };
+        let lots = self.traders[i].hold.clone();
+        for c in lots {
+            self.sell_lot(i, system, c);
+        }
+    }
+
+    /// Sells lot `c` at its destination world if it is here and buying,
+    /// otherwise at the best-paying world here that buys it.
+    fn sell_lot(&mut self, i: usize, system: u16, c: Cargo) {
         let g = usize::from(c.good);
         let here = &self.system_worlds[usize::from(system)];
         let buys = |w: &u16| self.worlds[usize::from(*w)].target(g) > 0;
@@ -213,7 +219,7 @@ impl Economy {
         world.stock[g] += qty;
         world.reprice(g, &self.bases, &self.market);
         self.traders[i].credits += earned;
-        self.traders[i].cargo = None;
+        self.traders[i].unload(c.good, c.qty);
         self.stats.traded_today += qty;
     }
 
@@ -248,7 +254,7 @@ impl Economy {
                 sell_at,
                 system: to,
             } => {
-                if let Some(c) = &mut self.traders[i].cargo {
+                for c in &mut self.traders[i].hold {
                     c.sell_at = sell_at;
                 }
                 Some(to)
@@ -278,12 +284,7 @@ impl Economy {
         world.reprice(g, &self.bases, &self.market);
         let t = &mut self.traders[i];
         t.credits -= cost;
-        t.cargo = Some(Cargo {
-            good,
-            qty: u32::try_from(qty).unwrap_or(u32::MAX),
-            paid: u32::try_from(cost / qty).unwrap_or(u32::MAX),
-            sell_at,
-        });
+        t.load(good, u32::try_from(qty).unwrap_or(u32::MAX), cost, sell_at);
     }
 
     /// Sets off along the route to `dest`, or waits a dock period.

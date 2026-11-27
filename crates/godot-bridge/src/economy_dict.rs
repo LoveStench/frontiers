@@ -56,14 +56,15 @@ fn market(m: &MarketView) -> VarDictionary {
 }
 
 fn trader(t: &TraderView) -> VarDictionary {
-    let cargo = t.cargo.map_or_else(VarDictionary::new, |c| cargo(&c));
+    // The god view shows the first lot; NPC traders carry one at a time.
+    let first = t.hold.first().map_or_else(VarDictionary::new, cargo);
     vdict! {
         "bulk" => t.bulk,
         "from" => i64::from(t.from),
         "to" => i64::from(t.to),
         "progress" => i64::from(t.progress),
         "dest" => i64::from(t.dest),
-        "cargo" => &cargo.to_variant(),
+        "cargo" => &first.to_variant(),
     }
 }
 

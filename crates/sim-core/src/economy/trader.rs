@@ -113,7 +113,9 @@ pub struct Trader {
     /// A bulk freighter: carries only common goods, in a bigger hold.
     pub bulk: bool,
     pub place: Place,
-    pub cargo: Option<Cargo>,
+    /// Lots carried, at most one per good; their units never exceed the
+    /// hold's capacity.
+    pub hold: Vec<Cargo>,
     pub credits: u64,
     pub memory: Vec<Sighting>,
     pub rng: RngStream,
@@ -175,10 +177,51 @@ impl Trader {
         }
     }
 
+    /// Units in the hold, all goods together.
+    #[must_use]
+    pub fn held(&self) -> u32 {
+        self.hold.iter().map(|c| c.qty).sum()
+    }
+
+    /// Adds `qty` units of `good` bought for `cost` credits in all, merging
+    /// with a lot of the same good (paid becomes the average per unit).
+    pub fn load(&mut self, good: u8, qty: u32, cost: u64, sell_at: u16) {
+        if qty == 0 {
+            return;
+        }
+        match self.hold.iter_mut().find(|c| c.good == good) {
+            Some(c) => {
+                let total = u64::from(c.paid) * u64::from(c.qty) + cost;
+                c.qty += qty;
+                c.paid = u32::try_from(total / u64::from(c.qty)).unwrap_or(u32::MAX);
+                c.sell_at = sell_at;
+            }
+            None => self.hold.push(Cargo {
+                good,
+                qty,
+                paid: u32::try_from(cost / u64::from(qty)).unwrap_or(u32::MAX),
+                sell_at,
+            }),
+        }
+    }
+
+    /// Takes up to `qty` units of `good` out of the hold; returns how many.
+    pub fn unload(&mut self, good: u8, qty: u32) -> u32 {
+        let Some(i) = self.hold.iter().position(|c| c.good == good) else {
+            return 0;
+        };
+        let taken = qty.min(self.hold[i].qty);
+        self.hold[i].qty -= taken;
+        if self.hold[i].qty == 0 {
+            self.hold.remove(i);
+        }
+        taken
+    }
+
     /// Decides the next run from the local markets and memory only.
     pub fn plan(&mut self, o: &Outlook) -> Plan {
         let explore = self.rng.below(100) < u64::from(o.tuning.explore_pct);
-        let best = match self.cargo {
+        let best = match self.hold.first().copied() {
             Some(c) => self.best_sale(&self.views(o, 1 << c.good), c),
             None if explore => None,
             None => self
@@ -383,7 +426,7 @@ impl Trader {
                 h.write_u64(rest.len() as u64);
             }
         }
-        if let Some(c) = self.cargo {
+        for c in &self.hold {
             h.write_u64(u64::from(c.good) << 48 | u64::from(c.qty) << 16 | u64::from(c.sell_at));
             h.write_u64(u64::from(c.paid));
         }
