@@ -55,7 +55,10 @@ impl Beliefs {
             Some(old) => Some(old.short),
             None => None,
         };
-        *slot = Some(s.clone());
+        match slot {
+            Some(old) => old.copy_from(s),
+            None => *slot = Some(s.clone()),
+        }
         if let Some(before) = before {
             self.hear_changes(s, before, today);
         }

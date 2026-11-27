@@ -10,14 +10,21 @@ fn sim() -> Sim {
 }
 
 #[test]
-fn factions_view_at_start_lists_the_majors_knowing_nothing() {
-    let v = FactionsView::of(&sim());
+fn factions_view_at_start_lists_the_majors_knowing_only_their_home_region() {
+    let s = sim();
+    let v = FactionsView::of(&s);
     assert_eq!(v.factions.len(), 3);
-    assert!(
-        v.factions
-            .iter()
-            .all(|f| f.worlds.iter().all(Option::is_none))
-    );
+    for (f, view) in v.factions.iter().enumerate() {
+        let home = Some(s.factions()[f].region);
+        let known: Vec<usize> = (0..view.worlds.len())
+            .filter(|&w| view.worlds[w].is_some())
+            .collect();
+        assert!(!known.is_empty());
+        for w in known {
+            let system = s.galaxy().worlds[w].system;
+            assert_eq!(s.galaxy().systems[usize::from(system)].region, home);
+        }
+    }
 }
 
 #[test]
@@ -26,6 +33,34 @@ fn factions_view_chronicle_starts_with_the_galaxy() {
     assert_eq!(
         v.chronicle.first().map(|e| e.kind),
         Some("galaxy_generated")
+    );
+}
+
+#[test]
+fn factions_view_shows_each_factions_state_and_the_map() {
+    let s = sim();
+    let v = FactionsView::of(&s);
+    assert_eq!(v.control, s.control());
+    for (i, (view, f)) in v.factions.iter().zip(s.factions()).enumerate() {
+        let held = s.control().iter().filter(|&&c| usize::from(c) == i).count();
+        assert_eq!(view.held as usize, held);
+        assert_eq!(view.treasury, f.treasury);
+        assert!(view.leader.contains(", "));
+        assert_eq!(view.influence.len(), s.galaxy().worlds.len());
+    }
+}
+
+#[test]
+fn factions_view_chronicle_names_faction_events() {
+    let mut s = sim();
+    s.step_hours(3 * HOURS_PER_YEAR);
+    let v = FactionsView::of(&s);
+    let kinds: Vec<&str> = v.chronicle.iter().map(|e| e.kind).collect();
+    assert!(
+        kinds
+            .iter()
+            .any(|k| *k == "world_changed_hands" || k.starts_with("pact_")),
+        "{kinds:?}"
     );
 }
 

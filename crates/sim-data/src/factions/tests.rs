@@ -83,3 +83,71 @@ fn history_zero_famine_days_is_error() {
             .any(|m| m.contains("famine_after_days must be above 0"))
     );
 }
+
+#[test]
+fn factions_real_file_has_leaders_and_affinity() {
+    let mut errors = Errors::default();
+    let f = parse_factions(FACTIONS_FILE, FACTIONS, &mut errors);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert!(f.values().all(|d| !d.leaders.is_empty()));
+    assert_eq!(f["federation"].affinity.get("cromdar"), Some(&-60));
+}
+
+#[test]
+fn factions_drive_out_of_range_is_error() {
+    let text = FACTIONS.replace("expand = 35,", "expand = 135,");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(messages(errors).iter().any(|m| m.contains("run 0-100")));
+}
+
+#[test]
+fn factions_affinity_for_unknown_faction_is_error() {
+    let text = FACTIONS.replace("merchants = 40,", "crabs = 40,");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("affinity for unknown faction `crabs`"))
+    );
+}
+
+#[test]
+fn factions_affinity_out_of_range_is_error() {
+    let text = FACTIONS.replace("cromdar = -60", "cromdar = -160");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("runs -100 to 100"))
+    );
+}
+
+#[test]
+fn factions_leader_without_names_is_error() {
+    let text = FACTIONS.replace(
+        "names = [\"Sigrun Kald\", \"Eskil Thaw\", \"Ylva Rimeholt\"]",
+        "names = []",
+    );
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("leader `Careful broker` needs names"))
+    );
+}
+
+#[test]
+fn factions_leader_tilt_too_big_is_error() {
+    let text = FACTIONS.replace("tilt = { pact = 15, expand = -10 }", "tilt = { pact = 60 }");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("tilt is beyond"))
+    );
+}

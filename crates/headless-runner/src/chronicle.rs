@@ -24,6 +24,7 @@ pub fn chronicle(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
     print_headlines(&sim);
     print_decades(&sim.history().decades);
     print_beliefs(&sim);
+    print_factions(&sim);
     let bytes = save::encode(&sim, build).map_err(|e| e.to_string())?.len();
     println!(
         "\nsave   {} KB ({} of {} events held in full detail)",
@@ -70,8 +71,50 @@ fn headline(e: &Event, sim: &Sim) -> String {
                 place(sim, world)
             )
         }
-        ref other => format!("{other:?}"),
+        ref other => faction_headline(other, sim).unwrap_or_else(|| format!("{other:?}")),
     }
+}
+
+/// Headlines about factions, in words.
+fn faction_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "independence".to_owned(), |x| x.name.clone())
+    };
+    Some(match *kind {
+        EventKind::WorldChangedHands { world, from, to } => {
+            format!(
+                "{} passes from {} to {}.",
+                place(sim, world),
+                name(from),
+                name(to)
+            )
+        }
+        EventKind::PactSigned { a, b } => format!("{} and {} sign a pact.", name(a), name(b)),
+        EventKind::PactLapsed { a, b } => {
+            format!("The pact between {} and {} lapses.", name(a), name(b))
+        }
+        EventKind::PactBroken { by, with } => {
+            format!("{} breaks its pact with {}.", name(by), name(with))
+        }
+        EventKind::LeaderSucceeded {
+            faction,
+            archetype,
+            name: n,
+            desperate,
+        } => {
+            let f = sim.factions().get(usize::from(faction))?;
+            let who = f
+                .leader_defs
+                .get(usize::from(archetype))
+                .and_then(|d| Some(format!("{}, {}", d.names.get(usize::from(n))?, d.archetype)))
+                .unwrap_or_default();
+            let how = if desperate { " in desperate times" } else { "" };
+            format!("{} has a new leader{how}: {who}.", f.name)
+        }
+        _ => return None,
+    })
 }
 
 /// "Elsk Prime (Elsk Verge)".
@@ -110,8 +153,52 @@ fn kind_name(code: u64) -> String {
         41 => "shortages ended".into(),
         42 => "famines began".into(),
         43 => "famines ended".into(),
+        44 => "worlds changed hands".into(),
+        45 => "pacts signed".into(),
+        46 => "pacts renewed".into(),
+        47 => "pacts lapsed".into(),
+        48 => "pacts broken".into(),
+        49 => "leaders succeeded".into(),
         other => format!("event {other}"),
     }
+}
+
+/// Each faction's worlds, treasury, leader and pacts now.
+fn print_factions(sim: &Sim) {
+    println!(
+        "
+Factions now"
+    );
+    let control = sim.control();
+    let independent = control
+        .iter()
+        .filter(|&&c| c == sim_core::factions::INDEPENDENT)
+        .count();
+    for (i, f) in sim.factions().iter().enumerate() {
+        let held = control.iter().filter(|&&c| usize::from(c) == i).count();
+        let pacts: Vec<&str> = f
+            .pacts
+            .iter()
+            .filter_map(|p| {
+                sim.factions()
+                    .get(usize::from(p.with))
+                    .map(|x| x.name.as_str())
+            })
+            .collect();
+        println!(
+            "  {}: {held} worlds (peak {}), {} credits, led by {}; pacts with {}",
+            f.name,
+            f.peak_worlds,
+            f.treasury,
+            f.leader.name(&f.leader_defs),
+            if pacts.is_empty() {
+                "no one".to_owned()
+            } else {
+                pacts.join(", ")
+            }
+        );
+    }
+    println!("  independent: {independent} of {} worlds", control.len());
 }
 
 fn print_beliefs(sim: &Sim) {

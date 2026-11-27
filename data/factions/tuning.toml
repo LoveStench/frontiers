@@ -1,0 +1,94 @@
+# How factions act (DESIGN.md §7b, §8). Stage 8b: influence, treasuries,
+# the shared actions, leaders and pacts. Money is in credits.
+
+# Days between a faction's decisions; each faction decides on its own day
+# of the cycle (staggered by faction).
+decide_every_days = 7
+# Most actions one decision may take (each must be affordable).
+actions_per_decision = 2
+
+[influence]
+# Each faction's influence on a world runs from 0 to `max`, and all
+# factions' together never exceed it (the rest is the world's own
+# independence). Gains come first out of independence, then evenly out of
+# rivals.
+max = 1000
+# A faction takes control of a world at this influence or more, and keeps
+# it while at `keep` or more and no one else reaches `control` (so a world
+# does not flip back and forth on small changes).
+control = 600
+keep = 500
+# Its home region's worlds start at this influence.
+home_start = 800
+# Each week a faction's influence fades by this much on worlds it does not
+# control, and drifts up by `settle_per_week` toward `settle_to` on worlds
+# it does (integration).
+fade_per_week = 10
+settle_to = 800
+settle_per_week = 5
+
+[treasury]
+start = 100000
+# Credits a day per million people on a controlled world, scaled by how
+# well the world's needs are met (economy `met_pct`).
+levy = 40
+# Upkeep per controlled world per day, plus this much per hour of travel
+# from the faction's hub: far-flung worlds cost more to run than they pay
+# (overextension), a compact heartland pays its way.
+upkeep = 10
+upkeep_per_hour = 1
+# While a faction cannot pay its upkeep, the held world that costs it most
+# for what it pays (never one in its hub system) loses this much influence
+# a week (unrest), so an overstretched realm sheds worlds back to
+# independence one at a time.
+unrest_per_week = 100
+
+[expand]
+# Influence one expand action adds to a world.
+gain = 120
+# Credits it costs, plus this much per hour from the nearest world the
+# faction controls; worlds beyond `reach_hours` are out of reach.
+cost = 15000
+cost_per_hour = 300
+reach_hours = 120
+# Pushing into a world another faction controls achieves only this % of
+# the gain (its officials and garrisons resist), and only `core_gain_pct`
+# in that faction's home region: borders shift, heartlands hold.
+contest_gain_pct = 50
+core_gain_pct = 20
+
+[consolidate]
+gain = 100
+cost = 8000
+
+[pacts]
+# Pact length, drawn in years.
+years = [5, 12]
+# Both sides must score a pact at least this (affinity plus shared
+# interests) to make or renew one.
+accept = 20
+# A faction breaks a pact only when what the pact stops it taking (an
+# expand score) beats what the pact is worth to it (its pact drive times
+# its pact score) plus its principle times this (less when desperate, down
+# to half). Principle 90 adds about 5,400, a large prize; 15 about 900.
+break_cost = 60
+# After a broken pact, the wronged side's affinity for the breaker falls by
+# this much times the number of pacts the breaker has broken with it (up to
+# 200), recovering one point a week: about a year after a first betrayal,
+# up to four after repeated ones.
+grudge = 60
+
+[leaders]
+# A leader rules this many years, drawn, then dies of age and is succeeded.
+lifespan_years = [12, 30]
+# Candidates for succession; the strongest is chosen unless the faction is
+# desperate, when any of them may be.
+candidates = 3
+
+[desperation]
+# A faction is desperate (0-100) when its treasury covers fewer than
+# `reserve_days` of upkeep, or it holds fewer worlds than it once did. It
+# keeps half that line back from spending unless already reckless.
+reserve_days = 60
+# Desperation at or above this lets a weak candidate succeed.
+reckless = 50

@@ -62,5 +62,8 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-27 | 6b | History sweep, final 6b (gap guard, hunger criteria), 100 seeds × 50 years (unthrottled, serial planning) | 309 s | ≤12 min for 100 × 100 years | OK (projected ~10.3 min) |
 | 2026-11-27 | 6b | Whole sim, final 6b, 20 years (throttled) | 19,793–19,991 hours/s | 18,980 hours/s | OK (about 4–5% headroom) |
 | 2026-11-27 | 6b | Galaxy generation with the gap guard, 100 seeds (unthrottled) | 4.6 ms mean, 24 ms worst | — | OK (mean tries 11.7) |
+| 2026-11-27 | 8b | Whole sim with factions acting (decisions, influence, pacts), 20 years (throttled; sightings reuse buffers, one reach table per decision) | 19,671–19,738 hours/s | 18,980 hours/s | OK (about 4% headroom; same as before 8b) |
+| 2026-11-27 | 8b | History sweep with faction criteria, 100 seeds × 50 years (unthrottled, serial planning) | 337 s | ≤12 min for 100 × 100 years | OK (projected ~11.2 min; close) |
+| 2026-11-27 | 8b | Factions tab at fast-forward with the new summary and world lines (debug extension) | 2.2 ms mean, 3.0 ms p95, 13.2 ms worst | 16.6 ms (p95) | OK |
 | 2026-11-27 | 8a | Factions tab at fast-forward, map zooming every frame (debug extension) | 1.7 ms mean, 2.5 ms p95, 12.9 ms worst | 16.6 ms (p95) | OK (refreshes at most 4 times a second) |
 | 2026-11-27 | 8a | Market screen docked at fast-forward (debug extension), after limiting economy refreshes to 10 a second and skipping hidden views | 0.4 ms mean, 0.4 ms p95, 15.3 ms worst | 16.6 ms (p95) | OK (each economy refresh costs ~9 ms in the debug extension) |

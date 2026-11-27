@@ -128,16 +128,25 @@ fn hub_worlds(s: &Sim, f: usize) -> Vec<usize> {
 }
 
 #[test]
-fn sim_with_no_ships_factions_know_only_their_hub_system() {
+fn sim_with_no_ships_factions_know_only_home_regions() {
     let mut s = sim(1);
     s.economy.traders.clear();
     s.economy.player = None;
     s.step_hours(30 * HOURS_PER_DAY);
+    // With no ships, news comes only from a faction's own home region
+    // (seen at the start), its hub, and partners sharing theirs.
+    let homes: Vec<Option<u16>> = s.factions.iter().map(|f| Some(f.region)).collect();
     for f in 0..s.factions.len() {
-        let known: Vec<usize> = (0..s.galaxy.worlds.len())
-            .filter(|&w| s.factions[f].beliefs.worlds[w].is_some())
-            .collect();
-        assert_eq!(known, hub_worlds(&s, f), "faction {f}");
+        for w in (0..s.galaxy.worlds.len()).filter(|&w| s.factions[f].beliefs.worlds[w].is_some()) {
+            let system = s.galaxy.worlds[w].system;
+            let region = s.galaxy.systems[usize::from(system)].region;
+            assert!(homes.contains(&region), "faction {f} knows world {w}");
+        }
+        assert!(
+            hub_worlds(&s, f)
+                .iter()
+                .all(|&w| s.factions[f].beliefs.worlds[w].is_some())
+        );
     }
 }
 

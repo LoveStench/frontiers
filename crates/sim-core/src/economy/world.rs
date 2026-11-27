@@ -91,6 +91,9 @@ pub struct WorldEconomy {
     pub price: Vec<u32>,
     /// Goods this world needs (rather than merely wants), as a bitset.
     pub needed: u32,
+    /// Each faction's influence here, by faction index (set and changed by
+    /// the factions; public: anyone visiting sees it).
+    pub influence: Vec<u16>,
 }
 
 impl WorldEconomy {
@@ -116,6 +119,7 @@ impl WorldEconomy {
             use_per_day: Vec::new(),
             price: Vec::new(),
             needed: 0,
+            influence: Vec::new(),
         };
         w.refresh(rates, m);
         w
@@ -244,6 +248,9 @@ impl WorldEconomy {
         }
         for p in &self.last_week {
             h.write_u64(u64::from(*p));
+        }
+        for i in &self.influence {
+            h.write_u64(u64::from(*i));
         }
     }
 }

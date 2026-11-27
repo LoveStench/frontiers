@@ -60,6 +60,7 @@ After any change, run the checks that apply:
 - Data (if `data/` changed): `cargo run -p headless-runner -- lint`. A change to ship content or tuning also changes the golden ship hash; update it deliberately and say why in the commit.
 - Determinism and parity: the golden-hash tests (`crates/sim-core/tests/golden_*.rs`, part of `cargo test`) must pass on every build. The parity tests (`crates/sim-core/tests/combat_parity.rs`) are ignored in debug builds; run `cargo test -p sim-core --release --test combat_parity` whenever ship, combat or LOD code or content changes.
 - Performance: run the probes if a change touches drawing, scenes or the per-tick sim cost.
+- UI screenshots (every test run where `godot/`, the bridge or anything the UI shows changed): run the screenshot suite and **look at every image** in `out/screenshots/` (start and after years of fast-forward, trade screens and each dev tab) for clipping, overflow, overlap, unreadable or contradictory text and anything else broken, before reporting the task done. Each shot also fails if the trade screen needs more than 1280x720.
 A task is not done until all of these pass.
 
 ## Testing
@@ -79,7 +80,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
 - Export and smoke-test (Windows; needs the 4.7.2 export templates installed): `& $env:GODOT_BIN --headless --path godot --export-release Windows ../build/windows/Frontiers.exe`, then `bash tools/smoke-export.sh build/windows/Frontiers.exe`. Builds go to `build/` (gitignored).
 - Headless runner (flags are defined in `crates/headless-runner/src/args.rs`; keep these lines current):
   - One run: `cargo run -p headless-runner --release -- run [--seed <string> | --seed-number <n>] [--years <n>]` prints the seed string, event count and state hash.
-  - Chronicle: `cargo run -p headless-runner --release -- chronicle [--seed <string> | --seed-number <n>] [--years <n>]` prints the headline history, per-decade counts, what each faction believes, and the save size.
+  - Chronicle: `cargo run -p headless-runner --release -- chronicle [--seed <string> | --seed-number <n>] [--years <n>]` prints the headline history, per-decade counts, what each faction believes, each faction's worlds, treasury, leader and pacts, and the save size.
   - Benchmark: `cargo run -p headless-runner --release -- bench --years 20` prints `PERF` lines; judge it under the throttled profile: `.\tools\throttle.ps1 target\release\headless-runner.exe bench --years 20` (see `docs/performance.md`).
   - Ship benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-ship --seconds 600`.
   - Combat benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-combat --fights 50`.
@@ -90,6 +91,7 @@ The user works on two PCs with different user folders; Godot is in the home fold
   - History sweep: `cargo run -p headless-runner --release -- sweep [--seeds 100] [--years 50]` runs seeds on every core, checks the economy criteria and writes `out/sweep_years.csv` and `out/sweep_seeds.csv`; then `python tools/analyse_sweep.py` writes `out/sweep_report.html` (dev-only; needs `pip install duckdb`).
   - Hunger diagnosis: `cargo run -p headless-runner --release -- hunger [--seeds 100] [--years 50]` writes `out/hunger_worlds.csv` (per world: days hungry, staples short, deliveries against need, traders with a fresh sighting, hours to the nearest makers) and prints a summary.
   - Economy benchmark: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-economy --days 365` times the hourly trader step and the daily world step.
+- UI screenshots (window opens), from `godot/` with `$env:GODOT_BIN` set: `.\addons\gdUnit4\runtest.cmd -a res://tests/screenshots`, then open the PNGs in `out/screenshots/`.
 - Godot perf probes (window opens; leave the PC alone), from `godot/` with `$env:GODOT_BIN` set: `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf`, then read the `PERF` lines.
 - Godot unit tests (headless, from `godot/`): `.\addons\gdUnit4\runtest.cmd -a res://tests/unit --ignoreHeadlessMode --headless`; e2e and perf open a window (leave the PC alone during perf probes and read the `PERF` lines). The runner prints `Remote Debugger: Unable to connect...` errors at startup; these are expected, so judge the run by the summary.
 - When a gdUnit4 test fails, it skips the rest of that file; rerun after fixing and check per-file counts.
@@ -118,4 +120,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 54). Build order approved (`docs/build-order.md`). Stages 0-7, 8a and 6b merged (tags `stage-00` to `stage-07`, `stage-08a`, `stage-06b`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8b (factions core). Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 55). Build order approved (`docs/build-order.md`). Stages 0-7, 6b, 8a and 8b merged (tags `stage-00` to `stage-07`, `stage-06b`, `stage-08a`, `stage-08b`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8c (fleets and war). Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

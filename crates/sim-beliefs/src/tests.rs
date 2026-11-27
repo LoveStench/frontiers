@@ -18,3 +18,43 @@ fn sim_beliefs_depends_only_on_serde_and_data() {
         .collect();
     assert_eq!(deps, ["serde", "sim-data"]);
 }
+
+mod remember_reuse {
+    use crate::observe::{LocalMarket, Sighting, remember};
+
+    fn market(world: u16) -> LocalMarket<'static> {
+        LocalMarket {
+            world,
+            prices: &[1],
+            target: &[1],
+            stock: &[1],
+            use_per_day: &[0],
+            needed: 0,
+            people: 1,
+            short: 0,
+            met_pct: 100,
+            influence: &[5],
+        }
+    }
+
+    #[test]
+    fn remember_a_new_world_in_a_full_memory_pushes_out_the_oldest() {
+        let mut memory: Vec<Sighting> = Vec::new();
+        remember(&mut memory, 0, 1, &[market(1)], 2);
+        remember(&mut memory, 0, 2, &[market(2)], 2);
+        remember(&mut memory, 0, 3, &[market(3)], 2);
+        let worlds: Vec<u16> = memory.iter().map(|s| s.world).collect();
+        assert_eq!(worlds, vec![2, 3]);
+        assert_eq!(memory[1].influence, vec![5]);
+    }
+
+    #[test]
+    fn copy_from_makes_an_equal_sighting() {
+        let mut a: Vec<Sighting> = Vec::new();
+        remember(&mut a, 0, 1, &[market(1)], 4);
+        let mut b: Vec<Sighting> = Vec::new();
+        remember(&mut b, 4, 9, &[market(7)], 4);
+        b[0].copy_from(&a[0]);
+        assert_eq!(b[0], a[0]);
+    }
+}

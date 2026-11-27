@@ -12,6 +12,7 @@ const GOODS: &str = include_str!("../../../../data/economy/goods.toml");
 const INDUSTRIES: &str = include_str!("../../../../data/economy/industries.toml");
 const ECONOMY: &str = include_str!("../../../../data/economy/economy.toml");
 const FACTIONS: &str = include_str!("../../../../data/factions/factions.toml");
+const FACTION_TUNING: &str = include_str!("../../../../data/factions/tuning.toml");
 const HISTORY: &str = include_str!("../../../../data/history/history.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
@@ -28,6 +29,7 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("economy/industries.toml", INDUSTRIES.to_owned()),
         ("economy/economy.toml", ECONOMY.to_owned()),
         ("factions/factions.toml", FACTIONS.to_owned()),
+        ("factions/tuning.toml", FACTION_TUNING.to_owned()),
         ("history/history.toml", HISTORY.to_owned()),
     ]
 }
@@ -226,7 +228,20 @@ fn content_missing_factions_file_is_error() {
     assert!(
         messages(load(&files))
             .iter()
-            .any(|m| m.contains("factions are required"))
+            .any(|m| m.contains("factions/factions.toml: missing"))
+    );
+}
+
+#[test]
+fn content_missing_faction_tuning_file_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "factions/tuning.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("factions/tuning.toml: missing"))
     );
 }
 
@@ -239,6 +254,6 @@ fn content_missing_history_file_is_error() {
     assert!(
         messages(load(&files))
             .iter()
-            .any(|m| m.contains("history tuning is required"))
+            .any(|m| m.contains("history/history.toml: missing"))
     );
 }

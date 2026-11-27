@@ -1,15 +1,31 @@
-//! Factions (DESIGN.md §7, §7b). Stage 8a: the majors as belief holders
-//! with a hub. Ships that dock at a hub hand over the sightings they carry,
+//! Factions (DESIGN.md §7, §7b, §8). The majors hold beliefs and have a
+//! hub (8a): ships that dock at a hub hand over the sightings they carry,
 //! and the news is then known faction-wide (§5c); a faction also watches
-//! the markets of its own hub system each day. Decisions come in 8b.
+//! the markets of its own hub system each day. From 8b each also has a
+//! treasury, a leader, pacts and influence over worlds, and decides weekly
+//! from its beliefs (`day`, `politics`, decisions in `sim_ai::faction`).
 
 use serde::{Deserialize, Serialize};
 use sim_beliefs::belief::Beliefs;
 use sim_beliefs::observe::{LocalMarket, Sighting, remember};
+use sim_beliefs::rng::{RngStream, StreamKey};
 use sim_data::Content;
+use sim_data::factions::LeaderDef;
 
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
+
+pub use day::daily;
+pub use leader::Leader;
+pub use realm::{INDEPENDENT, claim_homes, controller, cores};
+
+mod day;
+mod leader;
+mod politics;
+mod realm;
+
+/// RNG subsystem tag for factions (never reuse or renumber).
+const SUBSYSTEM_FACTION: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Faction {
@@ -20,13 +36,39 @@ pub struct Faction {
     /// The system its news hub is in (its home region's capital).
     pub hub: u16,
     pub beliefs: Beliefs,
+    pub treasury: u64,
+    /// Its drives (expand, consolidate, pact) before its leader's tilt.
+    pub drives: [i32; 3],
+    pub principle: i32,
+    /// How it feels about each faction, by index (its own entry 0).
+    pub affinity: Vec<i32>,
+    /// Grudges against each faction (taken off affinity), fading weekly.
+    pub grudges: Vec<i32>,
+    /// Pacts each faction has broken with it (each betrayal bites harder).
+    pub betrayals: Vec<u32>,
+    pub leader: Leader,
+    /// The archetypes its leaders are drawn from.
+    pub leader_defs: Vec<LeaderDef>,
+    pub pacts: Vec<PactState>,
+    /// The most worlds it has held at once.
+    pub peak_worlds: u32,
+    /// Whether it could not pay all of yesterday's upkeep (unrest).
+    pub unpaid: bool,
+    pub rng: RngStream,
+}
+
+/// A pact as both partners record it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PactState {
+    pub with: u8,
+    pub until_day: u32,
 }
 
 /// Places each faction in `content` on the next unused region of its home
 /// role (factions in id order, regions in index order). A faction with no
 /// such region left is not placed.
 #[must_use]
-pub fn place(galaxy: &Galaxy, content: &Content) -> Vec<Faction> {
+pub fn place(galaxy: &Galaxy, content: &Content, seed: u64) -> Vec<Faction> {
     let mut used = vec![false; galaxy.regions.len()];
     let mut out = Vec::new();
     for (id, def) in &content.factions {
@@ -36,15 +78,51 @@ pub fn place(galaxy: &Galaxy, content: &Content) -> Vec<Faction> {
             continue;
         };
         used[r] = true;
+        let index = out.len() as u64;
+        let mut rng = RngStream::derive(
+            seed,
+            StreamKey {
+                subsystem: SUBSYSTEM_FACTION,
+                index,
+            },
+        );
+        let leader = Leader::draw(&mut rng, &def.leaders, 0, &content.faction_tuning);
         out.push(Faction {
             id: id.clone(),
             name: def.name.clone(),
             region: u16::try_from(r).unwrap_or(u16::MAX),
             hub: galaxy.regions[r].capital,
             beliefs: Beliefs::new(galaxy.worlds.len()),
+            treasury: content.faction_tuning.treasury.start,
+            drives: def.drives.all(),
+            principle: i32::try_from(def.principle).unwrap_or(0),
+            affinity: Vec::new(),
+            grudges: Vec::new(),
+            betrayals: Vec::new(),
+            leader,
+            leader_defs: def.leaders.clone(),
+            pacts: Vec::new(),
+            peak_worlds: 0,
+            unpaid: false,
+            rng,
         });
     }
+    set_affinities(&mut out, content);
     out
+}
+
+/// Fills each faction's affinity for the others (by index) from content.
+fn set_affinities(factions: &mut [Faction], content: &Content) {
+    let ids: Vec<String> = factions.iter().map(|f| f.id.clone()).collect();
+    for f in factions.iter_mut() {
+        let def = &content.factions[&f.id];
+        f.affinity = ids
+            .iter()
+            .map(|other| def.affinity.get(other).copied().unwrap_or(0))
+            .collect();
+        f.grudges = vec![0; ids.len()];
+        f.betrayals = vec![0; ids.len()];
+    }
 }
 
 /// A ship docked at `system` carrying `memory`: every faction whose hub is
@@ -55,14 +133,35 @@ pub fn deliver(factions: &mut [Faction], system: u16, memory: &[Sighting], today
     }
 }
 
-/// A faction sees its own hub system's markets for itself every day.
-pub fn watch_hub(faction: &mut Faction, local: &[LocalMarket], today: u32) {
+/// A faction sees the markets of `system` for itself (its hub every day;
+/// its home region's systems at the start).
+pub fn watch(faction: &mut Faction, system: u16, local: &[LocalMarket], today: u32) {
     let mut seen = Vec::with_capacity(local.len());
-    remember(&mut seen, faction.hub, today, local, u32::MAX);
+    remember(&mut seen, system, today, local, u32::MAX);
     faction.beliefs.learn_all(&seen, today);
 }
 
 impl Faction {
+    /// Its drives with its leader's tilt, each held to 0-100.
+    #[must_use]
+    pub fn effective_drives(&self) -> [i32; 3] {
+        let mut d = self.drives;
+        for (v, t) in d.iter_mut().zip(self.leader.tilt) {
+            *v = (*v + t).clamp(0, 100);
+        }
+        d
+    }
+
+    /// Its feeling for each faction, grudges taken off.
+    #[must_use]
+    pub fn feelings(&self) -> Vec<i32> {
+        self.affinity
+            .iter()
+            .zip(&self.grudges)
+            .map(|(a, g)| (a - g).clamp(-100, 100))
+            .collect()
+    }
+
     pub fn hash_into(&self, h: &mut StateHasher) {
         h.write_bytes(self.id.as_bytes());
         h.write_u64(u64::from(self.region) << 16 | u64::from(self.hub));
@@ -71,6 +170,16 @@ impl Faction {
             h.write_u64(u64::from(s.short));
         }
         h.write_u64(self.beliefs.heard.len() as u64);
+        h.write_u64(self.treasury);
+        h.write_u64(u64::from(self.peak_worlds) << 1 | u64::from(self.unpaid));
+        self.leader.hash_into(h);
+        for (g, b) in self.grudges.iter().zip(&self.betrayals) {
+            h.write_u64(u64::from(g.unsigned_abs()) << 32 | u64::from(*b));
+        }
+        for p in &self.pacts {
+            h.write_u64(u64::from(p.with) << 32 | u64::from(p.until_day));
+        }
+        self.rng.hash_into(h);
     }
 }
 

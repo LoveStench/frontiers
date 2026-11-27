@@ -1,7 +1,8 @@
 class_name FactionsDebugFormat
 extends RefCounted
 ## Text and colours for the dev-only Factions tab, from SimBridge's
-## factions_state, galaxy_state and economy_state. Wording only.
+## factions_state, galaxy_state and market_state. Wording only. Factions
+## are referred to by index; `names` lists their names in that order.
 
 ## News this old or older shows fully stale.
 const STALE_DAYS: int = 60
@@ -48,16 +49,49 @@ static func tints(faction: Dictionary, galaxy: Dictionary, today: int) -> Dictio
 	return out
 
 
-## "Federation of Sol: knows 120 of 209 worlds; 14 news items heard".
-static func summary(faction: Dictionary) -> String:
+## Faction names in index order, from factions_state.
+static func names(state: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for f: Dictionary in state.get("factions", []):
+		out.append(f.get("name", "?"))
+	return out
+
+
+## A faction by index, or "independence" for -1.
+static func side_name(index: int, names: Array[String]) -> String:
+	if index < 0 or index >= names.size():
+		return "independence"
+	return names[index]
+
+
+## Three lines: holdings, treasury and leader; pacts; what it knows.
+static func summary(faction: Dictionary, names: Array[String]) -> String:
 	var seen: PackedInt64Array = faction.get("seen_day", PackedInt64Array())
 	var known: int = 0
 	for d: int in seen:
 		if d >= 0:
 			known += 1
-	return (
-		"%s: knows %d of %d worlds; %d news items heard"
-		% [faction.get("name", "?"), known, seen.size(), faction.get("heard", []).size()]
+	var pacts: Array[String] = []
+	for p: Dictionary in faction.get("pacts", []):
+		pacts.append("%s (to year %d)" % [side_name(p["with"], names), p["until_day"] / 365])
+	return "\n".join(
+		[
+			(
+				"%s: holds %d worlds (peak %d); %s; led by %s"
+				% [
+					faction.get("name", "?"),
+					faction.get("held", 0),
+					faction.get("peak", 0),
+					TradeFormat.credits(faction.get("treasury", 0)),
+					faction.get("leader", "?"),
+				]
+			),
+			"Pacts: " + ("none" if pacts.is_empty() else ", ".join(pacts)),
+			(
+				"Knows %d of %d worlds; %d news items heard"
+				% [known, seen.size(), faction.get("heard", []).size()]
+			),
+		]
 	)
 
 
@@ -71,7 +105,8 @@ static func goods_in(bits: int, goods: Array) -> String:
 
 
 ## Belief next to truth for world `w` (`market`: its live market from
-## SimBridge.market_state): two lines.
+## SimBridge.market_state; `state`: factions_state, for who truly holds it
+## and everyone's influence there): two lines.
 static func world_lines(
 	w: int,
 	faction: Dictionary,
@@ -79,35 +114,53 @@ static func world_lines(
 	galaxy: Dictionary,
 	goods: Array,
 	today: int,
+	state: Dictionary,
 ) -> Array[String]:
+	var all: Array[String] = names(state)
 	var name: String = galaxy["worlds"][w].get("name", "?")
 	var truth: String = (
-		"  truth: %d k people; short of %s"
-		% [int(market.get("people", 0)) / 1000, goods_in(market.get("short", 0), goods)]
+		"  truth: %d k people; short of %s; held by %s; %s"
+		% [
+			int(market.get("people", 0)) / 1000,
+			goods_in(market.get("short", 0), goods),
+			side_name(state.get("control", PackedInt64Array())[w], all),
+			influence_line(w, state),
+		]
 	)
 	var seen: int = faction["seen_day"][w]
 	if seen < 0:
 		return [name + ": nothing known", truth]
 	return [
 		(
-			"%s: seen %d d ago; %d k people; short of %s"
+			"%s: seen %d d ago; %d k people; short of %s; held by %s"
 			% [
 				name,
 				today - seen,
 				int(faction["people"][w]) / 1000,
 				goods_in(faction["short"][w], goods),
+				side_name(faction["ruler"][w], all),
 			]
 		),
 		truth,
 	]
 
 
-## "Day 340: Elsk Prime runs short of Food."
-static func chronicle_line(entry: Dictionary, galaxy: Dictionary, goods: Array) -> String:
+## "influence 700 / 120 / 0" (each faction's, in index order).
+static func influence_line(w: int, state: Dictionary) -> String:
+	var parts: Array[String] = []
+	for f: Dictionary in state.get("factions", []):
+		parts.append(str(f.get("influence", PackedInt64Array())[w]))
+	return "influence " + " / ".join(parts)
+
+
+## "Year 1, day 5: Famine on Marmund II: people are dying of hunger and thirst."
+static func chronicle_line(entry: Dictionary, galaxy: Dictionary, names: Array[String]) -> String:
 	var day: String = "Year %d, day %d: " % [entry["day"] / 365, entry["day"] % 365]
 	var world: String = ""
 	if entry["world"] >= 0:
 		world = galaxy["worlds"][entry["world"]].get("name", "?")
+	var a: String = side_name(entry.get("a", -1), names)
+	var b: String = side_name(entry.get("b", -1), names)
 	match entry["kind"]:
 		"galaxy_generated":
 			return day + "The galaxy takes shape."
@@ -115,4 +168,15 @@ static func chronicle_line(entry: Dictionary, galaxy: Dictionary, goods: Array) 
 			return day + "Famine on %s: people are dying of hunger and thirst." % world
 		"famine_ended":
 			return day + "The famine on %s is over after %d days." % [world, entry["days"]]
+		"world_changed_hands":
+			return day + "%s passes from %s to %s." % [world, a, b]
+		"pact_signed":
+			return day + "%s and %s sign a pact." % [a, b]
+		"pact_lapsed":
+			return day + "The pact between %s and %s lapses." % [a, b]
+		"pact_broken":
+			return day + "%s breaks its pact with %s." % [a, b]
+		"leader_succeeded":
+			var how: String = " in desperate times" if entry.get("b", 0) == 1 else ""
+			return day + "%s has a new leader%s: %s." % [a, how, entry.get("note", "?")]
 	return day + str(entry["kind"])
