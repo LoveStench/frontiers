@@ -197,7 +197,8 @@ impl Host {
         Ok(Self::with_sim(sim, build, content))
     }
 
-    fn with_sim(sim: Sim, build: BuildId, content: Arc<Content>) -> Self {
+    fn with_sim(mut sim: Sim, build: BuildId, content: Arc<Content>) -> Self {
+        sim.set_parallel_planning(true);
         let checks = sim.galaxy().check(sim.config(), &content);
         Self {
             galaxy_checks: Arc::new(checks),

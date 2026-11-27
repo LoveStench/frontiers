@@ -158,6 +158,12 @@ impl Sim {
         result
     }
 
+    /// Makes the hour's trader plans on several threads (or not). Results
+    /// are identical either way; see `economy::planning`.
+    pub fn set_parallel_planning(&mut self, on: bool) {
+        self.economy.parallel = on;
+    }
+
     /// Carries out a trade order for the player's trader, at the current
     /// game hour (outside a bubble the clock rests on an hour boundary).
     pub fn apply_trade(&mut self, order: Order) -> Result<(), OrderError> {

@@ -368,7 +368,9 @@ fn commanded_trader_docks_on_arrival_without_selling_and_charts_it() {
 }
 
 /// Drives trader `i` (switched to commands) with the planner's own
-/// choices, as a player bot would.
+/// choices, as a player bot would, at the points in the hour where the
+/// planner acts: selling on arrival after the moves, choosing a plan with the
+/// other planners, and acting on it after theirs (it is the last NPC).
 struct Driver {
     i: usize,
     sell_at: u16,
@@ -377,19 +379,18 @@ struct Driver {
 }
 
 impl Driver {
-    fn act(&mut self, e: &mut Economy, hour: u64) {
+    /// After the moves: sells on arrival and chooses a plan if one is due.
+    fn before_plans(&mut self, e: &mut Economy, hour: u64) -> Option<(u16, Plan)> {
         let Place::Docked { system, .. } = e.traders[self.i].place else {
             self.docked = false;
-            return;
+            return None;
         };
         if !self.docked {
             self.docked = true;
             self.sell_on_arrival(e, system, hour);
             self.plan_at = hour + u64::from(e.trading.dock_hours);
         }
-        if hour >= self.plan_at {
-            self.plan(e, system, hour);
-        }
+        (hour >= self.plan_at).then(|| (system, e.choose(self.i, system)))
     }
 
     fn sell_on_arrival(&self, e: &mut Economy, system: u16, hour: u64) {
@@ -406,8 +407,12 @@ impl Driver {
         }
     }
 
-    fn plan(&mut self, e: &mut Economy, system: u16, hour: u64) {
-        let dest = match e.choose(self.i, system) {
+    /// After the other planners have acted: carries out the plan by order.
+    fn after_plans(&mut self, e: &mut Economy, hour: u64, made: Option<(u16, Plan)>) {
+        let Some((_, plan)) = made else {
+            return;
+        };
+        let dest = match plan {
             Plan::Buy {
                 world,
                 good,
@@ -415,7 +420,7 @@ impl Driver {
                 sell_at,
                 system: to,
             } => {
-                let qty = e.affordable(self.i, world, good, qty);
+                let qty = e.buyable(self.i, world, good, qty);
                 if qty > 0 {
                     assert_eq!(
                         e.order(self.i, Order::Buy { world, good, qty }, hour),
@@ -462,6 +467,29 @@ fn same_rules_state(t: &Trader) -> impl PartialEq + std::fmt::Debug {
     (place, hold, t.credits, t.memory.clone(), t.rng.clone())
 }
 
+/// Runs `npc` as usual and `cmd` with trader `i` driven by `d`, for
+/// `hours`, checking after every hour that they agree.
+fn run_side_by_side(npc: &mut Economy, cmd: &mut Economy, d: &mut Driver, hours: u64) {
+    let i = d.i;
+    for hour in 0..hours {
+        npc.step_hour(hour);
+        cmd.step_moves(hour);
+        let made = d.before_plans(cmd, hour);
+        cmd.step_plans(hour);
+        d.after_plans(cmd, hour, made);
+        if (hour + 1) % 24 == 0 {
+            npc.step_day();
+            cmd.step_day();
+        }
+        assert_eq!(npc.worlds, cmd.worlds, "worlds differ at hour {hour}");
+        assert_eq!(
+            same_rules_state(&npc.traders[i]),
+            same_rules_state(&cmd.traders[i]),
+            "trader differs at hour {hour}"
+        );
+    }
+}
+
 #[test]
 fn commanded_trader_driven_by_the_planner_matches_an_npc_exactly() {
     let (_, mut npc) = setup();
@@ -469,40 +497,25 @@ fn commanded_trader_driven_by_the_planner_matches_an_npc_exactly() {
     // The last NPC, so in both runs it acts after every other trader.
     let i = npc.traders.len() - 2;
     cmd.traders[i].pilot = Pilot::Commands;
-    if let Place::Docked { until, .. } = &mut cmd.traders[i].place {
-        let plan_at = *until;
-        *until = u64::MAX;
-        let mut d = Driver {
-            i,
-            sell_at: NO_WORLD,
-            plan_at,
-            docked: true,
-        };
-        for hour in 0..24 * 120 {
-            npc.step_hour(hour);
-            cmd.step_hour(hour);
-            d.act(&mut cmd, hour);
-            if (hour + 1) % 24 == 0 {
-                npc.step_day();
-                cmd.step_day();
-            }
-            assert_eq!(npc.worlds, cmd.worlds, "worlds differ at hour {hour}");
-            assert_eq!(
-                same_rules_state(&npc.traders[i]),
-                same_rules_state(&cmd.traders[i]),
-                "trader differs at hour {hour}"
-            );
-        }
-        let start = u64::from(npc.trading.start_credits);
-        assert_ne!(
-            cmd.traders[i].credits, start,
-            "the driven trader never traded"
-        );
-        assert!(
-            cmd.traders[i].memory.len() > 1,
-            "the driven trader never travelled"
-        );
-    } else {
+    let Place::Docked { until, .. } = &mut cmd.traders[i].place else {
         panic!("trader {i} starts under way");
-    }
+    };
+    let plan_at = *until;
+    *until = u64::MAX;
+    let mut d = Driver {
+        i,
+        sell_at: NO_WORLD,
+        plan_at,
+        docked: true,
+    };
+    run_side_by_side(&mut npc, &mut cmd, &mut d, 24 * 120);
+    let start = u64::from(npc.trading.start_credits);
+    assert_ne!(
+        cmd.traders[i].credits, start,
+        "the driven trader never traded"
+    );
+    assert!(
+        cmd.traders[i].memory.len() > 1,
+        "the driven trader never travelled"
+    );
 }
