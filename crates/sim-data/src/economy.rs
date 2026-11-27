@@ -51,6 +51,7 @@ pub struct EconomyTuning {
     pub production: ProductionTuning,
     pub gaps: GapsTuning,
     pub traders: TraderTuning,
+    pub player: PlayerTuning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -101,6 +102,15 @@ pub struct TraderTuning {
     pub stale_pct_per_day: u32,
     pub min_margin_pct: u32,
     pub explore_pct: u32,
+}
+
+/// The player's trader (DESIGN.md §5b-4). Everything else about it (hold,
+/// starting credits) uses the regular trader tuning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerTuning {
+    /// Markets the player remembers (NPC traders: `traders.memory`).
+    pub memory: u32,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +199,7 @@ pub fn parse_tuning(file: &str, text: &str, errors: &mut Errors) -> Option<Econo
         ("market.price_floor_pct", t.market.price_floor_pct),
         ("traders.capacity", t.traders.capacity),
         ("traders.memory", t.traders.memory),
+        ("player.memory", t.player.memory),
     ];
     for (name, value) in positive {
         if value == 0 {
