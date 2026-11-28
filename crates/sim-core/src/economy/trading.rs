@@ -284,6 +284,22 @@ impl Economy {
 }
 
 impl Economy {
+    /// A conqueror strips `pct` % of every good world `w` has in stock;
+    /// returns the stripped goods' value at the world's prices.
+    pub fn strip(&mut self, w: usize, pct: u32) -> u64 {
+        let Some(world) = self.worlds.get_mut(w) else {
+            return 0;
+        };
+        let mut value = 0u64;
+        for g in 0..world.stock.len() {
+            let units = world.stock[g] * u64::from(pct.min(100)) / 100;
+            world.stock[g] -= units;
+            value = value.saturating_add(units * u64::from(world.price[g]));
+            world.reprice(g, &self.bases, &self.market);
+        }
+        value
+    }
+
     /// Sells up to `qty` of good `g` from world `w`'s surplus (stock above
     /// what it keeps for itself) to an outside buyer such as a faction's
     /// shipyard or a fleet, spending at most `budget` credits, priced by the

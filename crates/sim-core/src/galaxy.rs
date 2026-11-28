@@ -114,6 +114,12 @@ pub struct Galaxy {
 }
 
 impl Galaxy {
+    /// Which systems are chokepoints, by system.
+    #[must_use]
+    pub fn chokepoints(&self) -> Vec<bool> {
+        self.systems.iter().map(|s| s.chokepoint).collect()
+    }
+
     /// Generates the galaxy for a config. Each try that breaks a rule is
     /// rerolled from the same seed; after `max_attempts` the last try is kept
     /// (and its broken rules show in `check`).

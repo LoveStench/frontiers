@@ -129,22 +129,55 @@ pub fn world_upkeep(economy: &Economy, w: usize, hub: u16, t: &FactionTuning) ->
 }
 
 /// Unrest in a faction that cannot pay its upkeep: the held world that
-/// costs it most for what it pays (never one in its hub system; the lowest
-/// index on a tie) loses `unrest_per_week`.
-pub fn unrest(economy: &mut Economy, control: &[u8], (f, hub): (u8, u16), t: &FactionTuning) {
+/// costs it most for what it pays (never one in its hub system or its home
+/// region, `cores`; the lowest index on a tie) loses `unrest_per_week`.
+/// Heartlands hold: only conquests and expansions are shed.
+pub fn unrest(
+    economy: &mut Economy,
+    (control, cores): (&[u8], &[u8]),
+    (f, hub): (u8, u16),
+    t: &FactionTuning,
+) {
     let loss = |w: usize| {
         let world = &economy.worlds[w];
         let cost = i64::try_from(world_upkeep(economy, w, hub, t)).unwrap_or(i64::MAX);
         cost - i64::try_from(t.levy(world.people, world.met_pct)).unwrap_or(0)
     };
     let worst = (0..control.len())
-        .filter(|&w| control[w] == f && economy.world_systems()[w] != hub)
+        .filter(|&w| control[w] == f && cores[w] != f && economy.world_systems()[w] != hub)
         .max_by_key(|&w| (loss(w), std::cmp::Reverse(w)));
     if let Some(w) = worst {
         let fall = u16::try_from(t.treasury.unrest_per_week).unwrap_or(u16::MAX);
         let inf = &mut economy.worlds[w].influence[usize::from(f)];
         *inf = inf.saturating_sub(fall);
     }
+}
+
+/// Internal strife in the hegemon (§8.1 slow decay): every world faction
+/// `f` holds outside its hub system and its home region (`cores`) loses
+/// `loss` influence. A world that falls below `keep` secedes: `f`'s
+/// influence there goes to 0. Returns the worlds that seceded. Heartlands
+/// hold.
+pub fn strife(
+    economy: &mut Economy,
+    (control, cores): (&[u8], &[u8]),
+    (f, hub): (u8, u16),
+    (loss, t): (u32, &FactionTuning),
+) -> Vec<u16> {
+    let fall = u16::try_from(loss).unwrap_or(u16::MAX);
+    let far: Vec<usize> = (0..control.len())
+        .filter(|&w| control[w] == f && cores[w] != f && economy.world_systems()[w] != hub)
+        .collect();
+    let mut seceded = Vec::new();
+    for w in far {
+        let inf = &mut economy.worlds[w].influence[usize::from(f)];
+        *inf = inf.saturating_sub(fall);
+        if u32::from(*inf) < t.influence.keep {
+            *inf = 0;
+            seceded.extend(u16::try_from(w).ok());
+        }
+    }
+    seceded
 }
 
 /// A day's levy from the worlds faction `f` (hub in `hub`) holds, and the
@@ -268,10 +301,150 @@ mod tests {
             .iter()
             .map(|w| controller(&w.influence, &t))
             .collect();
-        unrest(&mut e, &control, (0, hub), &t);
+        let no_home = vec![INDEPENDENT; sys.len()];
+        unrest(&mut e, (&control, &no_home), (0, hub), &t);
         let fall = u16::try_from(t.treasury.unrest_per_week).unwrap_or(0);
         assert_eq!(e.worlds[far].influence[0], 700 - fall);
         assert_eq!(e.worlds[mid].influence[0], 700);
         assert_eq!(e.worlds[0].influence[0], 700);
+    }
+
+    /// Seed 1 with faction 0 holding world 0 (its hub), a far world and a
+    /// home-region world at 700: `(economy, control, cores, far, home)`.
+    fn strife_fixture() -> (Economy, Vec<u8>, Vec<u8>, usize, usize) {
+        let t = tuning();
+        let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+        let g = crate::galaxy::Galaxy::generate(&crate::GenConfig::with_seed(1), &c);
+        let mut e = Economy::new(&g, &c, 1);
+        for w in &mut e.worlds {
+            w.influence = vec![0];
+        }
+        let sys = e.world_systems().to_vec();
+        let mut outside = (1..sys.len()).filter(|&w| sys[w] != sys[0]);
+        let far = outside.next().unwrap_or(1);
+        let home = outside.next().unwrap_or(2);
+        for w in [0, far, home] {
+            e.worlds[w].influence = vec![700];
+        }
+        let control = e
+            .worlds
+            .iter()
+            .map(|w| controller(&w.influence, &t))
+            .collect();
+        let mut cores = vec![INDEPENDENT; sys.len()];
+        cores[home] = 0;
+        (e, control, cores, far, home)
+    }
+
+    #[test]
+    fn strife_wears_down_every_far_world_but_not_heartlands() {
+        let (mut e, control, cores, far, home) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let gone = strife(&mut e, (&control, &cores), (0, hub), (40, &tuning()));
+        assert!(gone.is_empty());
+        assert_eq!(e.worlds[far].influence[0], 660);
+        assert_eq!(e.worlds[home].influence[0], 700, "home region holds");
+        assert_eq!(e.worlds[0].influence[0], 700, "hub system holds");
+    }
+
+    #[test]
+    fn strife_zero_changes_nothing() {
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        strife(&mut e, (&control, &cores), (0, hub), (0, &tuning()));
+        assert_eq!(e.worlds[far].influence[0], 700);
+    }
+
+    #[test]
+    fn strife_beyond_a_world_influence_stops_at_zero() {
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        strife(&mut e, (&control, &cores), (0, hub), (u32::MAX, &tuning()));
+        assert_eq!(e.worlds[far].influence[0], 0);
+    }
+
+    #[test]
+    fn strife_below_keep_secedes_to_zero() {
+        let t = tuning();
+        let (mut e, control, cores, far, home) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let loss = 700 - t.influence.keep + 1;
+        let gone = strife(&mut e, (&control, &cores), (0, hub), (loss, &t));
+        assert_eq!(gone, vec![u16::try_from(far).unwrap_or(0)]);
+        assert_eq!(e.worlds[far].influence[0], 0);
+        assert_eq!(e.worlds[home].influence[0], 700);
+    }
+
+    #[test]
+    fn strife_down_to_exactly_keep_does_not_secede() {
+        let t = tuning();
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let gone = strife(
+            &mut e,
+            (&control, &cores),
+            (0, hub),
+            (700 - t.influence.keep, &t),
+        );
+        assert!(gone.is_empty());
+        assert_eq!(u32::from(e.worlds[far].influence[0]), t.influence.keep);
+    }
+
+    #[test]
+    fn unrest_never_wears_down_a_home_region_world() {
+        let t = tuning();
+        let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+        let g = crate::galaxy::Galaxy::generate(&crate::GenConfig::with_seed(1), &c);
+        let mut e = Economy::new(&g, &c, 1);
+        for w in &mut e.worlds {
+            w.influence = vec![0];
+        }
+        // The farthest world costs most but is in the faction's home
+        // region, so the nearer one goes instead.
+        let sys = e.world_systems().to_vec();
+        let hub = sys[0];
+        let hours = |w: usize| e.routes().hours(hub, sys[w]);
+        let far = (1..sys.len())
+            .filter(|&w| sys[w] != hub)
+            .max_by_key(|&w| hours(w))
+            .unwrap_or(1);
+        let mid = (1..sys.len())
+            .find(|&w| w != far && sys[w] != hub && hours(w) < hours(far))
+            .unwrap_or(2);
+        for w in [far, mid] {
+            e.worlds[w].influence = vec![700];
+            e.worlds[w].people = 1_000_000;
+        }
+        let control: Vec<u8> = e
+            .worlds
+            .iter()
+            .map(|w| controller(&w.influence, &t))
+            .collect();
+        let mut home = vec![INDEPENDENT; sys.len()];
+        home[far] = 0;
+        unrest(&mut e, (&control, &home), (0, hub), &t);
+        let fall = u16::try_from(t.treasury.unrest_per_week).unwrap_or(0);
+        assert_eq!(e.worlds[far].influence[0], 700);
+        assert_eq!(e.worlds[mid].influence[0], 700 - fall);
+    }
+
+    #[test]
+    fn unrest_with_only_home_worlds_wears_down_nothing() {
+        let t = tuning();
+        let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+        let g = crate::galaxy::Galaxy::generate(&crate::GenConfig::with_seed(1), &c);
+        let mut e = Economy::new(&g, &c, 1);
+        for w in &mut e.worlds {
+            w.influence = vec![700];
+        }
+        let control: Vec<u8> = e
+            .worlds
+            .iter()
+            .map(|w| controller(&w.influence, &t))
+            .collect();
+        let home = vec![0; control.len()];
+        let hub = e.world_systems()[0];
+        unrest(&mut e, (&control, &home), (0, hub), &t);
+        assert!(e.worlds.iter().all(|w| w.influence[0] == 700));
     }
 }

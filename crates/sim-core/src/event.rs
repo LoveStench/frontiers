@@ -204,7 +204,8 @@ pub enum EventKind {
         by: u8,
         with: u8,
     },
-    /// Faction `faction`'s leader died and was succeeded by a leader of
+    /// Faction `faction`'s leader died, or was `overthrown` in a challenge
+    /// (a lost war or a weak spell), and was succeeded by a leader of
     /// archetype `archetype` named `name` (indices into the faction's
     /// leader definitions); `desperate` when a weak candidate could win.
     LeaderSucceeded {
@@ -212,6 +213,7 @@ pub enum EventKind {
         archetype: u16,
         name: u16,
         desperate: bool,
+        overthrown: bool,
     },
     /// Faction `owner` launched a ship of fleet class `class`.
     ShipCommissioned {
@@ -260,6 +262,28 @@ pub enum EventKind {
     /// Pirate cell `cell` lost its last ship.
     PirateCellGone {
         cell: u16,
+    },
+    /// Faction `faction` became the hegemon with a true score of `score` %
+    /// (DESIGN.md §8.1).
+    HegemonyBegan {
+        faction: u8,
+        score: u8,
+    },
+    /// Faction `faction`'s hegemony ended after `days`.
+    HegemonyEnded {
+        faction: u8,
+        days: u32,
+    },
+    /// Faction `member` joined the coalition against `against` (§8.1).
+    CoalitionJoined {
+        member: u8,
+        against: u8,
+    },
+    /// Faction `member` left the coalition against `against` after `days`.
+    CoalitionLeft {
+        member: u8,
+        against: u8,
+        days: u32,
     },
 }
 
@@ -383,9 +407,10 @@ impl EventKind {
                 archetype,
                 name,
                 desperate,
+                overthrown,
             } => (
                 49,
-                u64::from(faction) << 1 | u64::from(desperate),
+                u64::from(faction) << 2 | u64::from(overthrown) << 1 | u64::from(desperate),
                 u64::from(archetype) << 16 | u64::from(name),
             ),
             E::ShipCommissioned { owner, class } => (50, owner.into(), class.into()),
@@ -411,7 +436,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 55..=57: pirate events.
+    /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions.
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -427,6 +452,16 @@ impl EventKind {
                 value,
             ),
             E::PirateCellGone { cell } => (57, cell.into(), 0),
+            E::HegemonyBegan { faction, score } => (58, faction.into(), score.into()),
+            E::HegemonyEnded { faction, days } => (59, faction.into(), days.into()),
+            E::CoalitionJoined { member, against } => {
+                (60, u64::from(member) << 8 | u64::from(against), 0)
+            }
+            E::CoalitionLeft {
+                member,
+                against,
+                days,
+            } => (61, u64::from(member) << 8 | u64::from(against), days.into()),
             _ => return None,
         })
     }

@@ -77,22 +77,32 @@ static func summary(faction: Dictionary, names: Array[String]) -> String:
 	return "\n".join(
 		[
 			(
-				"%s: holds %d worlds (peak %d); %s; led by %s"
+				"%s: holds %d worlds (peak %d); hegemony %d%%%s; %s; led by %s"
 				% [
 					faction.get("name", "?"),
 					faction.get("held", 0),
 					faction.get("peak", 0),
+					faction.get("hegemony", 0),
+					" (the hegemon)" if faction.get("hegemon", false) else "",
 					TradeFormat.credits(faction.get("treasury", 0)),
 					faction.get("leader", "?"),
 				]
 			),
 			"Pacts: " + ("none" if pacts.is_empty() else ", ".join(pacts)),
+			"Coalition: " + coalition_text(faction.get("coalition_against", -1), names),
 			(
 				"Knows %d of %d worlds; %d news items heard"
 				% [known, seen.size(), faction.get("heard", []).size()]
 			),
 		]
 	)
+
+
+## "against Cromdar", or "none" (-1).
+static func coalition_text(against: int, names: Array[String]) -> String:
+	if against < 0:
+		return "none"
+	return "against " + side_name(against, names)
 
 
 ## A system's name, or "?".
@@ -237,12 +247,14 @@ static func chronicle_line(entry: Dictionary, galaxy: Dictionary, names: Array[S
 		"pact_broken":
 			return day + "%s breaks its pact with %s." % [a, b]
 		"leader_succeeded":
+			if entry.get("b", 0) == 2:
+				return day + "%s's leader is overthrown by %s." % [a, entry.get("note", "?")]
 			var how: String = " in desperate times" if entry.get("b", 0) == 1 else ""
 			return day + "%s has a new leader%s: %s." % [a, how, entry.get("note", "?")]
 	return day + military_line(entry, galaxy, a, b)
 
 
-## War and pirate headlines (no day), else the kind itself.
+## War, pirate and hegemony headlines (no day), else the kind itself.
 static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: String) -> String:
 	match entry["kind"]:
 		"war_declared":
@@ -265,4 +277,17 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			return "Pirate cell %d makes its haven at %s." % [entry.get("a", 0), haven]
 		"pirate_cell_gone":
 			return "Pirate cell %d loses its last ship." % entry.get("a", 0)
+		"hegemony_began":
+			return "%s becomes the galaxy's hegemon, with %d%% of its power." % [
+				a,
+				entry.get("b", 0),
+			]
+		"hegemony_ended":
+			return "%s's hegemony ends after %d days." % [a, entry.get("days", 0)]
+		"coalition_joined":
+			return "%s joins the coalition against %s." % [a, b]
+		"coalition_left":
+			return (
+				"%s leaves the coalition against %s after %d days." % [a, b, entry.get("days", 0)]
+			)
 	return str(entry["kind"])

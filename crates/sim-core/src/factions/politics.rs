@@ -5,7 +5,8 @@
 //! own view, breaks that leave a grudge, expiry with renewal, and partners
 //! sharing what they know.
 
-use sim_ai::faction::{self, Action, Outlook, Pact};
+use sim_ai::coalition::{self, CoalitionView, Move};
+use sim_ai::faction::{self, Action, Outlook, Pact, TemperView};
 use sim_data::factions::FactionTuning;
 
 use super::{Faction, PactState, realm};
@@ -29,6 +30,8 @@ pub struct World<'a> {
     pub strengths: &'a [u32],
     /// Hours from its worlds a fleet can be supplied (fleet tuning).
     pub supply_reach: u32,
+    /// Which systems are chokepoints (public geography).
+    pub chokepoints: &'a [bool],
 }
 
 /// Faction `f`'s own records (influence everywhere, worlds held) and pacts
@@ -45,6 +48,13 @@ pub struct Records {
     wars: Vec<(u8, u32)>,
     truces: Vec<u8>,
     invaded: Vec<(u16, u32)>,
+    allies: Vec<u8>,
+    /// Factions its allies are at war with.
+    allied_wars: Vec<u8>,
+    /// Worlds that seceded from it and are closed to its expansion.
+    closed: Vec<u16>,
+    /// Each faction's deterrence % (public reputation of its reserve).
+    deterrence: Vec<u32>,
 }
 
 impl Records {
@@ -55,15 +65,14 @@ impl Records {
             realm::day_accounts(w.economy, w.control, (me, factions[f].hub), w.tuning);
         let held_worlds: Vec<bool> = w.control.iter().map(|&c| c == me).collect();
         let systems = w.economy.world_systems();
+        let allies = Faction::allies(factions, f);
         Self {
+            deterrence: deterrence(factions),
+            closed: factions[f].seceded.iter().map(|&(x, _)| x).collect(),
+            allied_wars: allied_wars(w, &allies),
             realm: (held, upkeep),
             reach: faction::reach_table(&held_worlds, systems, w.economy.routes()),
-            own: w
-                .economy
-                .worlds
-                .iter()
-                .map(|x| x.influence.get(f).copied().unwrap_or(0))
-                .collect(),
+            own: own_influence(w, f),
             held: held_worlds,
             pressure: pressure(w, me),
             wars: w
@@ -72,7 +81,8 @@ impl Records {
                 .into_iter()
                 .map(|e| (e, w.wars.weariness(me, e)))
                 .collect(),
-            invaded: invaded(w, me),
+            invaded: invaded(w, me, &allies),
+            allies,
             truces: (0..factions.len())
                 .filter_map(|o| u8::try_from(o).ok())
                 .filter(|&o| w.wars.in_truce(me, o, w.today))
@@ -117,18 +127,46 @@ impl Records {
             truces: &self.truces,
             invaded: &self.invaded,
             supply_reach: w.supply_reach,
+            closed: &self.closed,
+            temper: temper_view(faction, &self.deterrence),
+            coalition: CoalitionView {
+                pledge: faction.coalition,
+                left: faction.coalition_left,
+                allies: &self.allies,
+                allied_wars: &self.allied_wars,
+                chokepoints: w.chokepoints,
+            },
         }
     }
 }
 
-/// Systems where faction `me` holds a world and enemy forces sit, with
-/// their strength (its governors report it).
-fn invaded(w: &World, me: u8) -> Vec<(u16, u32)> {
+/// Faction `f`'s influence on each world (its own records).
+fn own_influence(w: &World, f: usize) -> Vec<u16> {
+    w.economy
+        .worlds
+        .iter()
+        .map(|x| x.influence.get(f).copied().unwrap_or(0))
+        .collect()
+}
+
+/// Factions any of `allies` is at war with, in order.
+fn allied_wars(w: &World, allies: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = allies.iter().flat_map(|&a| w.wars.enemies_of(a)).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Systems where faction `me` or a coalition ally holds a world and
+/// `me`'s enemies' forces sit, with their strength (governors report them,
+/// and allies share their reports): members defend each other's systems.
+fn invaded(w: &World, me: u8, allies: &[u8]) -> Vec<(u16, u32)> {
     let enemies = w.wars.enemies_of(me);
     let systems = w.economy.world_systems();
     let mut out: Vec<(u16, u32)> = Vec::new();
     for (x, world) in w.economy.worlds.iter().enumerate() {
-        if w.control[x] != me || out.iter().any(|(s, _)| *s == systems[x]) {
+        let ours = w.control[x] == me || allies.contains(&w.control[x]);
+        if !ours || out.iter().any(|(s, _)| *s == systems[x]) {
             continue;
         }
         let strength: u32 = enemies
@@ -140,6 +178,26 @@ fn invaded(w: &World, me: u8) -> Vec<(u16, u32)> {
         }
     }
     out
+}
+
+/// Each faction's deterrence %: what all believe of its reserve (100 for
+/// none).
+fn deterrence(factions: &[Faction]) -> Vec<u32> {
+    factions
+        .iter()
+        .map(|x| x.traits.restraint.map_or(100, |r| r.deterrence_pct))
+        .collect()
+}
+
+/// What `faction`'s traits bring to its war decisions.
+fn temper_view<'a>(faction: &'a Faction, deterrence: &'a [u32]) -> TemperView<'a> {
+    TemperView {
+        restraint: faction.traits.restraint,
+        provocation: &faction.temper.provocation,
+        war_need: faction.traits.war_need,
+        need: faction.temper.war_need(&faction.traits),
+        deterrence,
+    }
 }
 
 /// On each world faction `me` holds, the strongest other faction's
@@ -167,10 +225,18 @@ pub fn reserve(upkeep: u64, t: &FactionTuning) -> u64 {
     upkeep * t.desperation.reserve_days / 2
 }
 
+/// 0-100: how hard pressed the faction is (`hardship`) or how badly it
+/// needs a war (war need), whichever is worse.
+#[must_use]
+pub fn desperation(faction: &Faction, realm: (u64, u64), t: &FactionTuning) -> u32 {
+    let need = faction.temper.war_need(&faction.traits);
+    hardship(faction, realm, t).max(need)
+}
+
 /// 0-100: how short of money (under `reserve_days` of upkeep) or of worlds
 /// (fewer than its peak) the faction is, whichever is worse.
 #[must_use]
-pub fn desperation(faction: &Faction, (count, upkeep): (u64, u64), t: &FactionTuning) -> u32 {
+pub fn hardship(faction: &Faction, (count, upkeep): (u64, u64), t: &FactionTuning) -> u32 {
     let reserve = upkeep * t.desperation.reserve_days;
     let money = if reserve > faction.treasury {
         (reserve - faction.treasury) * 100 / reserve
@@ -335,16 +401,42 @@ pub fn accepts_peace(factions: &[Faction], o: usize, from: u8, w: &World) -> boo
     sim_ai::war::accepts_peace(&records.outlook(&factions[o], o, w), from)
 }
 
+/// Faction `f`'s coalition move this decision (joining or leaving),
+/// carried out, as an event.
+pub fn coalition_move(factions: &mut [Faction], f: usize, w: &World) -> Option<EventKind> {
+    let records = Records::of(factions, f, w);
+    let choice = coalition::stance(&records.outlook(&factions[f], f, w))?;
+    let member = u8::try_from(f).ok()?;
+    match choice {
+        Move::Join { against } => {
+            factions[f].coalition = Some((against, w.today));
+            Some(EventKind::CoalitionJoined { member, against })
+        }
+        Move::Leave => {
+            let (against, since) = factions[f].coalition.take()?;
+            factions[f].coalition_left = Some((against, w.today));
+            Some(EventKind::CoalitionLeft {
+                member,
+                against,
+                days: w.today.saturating_sub(since),
+            })
+        }
+    }
+}
+
 /// Partners share everything they know (DESIGN.md §7b: maps and news are
-/// shared automatically under pacts).
+/// shared automatically under pacts, and within a coalition).
 pub fn share_beliefs(factions: &mut [Faction], today: u32) {
     for f in 0..factions.len() {
-        let partners: Vec<usize> = factions[f]
+        let mut partners: Vec<usize> = factions[f]
             .pacts
             .iter()
             .map(|p| usize::from(p.with))
+            .chain(Faction::allies(factions, f).into_iter().map(usize::from))
             .filter(|&o| o > f && o < factions.len())
             .collect();
+        partners.sort_unstable();
+        partners.dedup();
         for o in partners {
             let mine: Vec<_> = factions[f]
                 .beliefs

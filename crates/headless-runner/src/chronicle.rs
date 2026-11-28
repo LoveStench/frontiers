@@ -12,11 +12,18 @@ use sim_data::Content;
 
 use crate::args::RunArgs;
 
-/// Runs the seed and prints its chronicle.
-pub fn chronicle(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
+/// Runs the seed (with a dev-only hegemon lever, if `lever` names a
+/// faction) and prints its chronicle.
+pub fn chronicle(run_args: &RunArgs, lever: Option<&str>, build: &BuildId) -> Result<(), String> {
     let config = run_args.config(build)?;
     let content = Content::embedded().map_err(|e| format!("{e:?}"))?;
     let mut sim = Sim::new(config, &content).map_err(|e| e.to_string())?;
+    if let Some(id) = lever {
+        let faction = crate::sweep::lever_faction(&content, id)?;
+        sim.apply_lever(sim_core::lever::Lever::Hegemon { faction }, &content)
+            .map_err(|e| e.to_string())?;
+        println!("lever  {id} starts as the hegemon (dev-only test lever)");
+    }
     sim.set_parallel_planning(true);
     sim.step_hours(run_args.years * HOURS_PER_YEAR);
     println!("seed   {}", seed::encode(&config, build));
@@ -99,23 +106,34 @@ fn faction_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
         EventKind::PactBroken { by, with } => {
             format!("{} breaks its pact with {}.", name(by), name(with))
         }
-        EventKind::LeaderSucceeded {
-            faction,
-            archetype,
-            name: n,
-            desperate,
-        } => {
-            let f = sim.factions().get(usize::from(faction))?;
-            let who = f
-                .leader_defs
-                .get(usize::from(archetype))
-                .and_then(|d| Some(format!("{}, {}", d.names.get(usize::from(n))?, d.archetype)))
-                .unwrap_or_default();
-            let how = if desperate { " in desperate times" } else { "" };
-            format!("{} has a new leader{how}: {who}.", f.name)
-        }
+        EventKind::LeaderSucceeded { .. } => return leader_headline(kind, sim),
         ref other => return war_headline(other, sim),
     })
+}
+
+/// A new leader, in words: by age, in desperate times, or overthrown.
+fn leader_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let EventKind::LeaderSucceeded {
+        faction,
+        archetype,
+        name: n,
+        desperate,
+        overthrown,
+    } = *kind
+    else {
+        return None;
+    };
+    let f = sim.factions().get(usize::from(faction))?;
+    let who = f
+        .leader_defs
+        .get(usize::from(archetype))
+        .and_then(|d| Some(format!("{}, {}", d.names.get(usize::from(n))?, d.archetype)))
+        .unwrap_or_default();
+    if overthrown {
+        return Some(format!("{}'s leader is overthrown by {who}.", f.name));
+    }
+    let how = if desperate { " in desperate times" } else { "" };
+    Some(format!("{} has a new leader{how}: {who}.", f.name))
 }
 
 /// "Elsk Prime (Elsk Verge)".
@@ -165,6 +183,13 @@ fn kind_name(code: u64) -> String {
         52 => "wars declared".into(),
         53 => "peaces made".into(),
         54 => "battles".into(),
+        55 => "pirate cells formed".into(),
+        56 => "traders raided".into(),
+        57 => "pirate cells gone".into(),
+        58 => "hegemonies began".into(),
+        59 => "hegemonies ended".into(),
+        60 => "coalitions joined".into(),
+        61 => "coalitions left".into(),
         other => format!("event {other}"),
     }
 }
@@ -180,32 +205,46 @@ Factions now"
         .iter()
         .filter(|&&c| c == sim_core::factions::INDEPENDENT)
         .count();
-    for (i, f) in sim.factions().iter().enumerate() {
-        let held = control.iter().filter(|&&c| usize::from(c) == i).count();
-        let pacts: Vec<&str> = f
-            .pacts
-            .iter()
-            .filter_map(|p| {
-                sim.factions()
-                    .get(usize::from(p.with))
-                    .map(|x| x.name.as_str())
-            })
-            .collect();
-        println!(
-            "  {}: {held} worlds (peak {}), {} credits, led by {}; pacts with {}",
-            f.name,
-            f.peak_worlds,
-            f.treasury,
-            f.leader.name(&f.leader_defs),
-            if pacts.is_empty() {
-                "no one".to_owned()
-            } else {
-                pacts.join(", ")
-            }
-        );
+    for i in 0..sim.factions().len() {
+        println!("{}", faction_line(sim, i));
         print_fleets(sim, u8::try_from(i).unwrap_or(u8::MAX));
     }
     println!("  independent: {independent} of {} worlds", control.len());
+}
+
+/// One faction's worlds, hegemony, treasury, leader and pacts.
+fn faction_line(sim: &Sim, i: usize) -> String {
+    let control = sim.control();
+    let f = &sim.factions()[i];
+    let held = control.iter().filter(|&&c| usize::from(c) == i).count();
+    let pacts: Vec<&str> = f
+        .pacts
+        .iter()
+        .filter_map(|p| {
+            sim.factions()
+                .get(usize::from(p.with))
+                .map(|x| x.name.as_str())
+        })
+        .collect();
+    let score = sim.hegemony().scores.get(i).copied().unwrap_or(0);
+    let (levy, upkeep) = sim.accounts(i);
+    let hegemon = if sim.hegemony().hegemon.map(|(h, _)| usize::from(h)) == Some(i) {
+        " (the hegemon)"
+    } else {
+        ""
+    };
+    format!(
+        "  {}: {held} worlds (peak {}), hegemony {score}%{hegemon}, {} credits (levy {levy}, upkeep {upkeep} a day), led by {}; pacts with {}",
+        f.name,
+        f.peak_worlds,
+        f.treasury,
+        f.leader.name(&f.leader_defs),
+        if pacts.is_empty() {
+            "no one".to_owned()
+        } else {
+            pacts.join(", ")
+        }
+    )
 }
 
 /// Headlines about wars, in words.
@@ -256,6 +295,42 @@ fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
             )
         }
         EventKind::PirateCellGone { cell } => format!("Pirate cell {cell} loses its last ship."),
+        _ => return hegemony_headline(kind, sim),
+    })
+}
+
+/// Headlines about hegemony and coalitions.
+fn hegemony_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "?".to_owned(), |x| x.name.clone())
+    };
+    Some(match *kind {
+        EventKind::HegemonyBegan { faction, score } => format!(
+            "{} becomes the galaxy's hegemon, with {score}% of its power.",
+            name(faction)
+        ),
+        EventKind::HegemonyEnded { faction, days } => format!(
+            "{}'s hegemony ends after {:.1} years.",
+            name(faction),
+            f64::from(days) / 365.0
+        ),
+        EventKind::CoalitionJoined { member, against } => format!(
+            "{} joins the coalition against {}.",
+            name(member),
+            name(against)
+        ),
+        EventKind::CoalitionLeft {
+            member,
+            against,
+            days,
+        } => format!(
+            "{} leaves the coalition against {} after {:.1} years.",
+            name(member),
+            name(against),
+            f64::from(days) / 365.0
+        ),
         _ => return None,
     })
 }

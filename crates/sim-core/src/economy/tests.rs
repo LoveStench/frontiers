@@ -739,3 +739,33 @@ fn avoid_until_full_list_drops_oldest() {
     assert_eq!(tr.avoid.first(), Some(&(1, 100)));
     assert_eq!(tr.avoid.last(), Some(&(9, 100)));
 }
+
+#[test]
+fn strip_takes_a_share_of_every_stock_and_pays_its_value() {
+    let (_, mut e) = setup(1);
+    let w = 0;
+    let before: Vec<u64> = e.worlds[w].stock.clone();
+    let prices: Vec<u32> = e.worlds[w].price.clone();
+    let value = e.strip(w, 30);
+    let mut expected = 0u64;
+    for (g, &s) in before.iter().enumerate() {
+        let taken = s * 30 / 100;
+        assert_eq!(e.worlds[w].stock[g], s - taken);
+        expected += taken * u64::from(prices[g]);
+    }
+    assert_eq!(value, expected);
+}
+
+#[test]
+fn strip_zero_pct_takes_nothing() {
+    let (_, mut e) = setup(1);
+    let before = e.worlds[0].stock.clone();
+    assert_eq!(e.strip(0, 0), 0);
+    assert_eq!(e.worlds[0].stock, before);
+}
+
+#[test]
+fn strip_unknown_world_is_nothing() {
+    let (_, mut e) = setup(1);
+    assert_eq!(e.strip(usize::MAX, 50), 0);
+}

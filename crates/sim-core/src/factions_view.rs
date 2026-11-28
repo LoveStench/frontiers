@@ -43,6 +43,11 @@ pub struct FactionView {
     /// Worlds held now, and the most ever held.
     pub held: u32,
     pub peak: u32,
+    /// Its true hegemony score, %, and whether it is the hegemon (§8.1).
+    pub hegemony: u32,
+    pub hegemon: bool,
+    /// The power its coalition stands against (§8.1), if any.
+    pub coalition_against: Option<u8>,
     /// "Ines Varga, Cautious diplomat".
     pub leader: String,
     /// `(partner, until day)`.
@@ -59,11 +64,15 @@ pub struct FactionView {
 /// One headline. `kind` is `galaxy_generated`, `famine_began`,
 /// `famine_ended`, `world_changed_hands` (`a` from, `b` to), `pact_signed`,
 /// `pact_lapsed` (`a`, `b` the partners), `pact_broken` (`a` by, `b` with)
-/// `leader_succeeded` (`a` the faction, `b` 1 if in desperate times,
+/// `leader_succeeded` (`a` the faction, `b` 1 if in desperate times, 2 if
+/// the leader was overthrown,
 /// `note` the new leader), `war_declared` (`a` by, `b` on), `peace_made`
 /// (`a`, `b`; `days` the war's length), `battle_fought` (`a`, `b` the
 /// sides, `system`, `lost` each side's ships lost), `pirate_cell_formed`
-/// (`a` the cell, `world` its haven) or `pirate_cell_gone` (`a` the cell).
+/// (`a` the cell, `world` its haven), `pirate_cell_gone` (`a` the cell),
+/// `hegemony_began` (`a` the faction, `b` its score, %), `hegemony_ended`
+/// (`a` the faction; `days` its length), `coalition_joined` (`a` the
+/// member, `b` the power) or `coalition_left` (`a`, `b`; `days` served).
 /// Factions are indices, -1 for independence; `world` and `system` are -1
 /// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,6 +131,12 @@ fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
         treasury: f.treasury,
         held: u32::try_from(held).unwrap_or(u32::MAX),
         peak: f.peak_worlds,
+        hegemony: sim.hegemony().scores.get(i).copied().unwrap_or(0),
+        hegemon: sim
+            .hegemony()
+            .hegemon
+            .is_some_and(|(h, _)| usize::from(h) == i),
+        coalition_against: f.coalition.map(|(against, _)| against),
         leader: leader_text(f, f.leader.archetype, f.leader.name),
         pacts: f.pacts.iter().map(|p| (p.with, p.until_day)).collect(),
         influence: sim
@@ -212,9 +227,11 @@ fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<C
             archetype,
             name,
             desperate,
+            overthrown,
         } => {
             let f = sim.factions().get(usize::from(faction))?;
-            (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), i64::from(desperate));
+            let how = if overthrown { 2 } else { i64::from(desperate) };
+            (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), how);
             e.note = leader_text(f, archetype, name);
         }
         _ => return military::entry(e, kind),

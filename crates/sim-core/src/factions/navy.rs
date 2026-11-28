@@ -1,6 +1,8 @@
 //! The navy step (DESIGN.md §7b fleets): on its decision day each faction
 //! may lay down a ship at its shipyard, and stations its fleets, both
-//! decided in `sim_ai::navy` from its own records and beliefs.
+//! decided in `sim_ai::navy` from its own records and beliefs. A faction
+//! with manpower builds cheap and big; one still mobilising (restraint)
+//! leaves its fleets where they are.
 
 use sim_ai::navy::{self, NavyOutlook};
 
@@ -21,7 +23,10 @@ pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
         if let Some(class) = navy::build_order(&navy_outlook(&factions[f], me, military, &o, w))
             && let Some(world) = shipyard(&factions[f], me, w)
         {
-            military.order(me, world, class);
+            military.order(me, world, (class, goods_pct(&factions[f])));
+        }
+        if factions[f].temper.mobilising(w.today) {
+            continue;
         }
         station(
             military,
@@ -29,6 +34,11 @@ pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
             &sim_ai::war::stations(&o, military.fleets_of(me).count()),
         );
     }
+}
+
+/// % of a class's build goods faction `faction`'s yards need.
+fn goods_pct(faction: &Faction) -> u32 {
+    faction.traits.manpower.map_or(100, |m| m.goods_pct)
 }
 
 /// What faction `me` weighs about its navy.
@@ -39,12 +49,13 @@ fn navy_outlook(
     o: &sim_ai::faction::Outlook,
     w: &World,
 ) -> NavyOutlook {
+    let pct = u64::from(goods_pct(faction));
     let classes: Vec<(u32, u64)> = (0..military.classes.len())
         .map(|i| {
             let class = u16::try_from(i).unwrap_or(0);
             (
                 military.classes[i].strength,
-                military.base_cost(class, w.economy.bases()),
+                military.base_cost(class, w.economy.bases()) * pct / 100,
             )
         })
         .collect();
@@ -57,7 +68,8 @@ fn navy_outlook(
     let ships: usize =
         military.fleets_of(me).map(|f| f.ships.len()).sum::<usize>() + on_order.len();
     let t = &military.tuning;
-    let cap = usize::try_from(t.fleets_max * t.ships_max).unwrap_or(0);
+    let extra = faction.traits.manpower.map_or(0, |m| m.extra_ships);
+    let cap = usize::try_from(t.fleets_max * (t.ships_max + extra)).unwrap_or(0);
     NavyOutlook {
         navy: faction.navy,
         strength: military.strength_of(me),
@@ -72,6 +84,7 @@ fn navy_outlook(
         classes,
         room: u32::try_from(cap.saturating_sub(ships)).unwrap_or(0),
         hungry: military.fleets_of(me).any(|f| f.hungry_days > 0),
+        cheapest: faction.traits.manpower.is_some(),
     }
 }
 

@@ -38,8 +38,9 @@ levy = 40
 upkeep = 10
 upkeep_per_hour = 1
 # While a faction cannot pay its upkeep, the held world that costs it most
-# for what it pays (never one in its hub system) loses this much influence
-# a week (unrest), so an overstretched realm sheds worlds back to
+# for what it pays (never one in its hub system or its home region:
+# heartlands hold) loses this much influence a week (unrest), so an
+# overstretched realm sheds its conquests and expansions back to
 # independence one at a time.
 unrest_per_week = 100
 
@@ -118,3 +119,99 @@ truce_days = 1095
 occupy_gain = 40
 occupy_core_pct = 10
 occupy_munitions = 5
+
+[hegemony]
+# The hegemony score (DESIGN.md §8.1): each faction's weighted share of
+# the whole galaxy's people on held worlds, fleet strength, daily levy and
+# chokepoint systems held, as %. Independent worlds count in the totals
+# (their people, the levy they would pay, chokepoints no one holds), so a
+# faction's share is of the galaxy, not just of the factions. Each
+# faction judges the others' scores from its beliefs; the true score goes
+# to the chronicle and the sweep. Currency strength joins with currencies.
+people = 30
+strength = 30
+levy = 25
+chokepoints = 15
+# A faction becomes the hegemon after `hold_days` in a row at
+# `threshold_pct` or more of the score, and stays one until its score falls
+# below `end_pct` (so it does not flip on small changes). At 50% the
+# largest faction was the hegemon on most seeds (Stage 8d sweep: the median
+# seed's top score is 57%), so the line is set for real dominance.
+threshold_pct = 65
+end_pct = 60
+hold_days = 365
+# Internal strife (§8.1 slow decay): each week, every world the hegemon
+# holds outside its home region and hub system loses `strife_per_point`
+# influence for each point of score above `end_pct`, plus
+# `strife_per_year` for each full year it has been the hegemon. Worlds
+# settle back only 5 a week, so a dominant or long-lived hegemony sheds
+# its far worlds to independence until it falls below `end_pct`;
+# heartlands hold. (Strife as extra upkeep never bit: a hegemon's levy
+# was twice its upkeep and it banked the rest.)
+strife_per_point = 1
+strife_per_year = 1
+# Strife outlasts the hegemony: it ends only once the faction's score falls
+# below this (years keep counting), so a fallen hegemon declines for real
+# instead of dipping under `end_pct` and re-forming a year later.
+strife_until_pct = 50
+# A world strife breaks away (the hegemon's influence falls below `keep`)
+# secedes: that faction's influence there goes to 0 and it does not expand
+# into it again for this many days, so losses stick instead of being
+# retaken the next week.
+secession_days = 3650
+
+[coalitions]
+# Coalitions against a rising power (DESIGN.md §8.1). Each faction judges
+# the others' hegemony scores from its own beliefs. Its willingness to join
+# a coalition against one rises `per_point` for each point of its believed
+# score above `rise_from_pct`, plus `proximity` when that power holds
+# worlds within its reach, plus how much it dislikes it (a point per point
+# of negative feeling, halved), plus a quarter of its own desperation. It
+# joins at `join_at` or more (never against a pact partner): a power at
+# 65% with worlds in reach (75 + 30) is enough on its own.
+rise_from_pct = 50
+per_point = 5
+proximity = 30
+join_at = 100
+# Stickiness: a member stays at least `min_days`, and leaves once the
+# power's believed score falls below `leave_pct` (well below where it
+# joined, so coalitions do not form and break every few weeks).
+leave_pct = 45
+min_days = 730
+# After leaving, a faction does not rejoin against the same power for this
+# many days (its believed score hovering near `leave_pct` must not make it
+# leave and rejoin within days).
+rejoin_days = 365
+
+[provocation]
+# What provokes a faction with restraint (the Federation, DESIGN.md §7b):
+# each of its ships a faction sinks, each of its worlds a faction takes, a
+# war a faction declares on it and one declared on a pact partner add this
+# toward that faction. It may declare war once it reaches its restraint
+# threshold (factions.toml). Fades this much a week.
+per_ship = 15
+per_world = 40
+war_on_it = 120
+war_on_partner = 60
+fade_per_week = 2
+
+[conquest]
+# A world taken in war (occupation has real costs, DESIGN.md §7b): the
+# conqueror strips this % of its market stock and is paid its value at the
+# world's prices; then the world resists, its conqueror's influence there
+# falling this much a week for `resist_days`, so a conquest held thinly
+# slips back to independence.
+strip_pct = 30
+resist_per_week = 15
+resist_days = 1095
+
+[challenge]
+# Succession by challenge (factions with `challenge`): a leader who loses
+# a war (makes peace having lost more worlds to the enemy than taken), or
+# leads a weak spell (desperate, at `desperation.reckless` or more, this
+# many days in a row), is overthrown by the fiercest rival (the candidate
+# with the most aggressive tilt). A new leader is safe for `grace_days`
+# (5 years: a chronically weak regime would otherwise topple its leader
+# every year, as seed 40 did).
+weak_days = 365
+grace_days = 1825

@@ -20,6 +20,78 @@ pub struct FactionTuning {
     pub leaders: LeaderTuning,
     pub desperation: DesperationTuning,
     pub war: WarTuning,
+    pub hegemony: HegemonyTuning,
+    pub coalitions: CoalitionTuning,
+    pub provocation: super::ProvocationTuning,
+    pub conquest: super::ConquestTuning,
+    pub challenge: super::ChallengeTuning,
+}
+
+/// When factions join and leave coalitions against a rising power
+/// (DESIGN.md §8.1); scores are believed hegemony scores, %.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoalitionTuning {
+    /// Willingness starts at this believed score and rises `per_point`
+    /// for each point above it.
+    pub rise_from_pct: u32,
+    pub per_point: i32,
+    /// Added when the power holds worlds within its reach.
+    pub proximity: i32,
+    /// A faction joins at this willingness or more.
+    pub join_at: i32,
+    /// A member leaves only after `min_days`, once the believed score is
+    /// below `leave_pct`.
+    pub leave_pct: u32,
+    pub min_days: u32,
+    /// After leaving, no rejoining against the same power for this long.
+    pub rejoin_days: u32,
+}
+
+/// The hegemony score and who counts as the hegemon (DESIGN.md §8.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct HegemonyTuning {
+    /// Weights of each measure in the score.
+    pub people: u32,
+    pub strength: u32,
+    pub levy: u32,
+    pub chokepoints: u32,
+    /// A faction becomes the hegemon after `hold_days` in a row at
+    /// `threshold_pct` or more, and stays one until below `end_pct`.
+    pub threshold_pct: u32,
+    pub end_pct: u32,
+    pub hold_days: u32,
+    /// Internal strife (slow decay): each week, every world the hegemon
+    /// holds outside its home region and hub system loses
+    /// `strife_per_point` influence for each point of score above
+    /// `end_pct`, plus `strife_per_year` for each full year as hegemon.
+    pub strife_per_point: u32,
+    pub strife_per_year: u32,
+    /// Strife outlasts the hegemony: it ends only once the score falls
+    /// below this, so a fallen hegemon does not bounce straight back.
+    pub strife_until_pct: u32,
+    /// A world strife breaks away (its influence falls below `keep`)
+    /// secedes: the faction's influence there goes to 0 and it does not
+    /// expand into it again for this many days.
+    pub secession_days: u32,
+}
+
+impl HegemonyTuning {
+    /// The influence each far world of the hegemon loses this week, at
+    /// hegemony `score` after `years` full years as the hegemon.
+    #[must_use]
+    pub fn strife(&self, score: u32, years: u32) -> u32 {
+        let over = score.saturating_sub(self.end_pct);
+        over.saturating_mul(self.strife_per_point)
+            .saturating_add(years.saturating_mul(self.strife_per_year))
+    }
+
+    /// The weights in measure order: people, strength, levy, chokepoints.
+    #[must_use]
+    pub fn weights(&self) -> [u32; 4] {
+        [self.people, self.strength, self.levy, self.chokepoints]
+    }
 }
 
 /// When factions go to war and make peace, and what holding orbit does.
@@ -164,6 +236,31 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
     if t.desperation.reckless > 100 {
         errors.push(file, "desperation.reckless runs 0-100");
     }
+    check_hegemony(file, &t.hegemony, errors);
+    super::traits::check_trait_tuning(file, (&t.conquest, &t.challenge), errors);
+    let c = &t.coalitions;
+    if c.leave_pct > 100 || c.rise_from_pct > 100 {
+        errors.push(file, "coalitions.leave_pct and rise_from_pct run 0-100");
+    }
+    if c.per_point <= 0 || c.join_at <= 0 {
+        errors.push(file, "coalitions.per_point and join_at must be above 0");
+    }
+}
+
+/// The weights add up to something and the thresholds are ordered %.
+fn check_hegemony(file: &str, h: &HegemonyTuning, errors: &mut Errors) {
+    if h.weights().iter().all(|&w| w == 0) {
+        errors.push(file, "hegemony weights must not all be 0");
+    }
+    if h.end_pct > h.threshold_pct || h.threshold_pct > 100 {
+        errors.push(file, "hegemony needs end_pct <= threshold_pct <= 100");
+    }
+    if h.hold_days == 0 {
+        errors.push(file, "hegemony.hold_days must be above 0");
+    }
+    if h.strife_until_pct > h.end_pct {
+        errors.push(file, "hegemony needs strife_until_pct <= end_pct");
+    }
 }
 
 /// Influence thresholds fit inside `max`, and the gain percentages are %.
@@ -234,6 +331,72 @@ mod tests {
         let t = parse_tuning(FACTION_TUNING_FILE, TUNING, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(t.map(|t| t.decide_every_days), Some(7));
+    }
+
+    #[test]
+    fn strife_at_end_pct_in_the_first_year_is_zero() {
+        let h = real().hegemony;
+        assert_eq!(h.strife(h.end_pct, 0), 0);
+        assert_eq!(h.strife(0, 0), 0);
+    }
+
+    #[test]
+    fn strife_rises_with_score_and_years() {
+        let h = real().hegemony;
+        assert_eq!(
+            h.strife(h.end_pct + 10, 7),
+            10 * h.strife_per_point + 7 * h.strife_per_year
+        );
+    }
+
+    #[test]
+    fn tuning_strife_until_above_end_is_error() {
+        let text = TUNING.replace("strife_until_pct = 50", "strife_until_pct = 61");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("strife_until_pct"))
+        );
+    }
+
+    #[test]
+    fn strife_does_not_overflow() {
+        let h = real().hegemony;
+        assert_eq!(h.strife(u32::MAX, u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn tuning_coalition_leave_over_100_is_error() {
+        let text = TUNING.replace("leave_pct = 45", "leave_pct = 145");
+        assert!(messages(&text).iter().any(|m| m.contains("leave_pct")));
+    }
+
+    #[test]
+    fn tuning_coalition_zero_join_is_error() {
+        let text = TUNING.replace("join_at = 100", "join_at = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("join_at")));
+    }
+
+    #[test]
+    fn tuning_hegemony_with_all_weights_zero_is_error() {
+        let text = TUNING
+            .replace("people = 30", "people = 0")
+            .replace("strength = 30", "strength = 0")
+            .replace("levy = 25", "levy = 0")
+            .replace("chokepoints = 15", "chokepoints = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("weights")));
+    }
+
+    #[test]
+    fn tuning_hegemony_end_above_threshold_is_error() {
+        let text = TUNING.replace("end_pct = 60", "end_pct = 70");
+        assert!(messages(&text).iter().any(|m| m.contains("end_pct")));
+    }
+
+    #[test]
+    fn tuning_hegemony_zero_hold_days_is_error() {
+        let text = TUNING.replace("hold_days = 365", "hold_days = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("hold_days")));
     }
 
     #[test]

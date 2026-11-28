@@ -92,6 +92,7 @@ fn world<'a>(
         wars: NO_WARS.get_or_init(crate::war::Wars::default),
         strengths: &[0, 0, 0],
         supply_reach: 72,
+        chokepoints: &[],
     }
 }
 
@@ -268,4 +269,77 @@ fn pay_for_into_a_rivals_home_achieves_least() {
         .leader
         .scale(t.expand.gain * t.expand.core_gain_pct / 100);
     assert_eq!(paid.map(|p| p.1), Some(core));
+}
+
+#[test]
+fn allies_are_the_others_pledged_against_the_same_power() {
+    let (_, mut f, _, _) = setup();
+    assert!(Faction::allies(&f, 0).is_empty());
+    f[0].coalition = Some((2, 0));
+    f[1].coalition = Some((2, 50));
+    assert_eq!(Faction::allies(&f, 0), vec![1]);
+    f[1].coalition = Some((0, 50));
+    assert!(Faction::allies(&f, 0).is_empty(), "different powers");
+}
+
+#[test]
+fn share_beliefs_coalition_allies_learn_what_the_other_knows() {
+    let (e, mut f, _, _) = setup();
+    let local = e.local(f[0].hub);
+    let hub = f[0].hub;
+    crate::factions::watch(&mut f[0], hub, &local, 5);
+    let seen = local[0].world;
+    f[0].coalition = Some((2, 0));
+    f[1].coalition = Some((2, 0));
+    share_beliefs(&mut f, 6);
+    assert!(f[1].beliefs.worlds[usize::from(seen)].is_some());
+}
+
+#[test]
+fn coalition_move_leaves_once_served_and_the_power_fell() {
+    let (e, mut f, control, t) = setup();
+    let cores = cores_of(&f);
+    let mut w = world(&e, &control, &cores, &t);
+    w.today = t.coalitions.min_days + 100;
+    f[0].coalition = Some((1, 100));
+    // Faction 0 has seen nothing of faction 1: it believes it weak.
+    let event = coalition_move(&mut f, 0, &w);
+    assert_eq!(
+        event,
+        Some(EventKind::CoalitionLeft {
+            member: 0,
+            against: 1,
+            days: t.coalitions.min_days
+        })
+    );
+    assert_eq!(f[0].coalition, None);
+    assert_eq!(f[0].coalition_left, Some((1, w.today)));
+}
+
+#[test]
+fn coalition_move_stays_before_min_days() {
+    let (e, mut f, control, t) = setup();
+    let cores = cores_of(&f);
+    let w = world(&e, &control, &cores, &t);
+    f[0].coalition = Some((1, 90));
+    assert_eq!(coalition_move(&mut f, 0, &w), None);
+    assert_eq!(f[0].coalition, Some((1, 90)));
+}
+
+#[test]
+fn invaded_counts_an_allys_system_with_our_enemy_in_it() {
+    let (mut e, f, control, t) = setup();
+    let cores = cores_of(&f);
+    let ally_world = control
+        .iter()
+        .position(|&c| c == 1)
+        .unwrap_or_else(|| panic!("faction 1 holds a world"));
+    e.worlds[ally_world].forces = vec![0, 0, 7];
+    let mut wars = crate::war::Wars::default();
+    wars.declare(0, 2, 100);
+    let mut w = world(&e, &control, &cores, &t);
+    w.wars = &wars;
+    let system = e.world_systems()[ally_world];
+    assert!(invaded(&w, 0, &[]).is_empty());
+    assert_eq!(invaded(&w, 0, &[1]), vec![(system, 7)]);
 }

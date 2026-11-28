@@ -24,7 +24,9 @@ use crate::famine::FamineWatch;
 use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
+use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
+use crate::lever::{self, Lever, LeverError};
 use crate::pirates::Pirates;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
@@ -52,6 +54,8 @@ pub struct Sim {
     wars: Wars,
     /// Pirate cells and their havens.
     pirates: Pirates,
+    /// True hegemony scores and the hegemon (§8.1).
+    hegemony: HegemonyWatch,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -70,7 +74,10 @@ impl Sim {
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
         let cores = factions::cores(&galaxy, &factions);
+        let factions_len = factions.len();
         let pirates = Pirates::new(content, config.seed, economy.bases());
+        let hegemony =
+            HegemonyWatch::at_start((&galaxy, &economy), &control, factions_len, content);
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -91,6 +98,7 @@ impl Sim {
             military: Military::new(content, config.seed),
             wars: Wars::default(),
             pirates,
+            hegemony,
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -175,6 +183,11 @@ impl Sim {
     }
 
     fn log_all(&mut self, events: Vec<EventKind>) {
+        let scene = factions::Scene {
+            wars: &self.wars,
+            tuning: &self.faction_tuning,
+        };
+        factions::react(&mut self.factions, &mut self.economy, &events, &scene);
         for kind in events {
             self.log.push(self.clock, kind);
         }
@@ -304,6 +317,7 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.hegemony_day();
             self.military_day();
             self.pirate_day();
             self.compact_history();
@@ -332,11 +346,15 @@ impl Sim {
     fn faction_day(&mut self) {
         let mut events = Vec::new();
         let strengths = self.strengths();
+        let chokepoints = self.galaxy.chokepoints();
         let ground = factions::Ground {
             cores: &self.cores,
             strengths: &strengths,
             tuning: &self.faction_tuning,
             supply_reach: self.military.tuning.supply_reach_hours,
+            hegemony: &self.hegemony.scores,
+            hegemon: self.hegemony.hegemon,
+            chokepoints: &chokepoints,
         };
         factions::daily(
             &mut self.factions,
@@ -346,6 +364,86 @@ impl Sim {
             &mut events,
         );
         self.log_all(events);
+    }
+
+    /// Today's true hegemony scores; the hegemon beginning or ending.
+    fn hegemony_day(&mut self) {
+        let strengths = self.strengths();
+        let all = hegemony::measures(
+            (&self.galaxy, &self.economy),
+            &self.control,
+            &strengths,
+            &self.faction_tuning,
+        );
+        let today = self.economy.day;
+        let events = self.hegemony.daily(&all, today, &self.faction_tuning);
+        self.log_all(events);
+    }
+
+    /// Applies a dev-only test lever (DESIGN.md §1 pillar 7) to a run that
+    /// has not started: changes where it starts, never a rule.
+    pub fn apply_lever(&mut self, lever: Lever, content: &Content) -> Result<(), LeverError> {
+        if self.clock != Tick::ZERO {
+            return Err(LeverError::NotAtStart);
+        }
+        match lever {
+            Lever::Hegemon { faction } => {
+                if usize::from(faction) >= self.factions.len() {
+                    return Err(LeverError::UnknownFaction(faction));
+                }
+                let world = (self.galaxy.as_ref(), &mut self.economy);
+                lever::make_hegemon(world, &mut self.factions, faction, &self.faction_tuning);
+                let hub = self.factions[usize::from(faction)].hub;
+                let fleets = self.military.tuning.fleets_max;
+                self.military.grant_fleets(faction, hub, fleets);
+            }
+        }
+        self.restart_control(content);
+        Ok(())
+    }
+
+    /// Control, peaks and hegemony scores from the influence as it stands
+    /// (after a lever).
+    fn restart_control(&mut self, content: &Content) {
+        let t = &self.faction_tuning;
+        self.control = self
+            .economy
+            .worlds
+            .iter()
+            .map(|w| factions::controller(&w.influence, t))
+            .collect();
+        for (f, faction) in self.factions.iter_mut().enumerate() {
+            let held = self
+                .control
+                .iter()
+                .filter(|&&c| usize::from(c) == f)
+                .count();
+            faction.peak_worlds = u32::try_from(held).unwrap_or(0);
+        }
+        let n = self.factions.len();
+        let world = (self.galaxy.as_ref(), &self.economy);
+        self.hegemony = HegemonyWatch::at_start(world, &self.control, n, content);
+    }
+
+    /// True hegemony scores and the hegemon.
+    #[must_use]
+    pub fn hegemony(&self) -> &HegemonyWatch {
+        &self.hegemony
+    }
+
+    /// Faction `f`'s levy and upkeep for a day.
+    #[must_use]
+    pub fn accounts(&self, f: usize) -> (u64, u64) {
+        let Some(faction) = self.factions.get(f) else {
+            return (0, 0);
+        };
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        crate::factions::accounts(
+            &self.economy,
+            &self.control,
+            (me, faction.hub),
+            &self.faction_tuning,
+        )
     }
 
     /// Each faction's own fleet strength.
@@ -428,6 +526,7 @@ impl Sim {
         );
         war::occupation::update_forces(&self.military, &mut self.economy, self.factions.len());
         let strengths = self.strengths();
+        let chokepoints = self.galaxy.chokepoints();
         let w = factions::World {
             economy: &self.economy,
             control: &self.control,
@@ -437,6 +536,7 @@ impl Sim {
             wars: &self.wars,
             strengths: &strengths,
             supply_reach: self.military.tuning.supply_reach_hours,
+            chokepoints: &chokepoints,
         };
         factions::navy::navy_day(&self.factions, &mut self.military, &w);
         self.log_all(events);
@@ -539,6 +639,7 @@ impl Sim {
         self.military.hash_into(&mut h);
         self.wars.hash_into(&mut h);
         self.pirates.hash_into(&mut h);
+        self.hegemony.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {
@@ -598,6 +699,10 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::BattleFought { .. }
             | EventKind::PirateCellFormed { .. }
             | EventKind::PirateCellGone { .. }
+            | EventKind::HegemonyBegan { .. }
+            | EventKind::HegemonyEnded { .. }
+            | EventKind::CoalitionJoined { .. }
+            | EventKind::CoalitionLeft { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..

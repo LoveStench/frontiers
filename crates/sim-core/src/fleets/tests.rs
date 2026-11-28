@@ -75,7 +75,7 @@ fn ordered_ship_buys_its_goods_then_launches_into_a_new_fleet() {
     let corvette = class(&w.m, "corvette");
     let before = w.f[0].treasury;
     let stock: u64 = w.e.worlds[0].stock.iter().sum();
-    w.m.order(0, 0, corvette);
+    w.m.order(0, 0, (corvette, 100));
     let mut events = Vec::new();
     w.m.build_day(&mut w.e, &mut w.f, &mut events);
     assert!(w.f[0].treasury < before, "paid for the goods");
@@ -100,12 +100,73 @@ fn ordered_ship_buys_its_goods_then_launches_into_a_new_fleet() {
 }
 
 #[test]
+fn yard_needs_scale_with_goods_pct_rounding_up() {
+    let mut w = setup();
+    let corvette = class(&w.m, "corvette");
+    w.m.order(0, 0, (corvette, 70));
+    let full = w.m.builds[usize::from(corvette)].clone();
+    let needs = w.m.yard_needs(&w.m.yards[0]);
+    for ((g, want), (h, need)) in full.iter().zip(&needs) {
+        assert_eq!(g, h);
+        assert_eq!(u64::from(*need), (u64::from(*want) * 70).div_ceil(100));
+    }
+}
+
+#[test]
+fn manpower_fleets_take_extra_ships() {
+    let mut w = setup();
+    stocked(&mut w);
+    let corvette = class(&w.m, "corvette");
+    let max = usize::try_from(w.m.tuning.ships_max).unwrap_or(0);
+    w.m.tuning.fleets_max = 1;
+    let extra = w.f[0].traits.manpower.map_or(0, |m| m.extra_ships);
+    assert!(extra > 0, "faction 0 (Cromdar) has manpower");
+    let mut events = Vec::new();
+    for _ in 0..max + 1 {
+        w.m.order(0, 0, (corvette, 100));
+    }
+    for _ in 0..60 {
+        w.m.build_day(&mut w.e, &mut w.f, &mut events);
+        stocked(&mut w);
+        w.e.day += 1;
+    }
+    assert_eq!(w.m.fleets.len(), 1);
+    assert_eq!(w.m.fleets[0].ships.len(), max + 1, "one past ships_max");
+}
+
+#[test]
+fn grant_fleets_gives_full_supplied_fleets_of_the_strongest_class() {
+    let mut w = setup();
+    let fleets = w.m.tuning.fleets_max;
+    w.m.grant_fleets(1, 3, fleets);
+    let strongest = (0..w.m.classes.len())
+        .map(|c| w.m.classes[c].strength)
+        .max()
+        .unwrap_or(0);
+    let ships = w.m.tuning.ships_max;
+    assert_eq!(w.m.fleets_of(1).count(), fleets as usize);
+    assert_eq!(w.m.strength_of(1), strongest * ships * fleets);
+    assert!(
+        w.m.fleets
+            .iter()
+            .all(|f| f.system() == Some(3) && !f.stores.is_empty())
+    );
+}
+
+#[test]
+fn grant_fleets_zero_gives_nothing() {
+    let mut w = setup();
+    w.m.grant_fleets(1, 3, 0);
+    assert!(w.m.fleets.is_empty());
+}
+
+#[test]
 fn yard_with_nothing_on_sale_waits() {
     let mut w = setup();
     for g in 0..w.e.worlds[0].stock.len() {
         w.e.worlds[0].stock[g] = 0;
     }
-    w.m.order(0, 0, 0);
+    w.m.order(0, 0, (0, 100));
     w.m.build_day(&mut w.e, &mut w.f, &mut Vec::new());
     assert!(w.m.yards[0].ready_day.is_none());
 }

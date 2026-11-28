@@ -11,7 +11,9 @@
 use sim_beliefs::observe::Sighting;
 use sim_beliefs::rng::RngStream;
 use sim_beliefs::routes::{NO_ROUTE, Routes};
-use sim_data::factions::FactionTuning;
+use sim_data::factions::{FactionTuning, Restraint, WarNeed};
+
+use crate::coalition::CoalitionView;
 
 /// One action a faction takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +89,29 @@ pub struct Outlook<'a> {
     pub invaded: &'a [(u16, u32)],
     /// Hours from its worlds a fleet can still be supplied.
     pub supply_reach: u32,
+    /// Worlds that seceded from it in strife (its own records); it does
+    /// not expand into them (§8.1).
+    pub closed: &'a [u16],
+    /// Its coalition, if any (§8.1).
+    pub coalition: CoalitionView<'a>,
+    /// What its traits bring to war decisions (Stage 8d).
+    pub temper: TemperView<'a>,
+}
+
+/// What a faction's traits bring to its war decisions (DESIGN.md §7b
+/// Federation and Cromdar): its own restraint and provocation, its own war
+/// need, and everyone's deterrence (public: a power's reserve is known by
+/// reputation).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TemperView<'a> {
+    pub restraint: Option<Restraint>,
+    /// Its provocation toward each faction, by index.
+    pub provocation: &'a [u32],
+    pub war_need: Option<WarNeed>,
+    /// Its war need now (0-100).
+    pub need: u32,
+    /// Each faction's deterrence %, by index (100 for none).
+    pub deterrence: &'a [u32],
 }
 
 /// A scored option.
@@ -186,6 +211,9 @@ fn expand_option(
     blocked: &mut Vec<(u8, i64)>,
 ) -> Option<Scored> {
     let world = u16::try_from(w).ok()?;
+    if o.closed.contains(&world) {
+        return None;
+    }
     let hours = reach(o, w)?;
     let cost = o.tuning.expand.cost + u64::from(hours) * o.tuning.expand.cost_per_hour;
     // Worth taking only if its levy (as well supplied as it was seen)
@@ -208,7 +236,7 @@ fn expand_option(
     // What a pact with this rival forbids (or would forbid) here.
     if let Some(r) = rival_id.filter(|_| holds || ahead) {
         blocked.push((r, score));
-        if o.pacts.iter().any(|p| p.with == r) {
+        if o.pacts.iter().any(|p| p.with == r) || o.coalition.allies.contains(&r) {
             return None;
         }
     }
@@ -288,7 +316,7 @@ fn pact_options(o: &Outlook, blocked: &[(u8, i64)]) -> Vec<Scored> {
         let Ok(with) = u8::try_from(f) else {
             continue;
         };
-        if with == o.me {
+        if with == o.me || pledged_against(o) == Some(with) {
             continue;
         }
         let forbids = blocked.iter().filter(|b| b.0 == with).map(|b| b.1).max();
@@ -320,7 +348,15 @@ pub fn accepts(o: &Outlook, from: u8) -> bool {
         let _ = world_option(o, w, &mut blocked);
     }
     let forbids = blocked.iter().filter(|b| b.0 == from).map(|b| b.1).max();
-    pact_score(o, from) >= o.tuning.pacts.accept && forbids.is_none_or(|g| g <= keep_value(o, from))
+    pledged_against(o) != Some(from)
+        && pact_score(o, from) >= o.tuning.pacts.accept
+        && forbids.is_none_or(|g| g <= keep_value(o, from))
+}
+
+/// The power its coalition stands against, if it is in one.
+#[must_use]
+pub fn pledged_against(o: &Outlook) -> Option<u8> {
+    o.coalition.pledge.map(|(against, _)| against)
 }
 
 /// What keeping a pact with `with` is worth: the pact itself (pact drive
@@ -370,4 +406,4 @@ pub fn cost_of(o: &Outlook, a: Action) -> u64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -74,6 +74,26 @@ impl Leader {
             .unwrap_or_else(|| Self::draw(rng, defs, today, t))
     }
 
+    /// A challenger who overthrows the leader: the fiercest of the drawn
+    /// candidates (most expand tilt less pact tilt; the first on a tie).
+    /// Tilts stay inside the archetypes' bounds, so challenges never
+    /// ratchet a faction to extremes.
+    #[must_use]
+    pub fn challenger(
+        rng: &mut RngStream,
+        defs: &[LeaderDef],
+        today: u32,
+        t: &FactionTuning,
+    ) -> Self {
+        let n = t.leaders.candidates.max(1);
+        let pool: Vec<Self> = (0..n).map(|_| Self::draw(rng, defs, today, t)).collect();
+        let fierce = |l: &Self| l.tilt[0] - l.tilt[2];
+        let best = pool.iter().map(fierce).max().unwrap_or(0);
+        pool.into_iter()
+            .find(|l| fierce(l) == best)
+            .unwrap_or_else(|| Self::draw(rng, defs, today, t))
+    }
+
     /// `amount` scaled by strength: 50% for the weakest, 150% the strongest.
     #[must_use]
     pub fn scale(&self, amount: u32) -> u32 {
@@ -172,6 +192,29 @@ mod tests {
         let mut copy = r.clone();
         let chosen = Leader::succeed(&mut r, defs, 0, t, true);
         assert_eq!(chosen, Leader::draw(&mut copy, defs, 0, t));
+    }
+
+    #[test]
+    fn challenger_is_the_fiercest_candidate() {
+        let c = content();
+        let defs = &c.factions["cromdar"].leaders;
+        let t = &c.faction_tuning;
+        for i in 0..20 {
+            let mut r = rng(i);
+            let mut copy = r.clone();
+            let chosen = Leader::challenger(&mut r, defs, 5, t);
+            let pool: Vec<Leader> = (0..t.leaders.candidates)
+                .map(|_| Leader::draw(&mut copy, defs, 5, t))
+                .collect();
+            let fierce = |l: &Leader| l.tilt[0] - l.tilt[2];
+            let best = pool.iter().map(fierce).max().unwrap_or(0);
+            assert_eq!(fierce(&chosen), best);
+            assert_eq!(
+                chosen,
+                *pool.iter().find(|l| fierce(l) == best).unwrap_or(&chosen)
+            );
+            assert_eq!(chosen.since_day, 5);
+        }
     }
 
     #[test]

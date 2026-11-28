@@ -12,7 +12,9 @@ mod galaxy_gen;
 mod hunger;
 mod lint;
 mod sweep;
+mod sweep_churn;
 mod sweep_factions;
+mod sweep_hegemony;
 
 use std::process::ExitCode;
 
@@ -47,7 +49,7 @@ fn main() -> ExitCode {
     let result = match cli {
         Cli::Run(run_args) => run(&run_args),
         Cli::Bench(run_args) => bench::bench(&run_args, &build()),
-        Cli::Chronicle(run_args) => chronicle::chronicle(&run_args, &build()),
+        Cli::Chronicle { run, lever } => chronicle::chronicle(&run, lever.as_deref(), &build()),
         Cli::Gen(gen_args) => galaxy_gen::gen_one(&gen_args, &build()),
         Cli::GenSweep(sweep_args) => galaxy_gen::sweep(&sweep_args),
         Cli::Sweep(history) => sweep::sweep(&history),

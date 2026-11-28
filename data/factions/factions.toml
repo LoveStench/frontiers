@@ -18,6 +18,20 @@
 # leaders: the archetypes its leaders are drawn from (§14c). A leader's
 #   tilt is added to the drives while they rule; each new leader draws
 #   every tilt between 0 and the value given (keeping its sign).
+# traits (Stage 8d; any faction may carry any of them, numbers shared in
+#   tuning.toml):
+#   restraint: goes to war on a faction only once that faction's
+#     provocation reaches `provocation`; mobilises `mobilise_days` before
+#     its fleets move in a war; others believe its forces
+#     `deterrence_pct` % of what they have sighted (its reserve).
+#   war_need: need (0-100) grows `per_year` in peace and each day at war
+#     wears `war_drain` days of peace off it; it feeds desperation, and at
+#     `urgent` or more it goes to war on any rival it can beat; targets are
+#     weighed by plunder and weakness (`plunder`).
+#   manpower: builds its cheapest warships, its yards need `goods_pct` % of
+#     the goods, and its fleets take `extra_ships` more ships.
+#   challenge: a leader who loses a war or leads a weak spell is overthrown
+#     by the fiercest rival.
 
 [factions.federation]
 name = "Federation of Sol"
@@ -37,6 +51,9 @@ tilt = { pact = 15, expand = -10 }
 archetype = "Frontier admiral"
 names = ["Rafe Ostrander", "Kaya Mbeki", "Dorian Hale", "Sunniva Brekke"]
 tilt = { expand = 15, pact = -5 }
+
+[factions.federation.traits]
+restraint = { provocation = 100, mobilise_days = [30, 60], deterrence_pct = 150 }
 
 [factions.merchants]
 name = "Merchants of the Glacier"
@@ -75,3 +92,8 @@ tilt = { expand = 20, pact = -10 }
 archetype = "Iron quartermaster"
 names = ["Teshk Coldledger", "Ormak Grimtally", "Hezra Blackmanifest"]
 tilt = { consolidate = 20, expand = -5 }
+
+[factions.cromdar.traits]
+war_need = { per_year = 30, war_drain = 3, urgent = 60, plunder = 30 }
+manpower = { goods_pct = 70, extra_ships = 2 }
+challenge = true

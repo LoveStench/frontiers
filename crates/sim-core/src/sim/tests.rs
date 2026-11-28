@@ -239,3 +239,91 @@ fn sim_headlines_are_galaxy_creation_and_famines() {
     }));
     assert!(!is_headline(&EventKind::BubbleOpened));
 }
+
+#[test]
+fn apply_lever_hegemon_hands_worlds_and_rescores() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    let before = sim.hegemony().scores[1];
+    assert_eq!(sim.apply_lever(Lever::Hegemon { faction: 1 }, &c), Ok(()));
+    let held = sim.control().iter().filter(|&&f| f == 1).count();
+    assert_eq!(
+        held,
+        sim.galaxy().worlds.len() * lever::HEGEMON_WORLDS_PCT / 100
+    );
+    assert_eq!(sim.factions()[1].peak_worlds as usize, held);
+    assert!(sim.hegemony().scores[1] > before);
+}
+
+#[test]
+fn apply_lever_hegemon_hands_a_full_navy() {
+    let c = content();
+    let mut s = sim(1);
+    assert_eq!(s.military.strength_of(0), 0);
+    assert!(s.apply_lever(Lever::Hegemon { faction: 0 }, &c).is_ok());
+    assert_eq!(
+        s.military.fleets_of(0).count(),
+        s.military.tuning.fleets_max as usize
+    );
+    assert!(s.military.strength_of(0) > 0);
+}
+
+#[test]
+fn apply_lever_after_the_start_is_refused() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    sim.step_hour();
+    assert_eq!(
+        sim.apply_lever(Lever::Hegemon { faction: 0 }, &c),
+        Err(LeverError::NotAtStart)
+    );
+}
+
+#[test]
+fn apply_lever_unknown_faction_is_refused() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        sim.apply_lever(Lever::Hegemon { faction: 9 }, &c),
+        Err(LeverError::UnknownFaction(9))
+    );
+}
+
+#[test]
+fn sim_accounts_hold_a_levy_and_upkeep_for_a_held_realm() {
+    let s = sim(7);
+    let (levy, upkeep) = s.accounts(0);
+    assert!(levy > 0 && upkeep > 0, "levy {levy}, upkeep {upkeep}");
+}
+
+#[test]
+fn sim_accounts_unknown_faction_is_zero() {
+    assert_eq!(sim(7).accounts(usize::MAX), (0, 0));
+}
+
+/// Sim 7 with one Federation (faction 1) fleet stationed at `station`,
+/// mobilising until `until`; runs a week; returns the fleet's station.
+fn fleet_station_after_a_week(station: u16, until: u32) -> u16 {
+    let mut s = sim(7);
+    let hub = s.factions[1].hub;
+    let at = s.military.new_fleet(1, hub);
+    let ship = s.military.new_ship_for_test(0);
+    s.military.fleets[at].ships.push(ship);
+    s.military.top_up(at, 0);
+    s.military.fleets[at].station = station;
+    s.factions[1].temper.mobilised_on = until;
+    s.step_hours(HOURS_PER_DAY * 7);
+    s.military.fleets[at].station
+}
+
+#[test]
+fn sim_a_mobilising_faction_leaves_its_fleets_where_they_are() {
+    let far = sim(7).galaxy.systems.len() as u16 - 1;
+    assert_eq!(fleet_station_after_a_week(far, u32::MAX), far);
+}
+
+#[test]
+fn sim_once_mobilised_its_fleets_take_their_stations() {
+    let far = sim(7).galaxy.systems.len() as u16 - 1;
+    assert_ne!(fleet_station_after_a_week(far, 0), far);
+}
