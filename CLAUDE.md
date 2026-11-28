@@ -11,8 +11,8 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 - **Simulation:** Rust, in a cargo workspace. Headless and deterministic. This is the game; the front end only shows it.
 - **Front end:** Godot 4.7, 2D, GDScript for thin UI code. Godot 4 syntax only; no Godot 3 APIs. Static typing on all GDScript variables, parameters and return types.
 - **Bridge:** godot-rust (GDExtension). Confirm it supports Godot 4.7 in the first spike before relying on it.
-- **Platforms:** Windows x86-64 and Linux x86-64 (Steam Deck). Keyboard and mouse first, with room for a controller later.
-- **Targets:** reference PC = RTX 3060 class, 6-8 core CPU, 16 GB RAM (1440p60, 4K60 via render scaling). Steam Deck: 800p at 30fps on low tiers. The dev PC is faster than the reference, so performance is judged on the throttled profile (see `docs/performance.md`).
+- **Platforms:** Windows x86-64 and Linux x86-64. Keyboard and mouse only (no Steam Deck or controller target).
+- **Targets:** reference PC = RTX 3060 class, 6-8 core CPU, 16 GB RAM (1440p60, 4K60 via render scaling). The dev PC is faster than the reference, so performance is judged on the throttled profile (see `docs/performance.md`).
 
 ## Project structure
 - `crates/sim-core/`: the simulation's ground truth (galaxy, factions, economy, crews, ship, boarding). No Godot dependency.
@@ -33,7 +33,7 @@ Companion docs: `docs/build-order.md` (stages and their exit criteria), `docs/ar
 - **Beliefs only:** faction and crew AI read from the belief store, never ground truth. The API makes ground truth unreachable from AI code.
 - **Same rules for everyone:** the player is a crew with an input source. Never special-case the player in sim logic.
 - **No observer effect:** abstract and full-fidelity resolution share one state schema and give statistically equivalent results. Materialising a fleet conserves state; nothing is re-rolled.
-- **Seeds:** a seed is one shareable string that encodes game version, content-data hash and generation config. It works across Windows and Linux/Steam Deck on the same version; entering one from another version or content hash fails clearly.
+- **Seeds:** a seed is one shareable string that encodes game version, content-data hash and generation config. It works across Windows and Linux on the same version; entering one from another version or content hash fails clearly.
 - **Data-driven:** goods, factions, ship classes, contracts and numbers live in `data/`, not in code. Balance numbers are easy-to-change data.
 - Anything on the "hardest to change" list in DESIGN.md §16: stop and bring the user the options before building.
 
@@ -120,4 +120,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 56). Build order approved (`docs/build-order.md`). Stages 0-7, 6b and 8a-8c merged (tags `stage-00` to `stage-07`, `stage-06b`, `stage-08a` to `stage-08c`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8d (the four majors, hegemony and coalitions). Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 57). Build order approved (`docs/build-order.md`). Stages 0-7, 6b and 8a-8c merged (tags `stage-00` to `stage-07`, `stage-06b`, `stage-08a` to `stage-08c`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8d (the four majors, hegemony and coalitions). Stage 8 is split into 8a-8d (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

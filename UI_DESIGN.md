@@ -10,7 +10,7 @@ Status: draft. Items marked PROPOSED or OPEN need the owner's approval.
 5. Crew are at least competent. Do not ask the captain to do what crew handle themselves.
 
 ## Targets
-- PC, keyboard and mouse. Steam Deck is out of scope for the UI.
+- PC, keyboard and mouse. Steam Deck and controllers are not targets (DESIGN.md §16).
 - PROPOSED: design at 1920x1080 as the minimum, scale cleanly to 4K.
 
 ## Attention levels (PROPOSED)

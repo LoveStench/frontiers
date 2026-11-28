@@ -127,6 +127,6 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Exit: **first real playtest**: a full early-to-mid game session.
 
 ### Stage 17: Platform polish
-- Effects tiers (reference PC, 4K scaling, Steam Deck 30fps), controller readiness, Steam hooks, save compaction.
+- Effects tiers (reference PC, 4K scaling), Steam hooks, save compaction.
 - Release workflow (tag-triggered, see CLAUDE.md "Releases"); after sign-off, bump to `0.1.0` and tag `v0.1.0`.
-- Exit: performance targets met on the throttled profile and on a Steam Deck.
+- Exit: performance targets met on the throttled profile.
