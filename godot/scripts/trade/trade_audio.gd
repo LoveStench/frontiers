@@ -35,6 +35,8 @@ static func cue_for(event: Dictionary, player_trader: int) -> String:
 			return "depart"
 		"arrived":
 			return "arrive"
+		"raided":
+			return "raided"
 	return ""
 
 

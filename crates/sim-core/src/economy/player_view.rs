@@ -5,7 +5,7 @@
 
 use super::Economy;
 use super::chart::charted_hours;
-use super::trader::{self, Place, Sighting, Trader};
+use super::trader::{self, Place, RaidNote, Sighting, Trader};
 use super::trading::TradeNote;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +57,11 @@ pub struct PlayerView {
     pub memory: Vec<MemoryView>,
     /// Recent trades at the docked system (empty under way), oldest first.
     pub traffic: Vec<TradeNote>,
+    /// The last time pirates raided it, if any.
+    pub last_raid: Option<RaidNote>,
+    /// Systems it remembers pirates at (raided leaving them):
+    /// (system, day raided, day it stops remembering).
+    pub pirates_seen: Vec<(u16, u32, u32)>,
 }
 
 impl PlayerView {
@@ -87,6 +92,13 @@ impl PlayerView {
                 .collect(),
             memory,
             traffic: docked.map_or_else(Vec::new, |s| e.recent[usize::from(s)].clone()),
+            last_raid: t.last_raid.clone(),
+            pirates_seen: t
+                .avoid
+                .iter()
+                .filter(|&&(_, until)| until > e.day)
+                .map(|&(s, until)| (s, until.saturating_sub(e.raid_memory_days), until))
+                .collect(),
         }
     }
 }

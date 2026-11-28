@@ -77,6 +77,9 @@ func show_system(system: int) -> void:
 			if docked_here
 			else TradeFormat.map_chip(system, _player)
 		)
+		var seen: Dictionary = RaidFormat.seen_at(system, _player)
+		if not seen.is_empty():
+			_system_info.text += "\n" + RaidFormat.info(seen, canvas.today())
 		_price_lines.text = (
 			"Live prices are on the market screen (T)." if docked_here else _memory_text(system)
 		)

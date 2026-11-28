@@ -38,6 +38,21 @@ func test_selecting_a_remembered_system_shows_its_prices() -> void:
 	assert_str((map.get_node("%PlotButton") as Button).text).is_equal("Plot route · 10 h")
 
 
+func test_a_system_where_you_were_raided_says_so() -> void:
+	var map: TradeMap = _make_map()
+	map.set_state(
+		TradeFixtures.galaxy(),
+		TradeFixtures.raided_player(),
+		TradeFixtures.economy(),
+		TradeFixtures.goods(),
+		72,
+	)
+	map.canvas.select(1)
+	assert_str((map.get_node("%MapSystemInfo") as Label).text).contains(
+		"Pirates raided you leaving here 2 days ago."
+	)
+
+
 func test_selecting_an_unknown_system_offers_to_go_there() -> void:
 	var map: TradeMap = _make_map()
 	map.canvas.select(3)

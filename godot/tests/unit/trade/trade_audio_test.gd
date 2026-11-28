@@ -3,7 +3,14 @@ extends GdUnitTestSuite
 ## events map to cues that exist; other traders' events are silent.
 
 const ME: int = 7
-const CUES: Array[String] = ["trade_buy", "trade_sell", "depart", "arrive", "trade_refused"]
+const CUES: Array[String] = [
+	"trade_buy",
+	"trade_sell",
+	"depart",
+	"arrive",
+	"trade_refused",
+	"raided",
+]
 
 
 func _make_audio() -> TradeAudio:
@@ -24,6 +31,13 @@ func test_buy_and_sell_sound_different() -> void:
 func test_departure_and_arrival_have_cues() -> void:
 	assert_str(TradeAudio.cue_for({ "kind": "departed", "trader": ME }, ME)).is_equal("depart")
 	assert_str(TradeAudio.cue_for({ "kind": "arrived", "trader": ME }, ME)).is_equal("arrive")
+
+
+func test_a_raid_on_the_player_has_a_cue_and_others_do_not() -> void:
+	assert_str(TradeAudio.cue_for({ "kind": "raided", "trader": ME, "system": 1 }, ME)).is_equal(
+		"raided"
+	)
+	assert_str(TradeAudio.cue_for({ "kind": "raided", "trader": 3, "system": 1 }, ME)).is_empty()
 
 
 func test_other_traders_and_other_events_are_silent() -> void:

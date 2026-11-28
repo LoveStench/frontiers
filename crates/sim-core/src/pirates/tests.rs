@@ -104,7 +104,7 @@ fn raid_takes_cargo_fences_at_haven_and_logs() {
     let haven = usize::from(s.p.cells[0].haven);
     let (stock, credits) = (s.e.worlds[haven].stock[0], s.p.cells[0].credits);
     let mut events = Vec::new();
-    s.p.raid_hour(&mut s.e, &mut events);
+    s.p.raid_hour(&mut s.e, 5, &mut events);
     let taken = u64::from(100 * s.p.tuning.raid_take_pct / 100);
     assert_eq!(u64::from(s.e.traders[0].held()), 100 - taken);
     assert_eq!(s.e.worlds[haven].stock[0], stock + taken);
@@ -119,7 +119,7 @@ fn raid_takes_cargo_fences_at_haven_and_logs() {
 fn raid_makes_trader_avoid_the_system() {
     let mut s = formed();
     let system = departing(&mut s);
-    s.p.raid_hour(&mut s.e, &mut Vec::new());
+    s.p.raid_hour(&mut s.e, 5, &mut Vec::new());
     let until = s.e.day + s.p.tuning.avoid_days;
     assert_eq!(s.e.traders[0].avoid, vec![(system, until)]);
 }
@@ -130,7 +130,7 @@ fn raid_empty_hold_is_skipped() {
     departing(&mut s);
     s.e.traders[0].hold.clear();
     let mut events = Vec::new();
-    s.p.raid_hour(&mut s.e, &mut events);
+    s.p.raid_hour(&mut s.e, 5, &mut events);
     assert!(events.is_empty());
 }
 
@@ -143,7 +143,7 @@ fn raid_elsewhere_is_skipped() {
         .unwrap_or(0);
     s.e.departures = vec![(0, away)];
     let mut events = Vec::new();
-    s.p.raid_hour(&mut s.e, &mut events);
+    s.p.raid_hour(&mut s.e, 5, &mut events);
     assert!(events.is_empty());
     assert_eq!(s.e.traders[0].held(), 100);
 }
@@ -153,7 +153,7 @@ fn raid_zero_chance_never_raids() {
     let mut s = formed();
     s.p.tuning.raid_chance_pct = 0;
     departing(&mut s);
-    s.p.raid_hour(&mut s.e, &mut Vec::new());
+    s.p.raid_hour(&mut s.e, 5, &mut Vec::new());
     assert_eq!(s.e.traders[0].held(), 100);
 }
 
@@ -230,4 +230,19 @@ fn day_cell_moves_within_its_grounds_after_its_stay() {
             assert!(c.move_day > d && c.move_day <= d + s.p.tuning.stay_days);
         }
     }
+}
+
+#[test]
+fn raid_leaves_a_note_on_the_trader() {
+    let mut s = formed();
+    let system = departing(&mut s);
+    s.p.raid_hour(&mut s.e, 5, &mut Vec::new());
+    let note = s.e.traders[0]
+        .last_raid
+        .clone()
+        .unwrap_or_else(|| panic!("no note"));
+    let taken = 100 * s.p.tuning.raid_take_pct / 100;
+    assert_eq!((note.hour, note.system), (5, system));
+    assert_eq!(note.taken, vec![(0, taken)]);
+    assert_eq!(note.paid, u64::from(taken) * 10, "paid 10 a unit");
 }

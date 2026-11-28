@@ -48,6 +48,9 @@ static func _draw_systems(c: TradeMapCanvas) -> void:
 		c.draw_circle(at, c.system_radius_px, colour)
 		if s == c.selected:
 			c.draw_arc(at, c.system_radius_px + 5.0, 0.0, TAU, 32, c.name_colour, 1.5, true)
+		var seen: Dictionary = RaidFormat.seen_at(s, p)
+		if not seen.is_empty():
+			c.draw_arc(at, c.system_radius_px + 9.0, 0.0, TAU, 32, c.pirate_colour, 2.5, true)
 		var name: String = TradeFormat.system_name(s, c.galaxy())
 		c.draw_string(
 			font,
@@ -59,6 +62,10 @@ static func _draw_systems(c: TradeMapCanvas) -> void:
 			c.name_colour,
 		)
 		var chip: String = TradeFormat.map_chip(s, p)
+		var chip_colour: Color = _chip_colour(c, chip)
+		if not seen.is_empty() and chip != "live":
+			chip = RaidFormat.chip(seen, c.today())
+			chip_colour = c.pirate_colour
 		c.draw_string(
 			font,
 			at + Vector2(10, 17),
@@ -66,7 +73,7 @@ static func _draw_systems(c: TradeMapCanvas) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			CHIP_SIZE,
-			_chip_colour(c, chip),
+			chip_colour,
 		)
 
 

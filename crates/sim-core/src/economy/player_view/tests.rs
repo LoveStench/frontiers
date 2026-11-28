@@ -121,3 +121,31 @@ fn player_view_traffic_lists_trades_at_the_docked_system() {
         .unwrap_or_else(|| panic!("no traffic"));
     assert_eq!((last.hour, last.world, last.good, last.qty), (3, w, g, 1));
 }
+
+#[test]
+fn player_view_without_raids_has_none() {
+    let (_, e) = setup();
+    let v = PlayerView::of(&e, player(&e));
+    assert_eq!(v.last_raid, None);
+    assert!(v.pirates_seen.is_empty());
+}
+
+#[test]
+fn player_view_shows_last_raid_and_remembered_pirates() {
+    let (_, mut e) = setup();
+    let p = player(&e);
+    e.day = 100;
+    e.traders[p].load(0, 40, 400, 0);
+    let until = 100 + e.raid_memory_days;
+    e.traders[p].raided(50, (3, 2_405), (100, until));
+    e.traders[p].avoid.push((4, 100));
+    let v = PlayerView::of(&e, p);
+    let raid = v.last_raid.unwrap_or_else(|| panic!("no raid"));
+    assert_eq!((raid.hour, raid.system, raid.paid), (2_405, 3, 200));
+    assert_eq!(raid.taken, vec![(0, 20)]);
+    assert_eq!(
+        v.pirates_seen,
+        vec![(3, 100, until)],
+        "expired system 4 left out"
+    );
+}

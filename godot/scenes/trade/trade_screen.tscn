@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/trade/trade_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://scenes/trade/trade_map.tscn" id="2_map"]
 [ext_resource type="PackedScene" path="res://scenes/trade/market_view.tscn" id="3_market"]
 [ext_resource type="Script" path="res://scripts/trade/trade_audio.gd" id="4_audio"]
+[ext_resource type="PackedScene" path="res://scenes/trade/raid_banner.tscn" id="5_raid"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_view"]
 
@@ -96,6 +97,11 @@ visible = false
 layout_mode = 2
 autowrap_mode = 3
 theme_override_colors/font_color = Color(0.941176, 0.639216, 0.368627, 1)
+
+[node name="RaidBanner" parent="." instance=ExtResource("5_raid")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="Views" type="MarginContainer" parent="."]
 layout_mode = 2

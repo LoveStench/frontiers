@@ -61,6 +61,20 @@ static func economy() -> Dictionary:
 
 ## Docked at system 0 holding 50 ore (paid 20); remembers world 2 (seen 4
 ## days ago: buys water at 13, ~15 on arrival; had 900 ore spare at 5).
+## The fixture player just raided leaving Marmund (system 1) on day 1 at
+## 22:00: 120 Water and 8 Ore taken, 2,560 cr paid; remembered to day 91.
+static func raided_player() -> Dictionary:
+	var p: Dictionary = player()
+	p["last_raid"] = {
+		"hour": 46,
+		"system": 1,
+		"taken": [{ "good": 0, "qty": 120 }, { "good": 1, "qty": 8 }],
+		"paid": 2560,
+	}
+	p["pirates_seen"] = [{ "system": 1, "raided_day": 1, "until_day": 91 }]
+	return p
+
+
 static func player() -> Dictionary:
 	return {
 		"trader": 7,

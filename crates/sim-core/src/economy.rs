@@ -75,6 +75,9 @@ pub struct Economy {
     /// The trader the player commands, if any.
     pub player: Option<usize>,
     player_memory: u32,
+    /// Days a raided trader remembers pirates at a system (pirate tuning).
+    #[serde(default)]
+    pub raid_memory_days: u32,
     /// Truth events (shortages, command-piloted traders' actions), drained
     /// into the log by the sim.
     #[serde(skip)]
@@ -122,6 +125,7 @@ impl Economy {
             recent: vec![Vec::new(); galaxy.systems.len()],
             player: None,
             player_memory: e.tuning.player.memory,
+            raid_memory_days: content.fleets.pirates.avoid_days,
             events: Vec::new(),
             arrivals: Vec::new(),
             departures: Vec::new(),
@@ -151,6 +155,7 @@ impl Economy {
                 memory: Vec::new(),
                 memory_cap: self.trading.memory,
                 avoid: Vec::new(),
+                last_raid: None,
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
             };

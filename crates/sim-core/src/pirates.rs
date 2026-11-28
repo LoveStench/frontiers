@@ -96,7 +96,7 @@ impl Pirates {
 
     /// The hour's raids: each trade ship that left a system where a cell
     /// lies in wait may be raided.
-    pub fn raid_hour(&mut self, economy: &mut Economy, events: &mut Vec<EventKind>) {
+    pub fn raid_hour(&mut self, economy: &mut Economy, hour: u64, events: &mut Vec<EventKind>) {
         if self.cells.is_empty() {
             return;
         }
@@ -110,7 +110,7 @@ impl Pirates {
             {
                 continue;
             }
-            let value = self.raid(c, i, economy);
+            let value = self.raid(c, (i, hour), economy);
             events.push(EventKind::TraderRaided {
                 cell: self.cells[c].id,
                 trader: u32::try_from(i).unwrap_or(u32::MAX),
@@ -122,13 +122,16 @@ impl Pirates {
 
     /// Cell `c` raids trader `i`: the loot goes on the haven's market and
     /// the cell is paid its fence share. Returns the loot's value there.
-    fn raid(&mut self, c: usize, i: usize, economy: &mut Economy) -> u64 {
+    fn raid(&mut self, c: usize, (i, hour): (usize, u64), economy: &mut Economy) -> u64 {
         let t = &self.tuning;
         let cell = &mut self.cells[c];
         let today = economy.day;
         let trader = &mut economy.traders[i];
-        let taken = trader.lose_share(t.raid_take_pct);
-        trader.avoid_until(cell.system, today, today + t.avoid_days);
+        let taken = trader.raided(
+            t.raid_take_pct,
+            (cell.system, hour),
+            (today, today + t.avoid_days),
+        );
         let haven = &mut economy.worlds[usize::from(cell.haven)];
         let mut value = 0;
         for (g, units) in taken {

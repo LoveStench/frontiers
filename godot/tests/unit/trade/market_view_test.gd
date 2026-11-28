@@ -114,3 +114,12 @@ func test_many_worlds_here_still_fit_the_window() -> void:
 	await await_idle_frame()
 	# The trade screen gives the market the base width less its margins.
 	assert_float(view.get_combined_minimum_size().x).is_less_equal(1248.0)
+
+
+func test_a_raid_shows_in_the_traffic_by_its_hour() -> void:
+	var view: MarketView = _make_view()
+	var p: Dictionary = TradeFixtures.raided_player()
+	view.set_state(TradeFixtures.galaxy(), TradeFixtures.economy(), p, TradeFixtures.goods())
+	var lines: PackedStringArray = (view.get_node("%TrafficLines") as Label).text.split("\n")
+	assert_str(lines[0]).starts_with("Day 1, 22:00  Pirates raided you leaving Marmund")
+	assert_str(lines[1]).starts_with("22:00  Ship 117 sold")

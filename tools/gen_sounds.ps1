@@ -68,3 +68,4 @@ New-Cue 'trade_sell'     0.35 'tone'   780    1040  0.12   0.45
 New-Cue 'depart'         0.90 'sweep'  90     180   0.40   0.55
 New-Cue 'arrive'         0.90 'sweep'  180    90    0.40   0.55
 New-Cue 'trade_refused'  0.22 'tone'   200    160   0.08   0.45
+New-Cue 'raided'         0.70 'noise'  140    60    0.22   0.75

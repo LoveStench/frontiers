@@ -361,7 +361,8 @@ impl Sim {
     /// The hour's pirate raids (on the hour's departures, then cleared).
     fn raids(&mut self) {
         let mut events = Vec::new();
-        self.pirates.raid_hour(&mut self.economy, &mut events);
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        self.pirates.raid_hour(&mut self.economy, hour, &mut events);
         self.economy.departures.clear();
         self.log_all(events);
     }

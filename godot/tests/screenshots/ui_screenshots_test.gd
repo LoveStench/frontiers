@@ -89,3 +89,41 @@ func test_screenshots_after_years_of_fast_forward() -> void:
 	await _runner.simulate_frames(5)
 	await _shoot_trade("later")
 	await _shoot_dev_tabs("later")
+
+
+## The player as just raided leaving a charted system next to where it is
+## docked (the sim rarely raids the player in a short run, so the shot
+## feeds the screens the same data a raid would).
+func _raided_player() -> Dictionary:
+	var p: Dictionary = _bridge().player_state()
+	var hours: PackedInt64Array = p.get("hours_to", PackedInt64Array())
+	var charted: PackedInt64Array = p.get("charted", PackedInt64Array())
+	var system: int = 0
+	for s: int in hours.size():
+		if s != p.get("docked", -1) and hours[s] > 0 and charted[s] == 1:
+			system = s
+			break
+	var day: int = _bridge().day()
+	p["last_raid"] = {
+		"hour": day * 24,
+		"system": system,
+		"taken": [{ "good": 0, "qty": 120 }, { "good": 4, "qty": 8 }],
+		"paid": 19840,
+	}
+	p["pirates_seen"] = [{ "system": system, "raided_day": day, "until_day": day + 90 }]
+	return p
+
+
+func test_screenshots_of_the_raid_notice() -> void:
+	var screen: TradeScreen = _runner.find_child("TradeScreen") as TradeScreen
+	var p: Dictionary = _raided_player()
+	var galaxy: Dictionary = _bridge().galaxy_state()
+	var goods: Array = _bridge().goods()
+	screen.raid_banner.show_state(p, galaxy, goods)
+	_runner.simulate_action_pressed("trade_show_map")
+	screen.trade_map.set_state(galaxy, p, _bridge().economy_state(), goods, _bridge().day() * 24)
+	screen.trade_map.canvas.select(p["last_raid"]["system"])
+	await _shoot("raid_trade_map")
+	_runner.simulate_action_pressed("trade_show_market")
+	screen.market.set_state(galaxy, _bridge().economy_state(), p, goods)
+	await _shoot("raid_market")

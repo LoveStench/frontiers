@@ -10,6 +10,9 @@ signal buy_requested(world: int, good: int, qty: int)
 signal sell_requested(world: int, good: int, qty: int)
 
 const COLUMNS: int = 7
+## Trades a system's traffic list holds at most (RECENT_TRADES in Rust):
+## a raid older than a full list is not shown in it.
+const MAX_TRAFFIC: int = 8
 const LIVE_COLOUR: Color = Color("#7fd08a")
 const RISING_COLOUR: Color = Color("#f0a35e")
 const FALLING_COLOUR: Color = Color("#8ec5ff")
@@ -161,8 +164,15 @@ func _traffic_text() -> String:
 	var lines: Array[String] = []
 	var me: int = _player.get("trader", -1)
 	var traffic: Array = _player.get("traffic", [])
+	var raid: Dictionary = _player.get("last_raid", { })
+	var raid_shown: bool = raid.is_empty()
 	for i: int in range(traffic.size() - 1, -1, -1):
+		if not raid_shown and int(raid["hour"]) >= int(traffic[i].get("hour", 0)):
+			lines.append(RaidFormat.traffic_line(raid, _goods, _galaxy))
+			raid_shown = true
 		lines.append(TradeFormat.traffic_line(traffic[i], _goods, me))
+	if not raid_shown and traffic.size() < MAX_TRAFFIC:
+		lines.append(RaidFormat.traffic_line(raid, _goods, _galaxy))
 	return "No trades seen here yet." if lines.is_empty() else "\n".join(lines)
 
 

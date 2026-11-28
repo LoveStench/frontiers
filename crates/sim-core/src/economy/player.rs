@@ -34,6 +34,7 @@ impl Economy {
             memory: Vec::new(),
             memory_cap: self.player_memory,
             avoid: Vec::new(),
+            last_raid: None,
             chart,
             rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
         });

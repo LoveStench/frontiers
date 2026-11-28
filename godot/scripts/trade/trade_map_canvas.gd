@@ -21,6 +21,8 @@ const CLICK_SLOP: float = 4.0
 @export var live_colour: Color = Color("#7fd08a")
 @export var memory_colour: Color = Color("#a9b0bb")
 @export var faded_colour: Color = Color("#6b7280")
+## Systems where pirates raided you (ring and chip).
+@export var pirate_colour: Color = Color("#ff6b5a")
 @export var system_radius_px: float = 6.0
 @export var pick_radius_px: float = 12.0
 
@@ -192,6 +194,11 @@ func ship_px() -> Vector2:
 	var span: float = maxf(float(_player["arrive"] - _player["depart"]), 1.0)
 	var done: float = clampf((_hour + hour_fraction - _player["depart"]) / span, 0.0, 1.0)
 	return pos_of(from).lerp(pos_of(to), done)
+
+
+## The game day now (from the last state's hour).
+func today() -> int:
+	return _hour / 24
 
 
 func galaxy() -> Dictionary:
