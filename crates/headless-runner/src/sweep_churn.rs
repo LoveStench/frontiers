@@ -11,6 +11,13 @@ use sim_core::history::TICKS_PER_DECADE;
 /// broken, coalitions joined.
 const CHURN: [u64; 3] = [52, 48, 60];
 
+/// The band (agreed 2026-11-28 from a 100 × 100 measurement: median 1.5,
+/// 95th percentile 4.3): a seed's mean churn per decade, in tenths, from
+/// 0.5 to 6...
+pub const BAND_X10: [u64; 2] = [5, 60];
+/// ...in at least this % of seeds (the rest are weird seeds).
+pub const IN_BAND_MIN_PCT: u64 = 80;
+
 /// Churn per full decade of one run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChurnRow {
@@ -68,6 +75,22 @@ impl ChurnRow {
     pub fn csv_fields(&self) -> String {
         let (lo, hi) = self.range();
         format!("{},{lo},{hi}", self.mean_x10())
+    }
+}
+
+/// Criterion 4 across seeds: enough of them churn inside the band.
+#[must_use]
+pub fn failures(rows: &[ChurnRow]) -> Vec<String> {
+    let [lo, hi] = BAND_X10;
+    let inside = rows
+        .iter()
+        .filter(|r| (lo..=hi).contains(&r.mean_x10()))
+        .count() as u64;
+    match (inside * 100).checked_div(rows.len() as u64) {
+        Some(pct) if pct < IN_BAND_MIN_PCT => vec![format!(
+            "{pct}% of seeds churn 0.5-6 times a decade (least {IN_BAND_MIN_PCT}%)"
+        )],
+        _ => Vec::new(),
     }
 }
 
@@ -129,6 +152,30 @@ mod tests {
     fn line_shows_min_median_max() {
         let l = line(&[row(&[1]), row(&[3]), row(&[5])]);
         assert!(l.contains("mean x10 10/30/50"), "{l}");
+    }
+
+    #[test]
+    fn failures_pass_with_enough_seeds_in_band() {
+        let mut rows = vec![row(&[2]); 8];
+        rows.extend([row(&[0]), row(&[9])]);
+        assert!(failures(&rows).is_empty(), "8 of 10 is 80%");
+    }
+
+    #[test]
+    fn failures_with_too_few_in_band() {
+        let mut rows = vec![row(&[2]); 7];
+        rows.extend([row(&[0]), row(&[0]), row(&[7])]);
+        assert_eq!(failures(&rows).len(), 1, "7 of 10");
+    }
+
+    #[test]
+    fn failures_band_edges_are_inside() {
+        assert!(failures(&[row(&[1, 0]), row(&[6])]).is_empty());
+    }
+
+    #[test]
+    fn failures_with_no_seeds_pass() {
+        assert!(failures(&[]).is_empty());
     }
 
     #[test]

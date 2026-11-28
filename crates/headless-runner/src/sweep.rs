@@ -129,6 +129,7 @@ pub fn galaxy_failures(runs: &[SeedRun]) -> Vec<String> {
     let mut out = crate::sweep_factions::galaxy_failures(&rows);
     let tallies: Vec<HegemonyTally> = runs.iter().map(|r| r.hegemony).collect();
     out.extend(crate::sweep_hegemony::failures(&tallies));
+    out.extend(churn_failures(runs));
     if hungry > MEDIAN_HUNGRY_MAX {
         out.push(format!(
             "median seed's world-days hungry {hungry} per mille (most {MEDIAN_HUNGRY_MAX})"
@@ -453,6 +454,7 @@ pub fn verdict(runs: &[SeedRun], levered: bool) -> Result<(), String> {
     if levered {
         let mut out = crate::sweep_hegemony::failures(&tallies);
         out.extend(crate::sweep_hegemony::lever_failures(&tallies));
+        out.extend(churn_failures(runs));
         return if out.is_empty() {
             Ok(())
         } else {
@@ -466,6 +468,12 @@ pub fn verdict(runs: &[SeedRun], levered: bool) -> Result<(), String> {
     } else {
         Err(out.join("; "))
     }
+}
+
+/// Criterion 4: churn inside the band in enough seeds.
+fn churn_failures(runs: &[SeedRun]) -> Vec<String> {
+    let rows: Vec<ChurnRow> = runs.iter().map(|r| r.churn.clone()).collect();
+    crate::sweep_churn::failures(&rows)
 }
 
 /// The seeds that break a criterion of their own, as one line (none if
@@ -568,6 +576,14 @@ mod tests {
     }
 
     #[test]
+    fn verdict_reports_churn_out_of_band() {
+        let mut quiet = fed(0, 0);
+        quiet.churn = ChurnRow { decades: vec![0] };
+        let err = verdict(&[quiet], false).unwrap_err();
+        assert!(err.contains("churn"), "{err}");
+    }
+
+    #[test]
     fn verdict_levered_without_a_hegemon_fails() {
         assert!(verdict(&[fed(0, 0)], true).is_err());
     }
@@ -600,7 +616,7 @@ mod tests {
             worst_world_hungry_permille: worst,
             factions: healthy(),
             hegemony: HegemonyTally::default(),
-            churn: ChurnRow::default(),
+            churn: ChurnRow { decades: vec![2] },
             millis: 0,
         }
     }
