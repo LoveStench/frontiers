@@ -71,3 +71,5 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-28 | 8c | All frame probes after the speed pass (the sim thread now plans too; debug extension) | worst p95 5.9 ms (Galaxy tab) | 16.6 ms (p95) | OK |
 | 2026-11-27 | 8a | Factions tab at fast-forward, map zooming every frame (debug extension) | 1.7 ms mean, 2.5 ms p95, 12.9 ms worst | 16.6 ms (p95) | OK (refreshes at most 4 times a second) |
 | 2026-11-27 | 8a | Market screen docked at fast-forward (debug extension), after limiting economy refreshes to 10 a second and skipping hidden views | 0.4 ms mean, 0.4 ms p95, 15.3 ms worst | 16.6 ms (p95) | OK (each economy refresh costs ~9 ms in the debug extension) |
+| 2026-11-28 | 8d | History sweep with hegemony, coalitions, strife and faction traits, 100 seeds x 100 years (unthrottled) | 624 s | <=12 min for 100 x 100 years (§16) | OK (10.4 min) |
+| 2026-11-28 | 8d | History sweep, 100 seeds x 50 years (unthrottled) | 314 s | <=12 min for 100 x 100 years | OK |

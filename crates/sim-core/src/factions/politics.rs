@@ -6,7 +6,7 @@
 //! sharing what they know.
 
 use sim_ai::coalition::{self, CoalitionView, Move};
-use sim_ai::faction::{self, Action, Outlook, Pact};
+use sim_ai::faction::{self, Action, Outlook, Pact, TemperView};
 use sim_data::factions::FactionTuning;
 
 use super::{Faction, PactState, realm};
@@ -53,6 +53,8 @@ pub struct Records {
     allied_wars: Vec<u8>,
     /// Worlds that seceded from it and are closed to its expansion.
     closed: Vec<u16>,
+    /// Each faction's deterrence % (public reputation of its reserve).
+    deterrence: Vec<u32>,
 }
 
 impl Records {
@@ -65,6 +67,7 @@ impl Records {
         let systems = w.economy.world_systems();
         let allies = Faction::allies(factions, f);
         Self {
+            deterrence: deterrence(factions),
             closed: factions[f].seceded.iter().map(|&(x, _)| x).collect(),
             allied_wars: allied_wars(w, &allies),
             realm: (held, upkeep),
@@ -125,6 +128,7 @@ impl Records {
             invaded: &self.invaded,
             supply_reach: w.supply_reach,
             closed: &self.closed,
+            temper: temper_view(faction, &self.deterrence),
             coalition: CoalitionView {
                 pledge: faction.coalition,
                 left: faction.coalition_left,
@@ -176,6 +180,26 @@ fn invaded(w: &World, me: u8, allies: &[u8]) -> Vec<(u16, u32)> {
     out
 }
 
+/// Each faction's deterrence %: what all believe of its reserve (100 for
+/// none).
+fn deterrence(factions: &[Faction]) -> Vec<u32> {
+    factions
+        .iter()
+        .map(|x| x.traits.restraint.map_or(100, |r| r.deterrence_pct))
+        .collect()
+}
+
+/// What `faction`'s traits bring to its war decisions.
+fn temper_view<'a>(faction: &'a Faction, deterrence: &'a [u32]) -> TemperView<'a> {
+    TemperView {
+        restraint: faction.traits.restraint,
+        provocation: &faction.temper.provocation,
+        war_need: faction.traits.war_need,
+        need: faction.temper.war_need(&faction.traits),
+        deterrence,
+    }
+}
+
 /// On each world faction `me` holds, the strongest other faction's
 /// influence (its governors report it); 0 elsewhere.
 fn pressure(w: &World, me: u8) -> Vec<u16> {
@@ -201,10 +225,18 @@ pub fn reserve(upkeep: u64, t: &FactionTuning) -> u64 {
     upkeep * t.desperation.reserve_days / 2
 }
 
+/// 0-100: how hard pressed the faction is (`hardship`) or how badly it
+/// needs a war (war need), whichever is worse.
+#[must_use]
+pub fn desperation(faction: &Faction, realm: (u64, u64), t: &FactionTuning) -> u32 {
+    let need = faction.temper.war_need(&faction.traits);
+    hardship(faction, realm, t).max(need)
+}
+
 /// 0-100: how short of money (under `reserve_days` of upkeep) or of worlds
 /// (fewer than its peak) the faction is, whichever is worse.
 #[must_use]
-pub fn desperation(faction: &Faction, (count, upkeep): (u64, u64), t: &FactionTuning) -> u32 {
+pub fn hardship(faction: &Faction, (count, upkeep): (u64, u64), t: &FactionTuning) -> u32 {
     let reserve = upkeep * t.desperation.reserve_days;
     let money = if reserve > faction.treasury {
         (reserve - faction.treasury) * 100 / reserve

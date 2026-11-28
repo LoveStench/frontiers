@@ -41,6 +41,7 @@ pub fn daily(
     let (t, cores) = (g.tuning, g.cores);
     let today = economy.day;
     collect(factions, economy, control, t);
+    tempers(factions, economy, (control, wars), t);
     if today.is_multiple_of(7) {
         weekly(factions, economy, control, g, today);
     }
@@ -90,13 +91,33 @@ pub fn accounts(
     realm::day_accounts(economy, control, (me, hub), t)
 }
 
+/// A day of each faction's temper: war need, and weak spells of real
+/// hardship (war need alone is no weak spell).
+fn tempers(
+    factions: &mut [Faction],
+    economy: &Economy,
+    (control, wars): (&[u8], &Wars),
+    t: &FactionTuning,
+) {
+    for (f, faction) in factions.iter_mut().enumerate() {
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        let held = control.iter().filter(|&&c| c == me).count() as u64;
+        let (_, upkeep) = realm::day_accounts(economy, control, (me, faction.hub), t);
+        let desperate = politics::hardship(faction, (held, upkeep), t) >= t.desperation.reckless;
+        let at_war = !wars.enemies_of(me).is_empty();
+        let traits = faction.traits;
+        faction.temper.daily(&traits, at_war, desperate);
+    }
+}
+
 fn weekly(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &Ground, today: u32) {
     let (t, cores) = (g.tuning, g.cores);
-    for (f, faction) in factions.iter().enumerate() {
+    for (f, faction) in factions.iter_mut().enumerate() {
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
         if faction.unpaid {
-            let me = u8::try_from(f).unwrap_or(u8::MAX);
             realm::unrest(economy, (control, cores), (me, faction.hub), t);
         }
+        faction.temper.weekly(economy, (control, me), t);
     }
     for (world, &ruler) in economy.worlds.iter_mut().zip(control) {
         realm::weekly_drift(&mut world.influence, ruler, t);
@@ -143,10 +164,16 @@ fn strife(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &G
     }
 }
 
-/// Leaders who have reached their day are succeeded.
+/// Leaders who have reached their day are succeeded; one facing a
+/// challenge (a lost war or a weak spell, for factions with `challenge`)
+/// is overthrown by the fiercest rival.
 fn successions(factions: &mut [Faction], w: &World, events: &mut Vec<EventKind>) {
     for (f, faction) in factions.iter_mut().enumerate() {
-        if w.today < faction.leader.until_day {
+        let since = faction.leader.since_day;
+        let overthrown = faction
+            .temper
+            .challenge_due(&faction.traits, since, w.today, w.tuning);
+        if w.today < faction.leader.until_day && !overthrown {
             continue;
         }
         let me = u8::try_from(f).unwrap_or(u8::MAX);
@@ -154,19 +181,20 @@ fn successions(factions: &mut [Faction], w: &World, events: &mut Vec<EventKind>)
         let (_, upkeep) = realm::day_accounts(w.economy, w.control, (me, faction.hub), w.tuning);
         let desperate = politics::desperation(faction, (held, upkeep), w.tuning)
             >= w.tuning.desperation.reckless;
-        let leader = Leader::succeed(
-            &mut faction.rng,
-            &faction.leader_defs,
-            w.today,
-            w.tuning,
-            desperate,
-        );
+        let (rng, defs) = (&mut faction.rng, &faction.leader_defs);
+        let leader = if overthrown {
+            faction.temper.challenged();
+            Leader::challenger(rng, defs, w.today, w.tuning)
+        } else {
+            Leader::succeed(rng, defs, w.today, w.tuning, desperate)
+        };
         faction.leader = leader;
         events.push(EventKind::LeaderSucceeded {
-            faction: u8::try_from(f).unwrap_or(u8::MAX),
+            faction: me,
             archetype: leader.archetype,
             name: leader.name,
             desperate,
+            overthrown,
         });
     }
 }

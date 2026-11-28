@@ -66,6 +66,7 @@ pub(crate) struct Fixture {
     pub(crate) strength: u32,
     pub(crate) truces: Vec<u8>,
     pub(crate) closed: Vec<u16>,
+    pub(crate) temper: crate::faction::TemperView<'static>,
 }
 
 impl Fixture {
@@ -96,6 +97,7 @@ impl Fixture {
             strength: 0,
             truces: Vec::new(),
             closed: Vec::new(),
+            temper: crate::faction::TemperView::default(),
         }
     }
 
@@ -128,6 +130,7 @@ impl Fixture {
             supply_reach: 72,
             closed: &self.closed,
             coalition: self.coalition,
+            temper: self.temper,
         }
     }
 

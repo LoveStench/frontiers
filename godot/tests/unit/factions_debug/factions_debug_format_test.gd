@@ -195,6 +195,15 @@ func test_chronicle_lines_for_factions() -> void:
 	)
 
 
+func test_chronicle_line_for_an_overthrown_leader() -> void:
+	var e: Dictionary = _event("leader_succeeded", 0, 2)
+	e["note"] = "Vorr Ironjaw, Warlord"
+	var line: String = FactionsDebugFormat.chronicle_line(e, TradeFixtures.galaxy(), NAMES)
+	assert_str(line).is_equal(
+		"Year 0, day 40: Federation of Sol's leader is overthrown by Vorr Ironjaw, Warlord."
+	)
+
+
 func test_military_lists_wars_fleets_and_building() -> void:
 	var f: Dictionary = _faction()
 	f["wars"] = [{ "with": 1, "days": 120 }]

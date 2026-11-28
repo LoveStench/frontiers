@@ -64,7 +64,8 @@ pub struct FactionView {
 /// One headline. `kind` is `galaxy_generated`, `famine_began`,
 /// `famine_ended`, `world_changed_hands` (`a` from, `b` to), `pact_signed`,
 /// `pact_lapsed` (`a`, `b` the partners), `pact_broken` (`a` by, `b` with)
-/// `leader_succeeded` (`a` the faction, `b` 1 if in desperate times,
+/// `leader_succeeded` (`a` the faction, `b` 1 if in desperate times, 2 if
+/// the leader was overthrown,
 /// `note` the new leader), `war_declared` (`a` by, `b` on), `peace_made`
 /// (`a`, `b`; `days` the war's length), `battle_fought` (`a`, `b` the
 /// sides, `system`, `lost` each side's ships lost), `pirate_cell_formed`
@@ -226,9 +227,11 @@ fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<C
             archetype,
             name,
             desperate,
+            overthrown,
         } => {
             let f = sim.factions().get(usize::from(faction))?;
-            (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), i64::from(desperate));
+            let how = if overthrown { 2 } else { i64::from(desperate) };
+            (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), how);
             e.note = leader_text(f, archetype, name);
         }
         _ => return military::entry(e, kind),

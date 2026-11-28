@@ -18,6 +18,9 @@ pub struct Yard {
     /// The shipyard world.
     pub world: u16,
     pub class: u16,
+    /// % of the class's build goods this yard needs (manpower: conscripts
+    /// stand in for some of them).
+    pub goods_pct: u32,
     /// Units of each build good bought so far (in `Military::builds` order).
     pub bought: Vec<u32>,
     /// The day the ship is finished, once every good is in.
@@ -30,6 +33,7 @@ impl Yard {
             u64::from(self.owner) << 32 | u64::from(self.world) << 16 | u64::from(self.class),
         );
         h.write_u64(u64::from(self.ready_day.unwrap_or(u32::MAX)));
+        h.write_u64(u64::from(self.goods_pct));
         for b in &self.bought {
             h.write_u64(u64::from(*b));
         }
@@ -37,16 +41,30 @@ impl Yard {
 }
 
 impl Military {
-    /// Faction `owner` lays down a ship of `class` at `world`.
-    pub fn order(&mut self, owner: u8, world: u16, class: u16) {
+    /// Faction `owner` lays down a ship of `class` at `world`, needing
+    /// `goods_pct` % of the class's build goods.
+    pub fn order(&mut self, owner: u8, world: u16, (class, goods_pct): (u16, u32)) {
         let goods = self.builds.get(usize::from(class)).map_or(0, Vec::len);
         self.yards.push(Yard {
             owner,
             world,
             class,
+            goods_pct,
             bought: vec![0; goods],
             ready_day: None,
         });
+    }
+
+    /// What yard `yard` needs of each build good: (good, units).
+    #[must_use]
+    pub fn yard_needs(&self, yard: &Yard) -> Vec<(u8, u32)> {
+        self.builds[usize::from(yard.class)]
+            .iter()
+            .map(|&(g, want)| {
+                let units = (u64::from(want) * u64::from(yard.goods_pct)).div_ceil(100);
+                (g, u32::try_from(units).unwrap_or(want))
+            })
+            .collect()
     }
 
     /// One day of shipbuilding: yards buy what they still need (paid from
@@ -67,7 +85,11 @@ impl Military {
         let mut y = 0;
         while y < self.yards.len() {
             let done = self.yards[y].ready_day.is_some_and(|d| d <= today);
-            if done && self.launch(y, economy) {
+            let extra = factions
+                .get(usize::from(self.yards[y].owner))
+                .and_then(|f| f.traits.manpower)
+                .map_or(0, |m| m.extra_ships);
+            if done && self.launch(y, economy, extra) {
                 let yard = self.yards.remove(y);
                 events.push(EventKind::ShipCommissioned {
                     owner: yard.owner,
@@ -85,7 +107,7 @@ impl Military {
     fn place_orders(&self, economy: &mut Economy) {
         let mut wanted: Vec<(u16, u8, u64)> = Vec::new();
         for yard in self.yards.iter().filter(|y| y.ready_day.is_none()) {
-            for (k, &(g, want)) in self.builds[usize::from(yard.class)].iter().enumerate() {
+            for (k, &(g, want)) in self.yard_needs(yard).iter().enumerate() {
                 let missing = u64::from(want.saturating_sub(yard.bought[k]));
                 match wanted
                     .iter_mut()
@@ -118,11 +140,11 @@ impl Military {
 
     /// Buys what yard `y` still needs from its world's surplus.
     fn buy_for(&mut self, y: usize, economy: &mut Economy, factions: &mut [Faction]) {
+        let needs = self.yard_needs(&self.yards[y]);
         let yard = &mut self.yards[y];
         let Some(owner) = factions.get_mut(usize::from(yard.owner)) else {
             return;
         };
-        let needs = &self.builds[usize::from(yard.class)];
         for (k, &(g, want)) in needs.iter().enumerate() {
             let missing = u64::from(want.saturating_sub(yard.bought[k]));
             if missing == 0 {
@@ -145,16 +167,17 @@ impl Military {
     }
 
     /// Puts yard `y`'s finished ship into a fleet at the yard's system with
-    /// room, or a new fleet if the owner has fewer than allowed. Returns
-    /// false (the ship waits) if neither is possible.
-    fn launch(&mut self, y: usize, economy: &Economy) -> bool {
+    /// room (`extra` more ships than usual for manpower), or a new fleet if
+    /// the owner has fewer than allowed. Returns false (the ship waits) if
+    /// neither is possible.
+    fn launch(&mut self, y: usize, economy: &Economy, extra: u32) -> bool {
         let (owner, class, world) = (
             self.yards[y].owner,
             self.yards[y].class,
             self.yards[y].world,
         );
         let system = economy.world_systems()[usize::from(world)];
-        let max = usize::try_from(self.tuning.ships_max).unwrap_or(usize::MAX);
+        let max = usize::try_from(self.tuning.ships_max + extra).unwrap_or(usize::MAX);
         let room = self
             .fleets
             .iter()
@@ -172,6 +195,26 @@ impl Military {
         self.fleets[at].ships.push(ship);
         self.top_up(at, class);
         true
+    }
+
+    /// Gives `owner` `fleets` full fleets of its strongest class at
+    /// `system`, supplied (a dev-only test lever's strong start).
+    pub fn grant_fleets(&mut self, owner: u8, system: u16, fleets: u32) {
+        let strongest = (0..self.classes.len())
+            .max_by_key(|&c| (self.classes[c].strength, std::cmp::Reverse(c)))
+            .and_then(|c| u16::try_from(c).ok());
+        let Some(class) = strongest else {
+            return;
+        };
+        for _ in 0..fleets {
+            let at = self.new_fleet(owner, system);
+            for _ in 0..self.tuning.ships_max {
+                if let Some(ship) = self.new_ship(class) {
+                    self.fleets[at].ships.push(ship);
+                    self.top_up(at, class);
+                }
+            }
+        }
     }
 
     /// A new, empty fleet of `owner` at `system`; returns its index.

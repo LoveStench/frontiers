@@ -17,6 +17,7 @@ use sim_core::{GenConfig, Sim};
 use sim_data::Content;
 
 use crate::args::HistoryArgs;
+use crate::sweep_churn::ChurnRow;
 use crate::sweep_factions::{FactionRow, WarWatch};
 use crate::sweep_hegemony::HegemonyTally;
 
@@ -67,10 +68,29 @@ pub struct SeedRun {
     pub factions: FactionRow,
     /// Hegemonies over the run (Stage 8d).
     pub hegemony: HegemonyTally,
+    /// Wars, broken pacts and coalitions per decade (Stage 8d).
+    pub churn: ChurnRow,
     pub millis: u128,
 }
 
 impl SeedRun {
+    /// A run of `seed` before anything is recorded.
+    #[must_use]
+    pub fn empty(seed: u64) -> Self {
+        Self {
+            seed,
+            years: Vec::new(),
+            lowest_trade_pct: 100,
+            later_shortages: 0,
+            hungry_permille: 0,
+            worst_world_hungry_permille: 0,
+            factions: FactionRow::default(),
+            hegemony: HegemonyTally::default(),
+            churn: ChurnRow::default(),
+            millis: 0,
+        }
+    }
+
     /// Which criteria the run breaks (empty when it passes).
     #[must_use]
     pub fn failures(&self) -> Vec<String> {
@@ -235,17 +255,7 @@ pub fn lever_faction(content: &Content, id: &str) -> Result<u8, String> {
 #[must_use]
 pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -> SeedRun {
     let start = Instant::now();
-    let mut run = SeedRun {
-        seed,
-        years: Vec::new(),
-        lowest_trade_pct: 100,
-        later_shortages: 0,
-        hungry_permille: 0,
-        worst_world_hungry_permille: 0,
-        factions: FactionRow::default(),
-        hegemony: HegemonyTally::default(),
-        millis: 0,
-    };
+    let mut run = SeedRun::empty(seed);
     let Some(mut sim) = start_sim(seed, content, lever) else {
         return run;
     };
@@ -272,6 +282,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -
     (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
     run.factions = FactionRow::of(&sim, &watch);
     run.hegemony = run.hegemony.finished();
+    run.churn = ChurnRow::of(&sim, years);
     run.millis = start.elapsed().as_millis();
     run
 }
@@ -363,7 +374,8 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
          war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,hegemonies,hegemony_on_time,\
-         hegemony_overdue,longest_hegemony_days,top_hegemony_score,millis,failures\n",
+         hegemony_overdue,longest_hegemony_days,top_hegemony_score,churn_mean_x10,churn_quietest,\
+         churn_busiest,millis,failures\n",
     );
     for r in runs {
         for y in &r.years {
@@ -376,7 +388,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         let failures = r.failures();
         let _ = writeln!(
             seeds,
-            "{},{},{},{},{},{},{},{},{},\"{}\"",
+            "{},{},{},{},{},{},{},{},{},{},\"{}\"",
             r.seed,
             failures.is_empty(),
             r.lowest_trade_pct,
@@ -385,6 +397,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
             r.worst_world_hungry_permille,
             r.factions.csv_fields(),
             r.hegemony.csv_fields(),
+            r.churn.csv_fields(),
             r.millis,
             failures.join("; ")
         );
@@ -426,6 +439,8 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
     println!("{}", factions_line(runs));
     let tallies: Vec<HegemonyTally> = runs.iter().map(|r| r.hegemony).collect();
     println!("{}", crate::sweep_hegemony::line(&tallies));
+    let churn: Vec<ChurnRow> = runs.iter().map(|r| r.churn.clone()).collect();
+    println!("{}", crate::sweep_churn::line(&churn));
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
     Ok(())
 }
@@ -524,6 +539,7 @@ mod tests {
             worst_world_hungry_permille: 0,
             factions: healthy(),
             hegemony: HegemonyTally::default(),
+            churn: ChurnRow::default(),
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
@@ -584,6 +600,7 @@ mod tests {
             worst_world_hungry_permille: worst,
             factions: healthy(),
             hegemony: HegemonyTally::default(),
+            churn: ChurnRow::default(),
             millis: 0,
         }
     }

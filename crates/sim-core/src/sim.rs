@@ -183,6 +183,11 @@ impl Sim {
     }
 
     fn log_all(&mut self, events: Vec<EventKind>) {
+        let scene = factions::Scene {
+            wars: &self.wars,
+            tuning: &self.faction_tuning,
+        };
+        factions::react(&mut self.factions, &mut self.economy, &events, &scene);
         for kind in events {
             self.log.push(self.clock, kind);
         }
@@ -388,6 +393,9 @@ impl Sim {
                 }
                 let world = (self.galaxy.as_ref(), &mut self.economy);
                 lever::make_hegemon(world, &mut self.factions, faction, &self.faction_tuning);
+                let hub = self.factions[usize::from(faction)].hub;
+                let fleets = self.military.tuning.fleets_max;
+                self.military.grant_fleets(faction, hub, fleets);
             }
         }
         self.restart_control(content);

@@ -204,7 +204,8 @@ pub enum EventKind {
         by: u8,
         with: u8,
     },
-    /// Faction `faction`'s leader died and was succeeded by a leader of
+    /// Faction `faction`'s leader died, or was `overthrown` in a challenge
+    /// (a lost war or a weak spell), and was succeeded by a leader of
     /// archetype `archetype` named `name` (indices into the faction's
     /// leader definitions); `desperate` when a weak candidate could win.
     LeaderSucceeded {
@@ -212,6 +213,7 @@ pub enum EventKind {
         archetype: u16,
         name: u16,
         desperate: bool,
+        overthrown: bool,
     },
     /// Faction `owner` launched a ship of fleet class `class`.
     ShipCommissioned {
@@ -405,9 +407,10 @@ impl EventKind {
                 archetype,
                 name,
                 desperate,
+                overthrown,
             } => (
                 49,
-                u64::from(faction) << 1 | u64::from(desperate),
+                u64::from(faction) << 2 | u64::from(overthrown) << 1 | u64::from(desperate),
                 u64::from(archetype) << 16 | u64::from(name),
             ),
             E::ShipCommissioned { owner, class } => (50, owner.into(), class.into()),

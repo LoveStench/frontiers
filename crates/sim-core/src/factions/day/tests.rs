@@ -126,6 +126,61 @@ fn daily_a_leader_at_the_end_of_their_life_is_succeeded() {
 }
 
 #[test]
+fn daily_a_challenge_overthrows_the_leader() {
+    let mut x = fixture();
+    // Faction 0 is Cromdar (challenge); its leader is past grace.
+    x.e.day = x.t.challenge.grace_days + 3;
+    x.f[0].leader.since_day = 0;
+    x.f[0].temper.lost_war = true;
+    let events = x.day();
+    assert!(events.iter().any(|e| matches!(
+        e,
+        EventKind::LeaderSucceeded {
+            faction: 0,
+            overthrown: true,
+            ..
+        }
+    )));
+    assert!(!x.f[0].temper.lost_war);
+    assert_eq!(x.f[0].leader.since_day, x.e.day);
+}
+
+#[test]
+fn daily_without_the_trait_a_lost_war_brings_no_challenge() {
+    let mut x = fixture();
+    // Faction 2 is the Merchants (no challenge).
+    x.e.day = x.t.challenge.grace_days + 3;
+    x.f[2].leader.since_day = 0;
+    x.f[2].temper.lost_war = true;
+    let events = x.day();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, EventKind::LeaderSucceeded { faction: 2, .. }))
+    );
+}
+
+#[test]
+fn daily_peace_builds_war_need_into_desperation() {
+    let mut x = fixture();
+    x.f[0].temper.peace_days = 365 * 3;
+    x.day();
+    let need = x.f[0].temper.war_need(&x.f[0].traits);
+    assert!(need >= 90, "{need}");
+    let held = x.control.iter().filter(|&&c| c == 0).count() as u64;
+    let (_, upkeep) = realm::day_accounts(&x.e, &x.control, (0, x.f[0].hub), &x.t);
+    assert!(politics::desperation(&x.f[0], (held, upkeep), &x.t) >= need);
+}
+
+#[test]
+fn daily_war_need_alone_is_no_weak_spell() {
+    let mut x = fixture();
+    x.f[0].temper.peace_days = 365 * 10;
+    x.day();
+    assert_eq!(x.f[0].temper.weak_days, 0);
+}
+
+#[test]
 fn daily_on_its_day_a_faction_acts_and_others_wait() {
     let mut x = fixture();
     // Everyone has seen every market, so each has options to weigh.

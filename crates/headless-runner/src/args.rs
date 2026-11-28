@@ -116,7 +116,12 @@ pub enum Cli {
         days: u64,
     },
     /// Run one seed and print its chronicle.
-    Chronicle(RunArgs),
+    /// A chronicle; `lever` names a faction a dev-only test lever makes
+    /// the hegemon at the start.
+    Chronicle {
+        run: RunArgs,
+        lever: Option<String>,
+    },
     /// Validate the content in this directory.
     Lint {
         dir: String,
@@ -138,7 +143,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     match command.as_str() {
         "run" => parse_run_args(rest).map(Cli::Run),
         "bench" => parse_run_args(rest).map(Cli::Bench),
-        "chronicle" => parse_run_args(rest).map(Cli::Chronicle),
+        "chronicle" => parse_chronicle(rest),
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
         "sweep" => parse_history(rest, true).map(Cli::Sweep),
@@ -180,6 +185,26 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, String> {
         }
     }
     Ok(out)
+}
+
+/// `chronicle`: the run options, plus `--lever hegemon=<faction>`.
+fn parse_chronicle(args: &[String]) -> Result<Cli, String> {
+    let at = args.iter().position(|a| a == "--lever");
+    let lever = match at {
+        Some(i) => {
+            let value = args.get(i + 1).ok_or("`--lever` needs a value")?;
+            Some(hegemon_lever(value)?)
+        }
+        None => None,
+    };
+    let rest: Vec<String> = args
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| at.is_none_or(|a| i != a && i != a + 1))
+        .map(|(_, a)| a.clone())
+        .collect();
+    let run = parse_run_args(&rest)?;
+    Ok(Cli::Chronicle { run, lever })
 }
 
 /// Flag/value pairs, refusing flags not in `allowed`.
@@ -442,11 +467,35 @@ mod tests {
         let parsed = parse(&args(&["chronicle", "--seed-number", "7", "--years", "30"]));
         assert_eq!(
             parsed,
-            Ok(Cli::Chronicle(RunArgs {
-                seed: SeedSource::Number(7),
-                years: 30
-            }))
+            Ok(Cli::Chronicle {
+                run: RunArgs {
+                    seed: SeedSource::Number(7),
+                    years: 30
+                },
+                lever: None
+            })
         );
+    }
+
+    #[test]
+    fn parse_chronicle_takes_a_lever() {
+        let parsed = parse(&args(&[
+            "chronicle",
+            "--lever",
+            "hegemon=cromdar",
+            "--years",
+            "3",
+        ]));
+        assert!(
+            matches!(parsed, Ok(Cli::Chronicle { ref run, lever: Some(ref f) }) if f == "cromdar" && run.years == 3),
+            "{parsed:?}"
+        );
+    }
+
+    #[test]
+    fn parse_chronicle_bad_lever_is_error() {
+        assert!(parse(&args(&["chronicle", "--lever", "boom=x"])).is_err());
+        assert!(parse(&args(&["chronicle", "--lever"])).is_err());
     }
 
     #[test]

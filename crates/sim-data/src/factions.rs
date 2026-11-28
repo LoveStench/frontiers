@@ -8,10 +8,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Errors;
 
+pub use traits::{
+    ChallengeTuning, ConquestTuning, Manpower, ProvocationTuning, Restraint, Traits, WarNeed,
+};
 pub use tuning::{
     CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, HegemonyTuning, WarTuning, parse_tuning,
 };
 
+mod traits;
 mod tuning;
 
 pub const FACTIONS_FILE: &str = "factions/factions.toml";
@@ -39,6 +43,10 @@ pub struct FactionDef {
     pub affinity: BTreeMap<String, i32>,
     /// The archetypes its leaders are drawn from (at least one).
     pub leaders: Vec<LeaderDef>,
+    /// Restraint, war need, manpower, succession by challenge (Stage 8d);
+    /// none unless given.
+    #[serde(default)]
+    pub traits: Traits,
 }
 
 /// Weights on the shared actions (DESIGN.md §7b decision-making).
@@ -165,6 +173,7 @@ fn check_character(
         }
     }
     check_leaders(file, id, f, errors);
+    traits::check_traits(file, id, &f.traits, errors);
 }
 
 /// Faction `id` has leader archetypes, each with names and a modest tilt.

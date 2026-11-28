@@ -247,6 +247,8 @@ static func chronicle_line(entry: Dictionary, galaxy: Dictionary, names: Array[S
 		"pact_broken":
 			return day + "%s breaks its pact with %s." % [a, b]
 		"leader_succeeded":
+			if entry.get("b", 0) == 2:
+				return day + "%s's leader is overthrown by %s." % [a, entry.get("note", "?")]
 			var how: String = " in desperate times" if entry.get("b", 0) == 1 else ""
 			return day + "%s has a new leader%s: %s." % [a, how, entry.get("note", "?")]
 	return day + military_line(entry, galaxy, a, b)

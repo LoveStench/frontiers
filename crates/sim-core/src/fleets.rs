@@ -165,7 +165,7 @@ impl Military {
     }
 
     /// A new ship of class `class` with its own random stream.
-    fn new_ship(&mut self, class: u16) -> Option<FleetShip> {
+    pub(crate) fn new_ship(&mut self, class: u16) -> Option<FleetShip> {
         let mut ship = self.prototypes.get(usize::from(class))?.clone();
         self.built += 1;
         ship.reseed(self.seed, 1_000_000 + self.built);

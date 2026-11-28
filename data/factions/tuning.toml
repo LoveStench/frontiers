@@ -182,3 +182,36 @@ min_days = 730
 # many days (its believed score hovering near `leave_pct` must not make it
 # leave and rejoin within days).
 rejoin_days = 365
+
+[provocation]
+# What provokes a faction with restraint (the Federation, DESIGN.md §7b):
+# each of its ships a faction sinks, each of its worlds a faction takes, a
+# war a faction declares on it and one declared on a pact partner add this
+# toward that faction. It may declare war once it reaches its restraint
+# threshold (factions.toml). Fades this much a week.
+per_ship = 15
+per_world = 40
+war_on_it = 120
+war_on_partner = 60
+fade_per_week = 2
+
+[conquest]
+# A world taken in war (occupation has real costs, DESIGN.md §7b): the
+# conqueror strips this % of its market stock and is paid its value at the
+# world's prices; then the world resists, its conqueror's influence there
+# falling this much a week for `resist_days`, so a conquest held thinly
+# slips back to independence.
+strip_pct = 30
+resist_per_week = 15
+resist_days = 1095
+
+[challenge]
+# Succession by challenge (factions with `challenge`): a leader who loses
+# a war (makes peace having lost more worlds to the enemy than taken), or
+# leads a weak spell (desperate, at `desperation.reckless` or more, this
+# many days in a row), is overthrown by the fiercest rival (the candidate
+# with the most aggressive tilt). A new leader is safe for `grace_days`
+# (5 years: a chronically weak regime would otherwise topple its leader
+# every year, as seed 40 did).
+weak_days = 365
+grace_days = 1825

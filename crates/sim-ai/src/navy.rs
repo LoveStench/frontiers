@@ -26,6 +26,8 @@ pub struct NavyOutlook {
     /// Whether any of its fleets is short of supplies (it builds no more
     /// ships it cannot keep).
     pub hungry: bool,
+    /// Quantity over quality (manpower): it lays down its cheapest class.
+    pub cheapest: bool,
 }
 
 /// The strength a faction wants: a share of its worlds by its navy drive,
@@ -36,24 +38,26 @@ pub fn wanted(o: &NavyOutlook) -> u32 {
 }
 
 /// The class to lay down, if its navy is short of what it wants: the
-/// strongest it can pay for out of half its spare money (the first on a
-/// tie).
+/// strongest it can pay for out of half its spare money, or the cheapest
+/// if it builds for quantity (the first on a tie).
 #[must_use]
 pub fn build_order(o: &NavyOutlook) -> Option<u16> {
     if o.room == 0 || o.hungry || o.strength + o.building >= wanted(o) {
         return None;
     }
     let spare = o.treasury.saturating_sub(o.reserve) / 2;
-    let mut best: Option<(u32, u16)> = None;
-    for (i, &(strength, cost)) in o.classes.iter().enumerate() {
-        let Ok(class) = u16::try_from(i) else {
-            continue;
-        };
-        if cost <= spare && best.is_none_or(|(s, _)| strength > s) {
-            best = Some((strength, class));
-        }
-    }
-    best.map(|(_, c)| c)
+    let affordable = o
+        .classes
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.1 <= spare)
+        .filter_map(|(i, &c)| Some((u16::try_from(i).ok()?, c)));
+    let pick = if o.cheapest {
+        affordable.min_by_key(|&(i, (_, cost))| (cost, i))
+    } else {
+        affordable.min_by_key(|&(i, (strength, _))| (std::cmp::Reverse(strength), i))
+    };
+    pick.map(|(i, _)| i)
 }
 
 /// Systems where it holds worlds, ranked by believed pressure (the
@@ -101,6 +105,7 @@ mod tests {
             classes: vec![(2, 10_000), (12, 60_000), (5, 25_000)],
             room: 10,
             hungry: false,
+            cheapest: false,
         }
     }
 
@@ -128,6 +133,23 @@ mod tests {
         assert_eq!(build_order(&o), None);
         let mut o = navy();
         o.room = 0;
+        assert_eq!(build_order(&o), None);
+    }
+
+    #[test]
+    fn build_order_for_quantity_takes_the_cheapest() {
+        let mut o = navy();
+        o.cheapest = true;
+        assert_eq!(build_order(&o), Some(0));
+        o.classes = vec![(5, 25_000), (2, 25_000)];
+        assert_eq!(build_order(&o), Some(0), "the first on a tie");
+    }
+
+    #[test]
+    fn build_order_for_quantity_without_money_builds_nothing() {
+        let mut o = navy();
+        o.cheapest = true;
+        o.treasury = 0;
         assert_eq!(build_order(&o), None);
     }
 

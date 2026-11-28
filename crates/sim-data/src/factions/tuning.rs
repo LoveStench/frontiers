@@ -22,6 +22,9 @@ pub struct FactionTuning {
     pub war: WarTuning,
     pub hegemony: HegemonyTuning,
     pub coalitions: CoalitionTuning,
+    pub provocation: super::ProvocationTuning,
+    pub conquest: super::ConquestTuning,
+    pub challenge: super::ChallengeTuning,
 }
 
 /// When factions join and leave coalitions against a rising power
@@ -234,6 +237,7 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
         errors.push(file, "desperation.reckless runs 0-100");
     }
     check_hegemony(file, &t.hegemony, errors);
+    super::traits::check_trait_tuning(file, (&t.conquest, &t.challenge), errors);
     let c = &t.coalitions;
     if c.leave_pct > 100 || c.rise_from_pct > 100 {
         errors.push(file, "coalitions.leave_pct and rise_from_pct run 0-100");

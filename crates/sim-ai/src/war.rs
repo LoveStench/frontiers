@@ -28,6 +28,10 @@ pub fn believed_forces(o: &Outlook) -> Vec<u32> {
             out[f] += u32::from(*v);
         }
     }
+    for (f, v) in out.iter_mut().enumerate() {
+        let pct = o.temper.deterrence.get(f).copied().unwrap_or(100);
+        *v = u32::try_from(u64::from(*v) * u64::from(pct) / 100).unwrap_or(u32::MAX);
+    }
     out
 }
 
@@ -131,9 +135,7 @@ fn war_score(o: &Outlook, forces: &[u32], on: u8) -> Option<i64> {
     };
     let theirs = u64::from(forces.get(usize::from(on)).copied().unwrap_or(0));
     let edge = ours * 100 >= theirs * u64::from(o.tuning.war.edge_pct);
-    let willing =
-        pledged || (o.aggression * -feeling >= o.tuning.war.will && feeling <= -o.tuning.war.hate);
-    if excluded || !willing || o.strength == 0 || !edge {
+    if excluded || !(pledged || willing(o, on, feeling)) || o.strength == 0 || !edge {
         return None;
     }
     let feeling = if pledged {
@@ -141,8 +143,43 @@ fn war_score(o: &Outlook, forces: &[u32], on: u8) -> Option<i64> {
     } else {
         feeling
     };
-    let prizes = i64::try_from(prizes(o, on).len().min(20)).unwrap_or(0);
-    (prizes > 0).then(|| i64::from(-feeling) * 40 + i64::from(o.drives[0]) * prizes)
+    let targets = prizes(o, on);
+    let prizes = i64::try_from(targets.len().min(20)).unwrap_or(0);
+    // A faction that needs war weighs hatred lightly, plunder and weakness
+    // heavily.
+    let hatred = if o.temper.war_need.is_some() { 10 } else { 40 };
+    let plunder = o.temper.war_need.map_or(0, |n| {
+        i64::from(n.plunder) * plunder(&targets, ours, theirs)
+    });
+    (prizes > 0)
+        .then(|| i64::from((-feeling).max(0)) * hatred + i64::from(o.drives[0]) * prizes + plunder)
+}
+
+/// Whether it would go to war on `on` (feeling `feeling` about it): a
+/// restrained faction only once provoked enough; others when they hate it
+/// enough for their aggression, or when their war need is urgent.
+fn willing(o: &Outlook, on: u8, feeling: i32) -> bool {
+    if let Some(r) = o.temper.restraint {
+        let provoked = o
+            .temper
+            .provocation
+            .get(usize::from(on))
+            .copied()
+            .unwrap_or(0);
+        return provoked >= r.provocation;
+    }
+    let hates = o.aggression * -feeling >= o.tuning.war.will && feeling <= -o.tuning.war.hate;
+    let urgent = o.temper.war_need.is_some_and(|n| o.temper.need >= n.urgent);
+    hates || urgent
+}
+
+/// Plunder worth taking from prize worlds `targets` (people, in millions,
+/// up to 50), scaled by weakness: our strength's share of both sides'.
+#[must_use]
+pub fn plunder(targets: &[(u16, u64)], ours: u64, theirs: u64) -> i64 {
+    let millions: u64 = targets.iter().map(|&(_, p)| p).sum::<u64>() / 1_000_000;
+    let share = ours * 100 / (ours + theirs).max(1);
+    i64::try_from(millions.min(50) * share / 100).unwrap_or(0)
 }
 
 /// Whether faction `o.me` is done with its war on `enemy`: fully weary,
@@ -192,3 +229,6 @@ pub fn stations(o: &Outlook, fleets: usize) -> Vec<u16> {
     out.extend(rest);
     out
 }
+
+#[cfg(test)]
+mod tests;

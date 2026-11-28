@@ -1,6 +1,7 @@
 //! Test levers (DESIGN.md §1 pillar 7): dev-only start conditions that push
 //! the galaxy somewhere it rarely goes on its own, so the sweep can check
-//! that it recovers. A lever changes only where a run starts, never a rule,
+//! that it recovers. The hegemon lever hands one faction most of the
+//! worlds, a large treasury and a full navy (`Sim::apply_lever`). A lever changes only where a run starts, never a rule,
 //! and is not part of the seed. Used by `headless-runner sweep --lever`.
 
 use sim_data::factions::FactionTuning;

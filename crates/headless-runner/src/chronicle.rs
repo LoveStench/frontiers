@@ -12,11 +12,18 @@ use sim_data::Content;
 
 use crate::args::RunArgs;
 
-/// Runs the seed and prints its chronicle.
-pub fn chronicle(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
+/// Runs the seed (with a dev-only hegemon lever, if `lever` names a
+/// faction) and prints its chronicle.
+pub fn chronicle(run_args: &RunArgs, lever: Option<&str>, build: &BuildId) -> Result<(), String> {
     let config = run_args.config(build)?;
     let content = Content::embedded().map_err(|e| format!("{e:?}"))?;
     let mut sim = Sim::new(config, &content).map_err(|e| e.to_string())?;
+    if let Some(id) = lever {
+        let faction = crate::sweep::lever_faction(&content, id)?;
+        sim.apply_lever(sim_core::lever::Lever::Hegemon { faction }, &content)
+            .map_err(|e| e.to_string())?;
+        println!("lever  {id} starts as the hegemon (dev-only test lever)");
+    }
     sim.set_parallel_planning(true);
     sim.step_hours(run_args.years * HOURS_PER_YEAR);
     println!("seed   {}", seed::encode(&config, build));
@@ -99,23 +106,34 @@ fn faction_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
         EventKind::PactBroken { by, with } => {
             format!("{} breaks its pact with {}.", name(by), name(with))
         }
-        EventKind::LeaderSucceeded {
-            faction,
-            archetype,
-            name: n,
-            desperate,
-        } => {
-            let f = sim.factions().get(usize::from(faction))?;
-            let who = f
-                .leader_defs
-                .get(usize::from(archetype))
-                .and_then(|d| Some(format!("{}, {}", d.names.get(usize::from(n))?, d.archetype)))
-                .unwrap_or_default();
-            let how = if desperate { " in desperate times" } else { "" };
-            format!("{} has a new leader{how}: {who}.", f.name)
-        }
+        EventKind::LeaderSucceeded { .. } => return leader_headline(kind, sim),
         ref other => return war_headline(other, sim),
     })
+}
+
+/// A new leader, in words: by age, in desperate times, or overthrown.
+fn leader_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let EventKind::LeaderSucceeded {
+        faction,
+        archetype,
+        name: n,
+        desperate,
+        overthrown,
+    } = *kind
+    else {
+        return None;
+    };
+    let f = sim.factions().get(usize::from(faction))?;
+    let who = f
+        .leader_defs
+        .get(usize::from(archetype))
+        .and_then(|d| Some(format!("{}, {}", d.names.get(usize::from(n))?, d.archetype)))
+        .unwrap_or_default();
+    if overthrown {
+        return Some(format!("{}'s leader is overthrown by {who}.", f.name));
+    }
+    let how = if desperate { " in desperate times" } else { "" };
+    Some(format!("{} has a new leader{how}: {who}.", f.name))
 }
 
 /// "Elsk Prime (Elsk Verge)".

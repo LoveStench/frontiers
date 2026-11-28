@@ -10,7 +10,7 @@ use sim_beliefs::belief::Beliefs;
 use sim_beliefs::observe::{LocalMarket, Sighting, remember};
 use sim_beliefs::rng::{RngStream, StreamKey};
 use sim_data::Content;
-use sim_data::factions::LeaderDef;
+use sim_data::factions::{LeaderDef, Traits};
 
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
@@ -18,14 +18,18 @@ use crate::hash::StateHasher;
 pub use day::{Ground, accounts, daily};
 pub use leader::Leader;
 pub(crate) use politics::World;
+pub use react::{Scene, react};
 pub(crate) use realm::add as realm_add;
 pub use realm::{INDEPENDENT, claim_homes, controller, cores};
+pub use temper::Temper;
 
 mod day;
 mod leader;
 pub mod navy;
 mod politics;
+mod react;
 mod realm;
+mod temper;
 
 /// RNG subsystem tag for factions (never reuse or renumber).
 const SUBSYSTEM_FACTION: u32 = 9;
@@ -75,6 +79,9 @@ pub struct Faction {
     /// Worlds that seceded from it in strife, with the day; it does not
     /// expand into them for `secession_days`.
     pub seceded: Vec<(u16, u32)>,
+    /// Its traits (Stage 8d) and what they keep track of.
+    pub traits: Traits,
+    pub temper: Temper,
     pub rng: RngStream,
 }
 
@@ -145,6 +152,8 @@ fn new_faction(
         coalition_left: None,
         strife_since: None,
         seceded: Vec::new(),
+        traits: def.traits,
+        temper: Temper::new(content.factions.len()),
         rng,
     }
 }
@@ -236,6 +245,7 @@ impl Faction {
         for &(w, day) in &self.seceded {
             h.write_u64(u64::from(w) << 32 | u64::from(day));
         }
+        self.temper.hash_into(h);
         self.rng.hash_into(h);
     }
 

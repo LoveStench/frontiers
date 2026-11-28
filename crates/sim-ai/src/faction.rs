@@ -11,7 +11,7 @@
 use sim_beliefs::observe::Sighting;
 use sim_beliefs::rng::RngStream;
 use sim_beliefs::routes::{NO_ROUTE, Routes};
-use sim_data::factions::FactionTuning;
+use sim_data::factions::{FactionTuning, Restraint, WarNeed};
 
 use crate::coalition::CoalitionView;
 
@@ -94,6 +94,24 @@ pub struct Outlook<'a> {
     pub closed: &'a [u16],
     /// Its coalition, if any (§8.1).
     pub coalition: CoalitionView<'a>,
+    /// What its traits bring to war decisions (Stage 8d).
+    pub temper: TemperView<'a>,
+}
+
+/// What a faction's traits bring to its war decisions (DESIGN.md §7b
+/// Federation and Cromdar): its own restraint and provocation, its own war
+/// need, and everyone's deterrence (public: a power's reserve is known by
+/// reputation).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TemperView<'a> {
+    pub restraint: Option<Restraint>,
+    /// Its provocation toward each faction, by index.
+    pub provocation: &'a [u32],
+    pub war_need: Option<WarNeed>,
+    /// Its war need now (0-100).
+    pub need: u32,
+    /// Each faction's deterrence %, by index (100 for none).
+    pub deterrence: &'a [u32],
 }
 
 /// A scored option.
