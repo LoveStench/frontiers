@@ -17,12 +17,16 @@ fn ints<T: Copy + Into<i64>>(v: &[T]) -> PackedInt64Array {
 
 /// `{}` with no player, else `{trader, credits, capacity, held, hold,
 /// docked, from, to, depart, arrive, rest, hours_to, charted, memory,
-/// traffic}`.
+/// traffic, last_raid, pirates_seen}`.
 /// - `docked` is the system, or -1 under way; `from == to` while docked.
 /// - `hold`: `[{good, qty, paid}]`; `held` is their units together.
 /// - `hours_to[s]`: hours to system `s` by the player's charts, -1 if none.
 /// - `charted[s]`: 1 if charted.
 /// - `memory`: see [`memory`]; `traffic`: see [`note`].
+/// - `last_raid`: `{}` if never raided, else `{hour, system, taken:
+///   [{good, qty}], paid}` (`paid`: what the player paid for what was taken).
+/// - `pirates_seen`: `[{system, raided_day, until_day}]`, systems the player
+///   remembers being raided leaving.
 #[must_use]
 pub fn player(e: &EconomyView) -> VarDictionary {
     let Some(p) = &e.player else {
@@ -42,7 +46,7 @@ pub fn player(e: &EconomyView) -> VarDictionary {
     let charted: PackedInt64Array = p.charted.iter().map(|c| i64::from(*c)).collect();
     let memory: VarArray = p.memory.iter().map(|m| memory(m).to_variant()).collect();
     let traffic: VarArray = p.traffic.iter().map(|n| note(n).to_variant()).collect();
-    place(
+    let mut d = place(
         p,
         vdict! {
             "trader" => i64::from(p.trader),
@@ -55,7 +59,40 @@ pub fn player(e: &EconomyView) -> VarDictionary {
             "memory" => &memory.to_variant(),
             "traffic" => &traffic.to_variant(),
         },
-    )
+    );
+    add_raids(p, &mut d);
+    d
+}
+
+/// The player's last raid and the systems it remembers pirates at.
+fn add_raids(p: &PlayerView, d: &mut VarDictionary) {
+    let last = p.last_raid.as_ref().map_or_else(VarDictionary::new, |r| {
+        let taken: VarArray = r
+            .taken
+            .iter()
+            .map(|&(g, q)| vdict! {"good" => i64::from(g), "qty" => i64::from(q)}.to_variant())
+            .collect();
+        vdict! {
+            "hour" => to_i64(r.hour),
+            "system" => i64::from(r.system),
+            "taken" => &taken.to_variant(),
+            "paid" => to_i64(r.paid),
+        }
+    });
+    let seen: VarArray = p
+        .pirates_seen
+        .iter()
+        .map(|&(s, day, until)| {
+            vdict! {
+                "system" => i64::from(s),
+                "raided_day" => i64::from(day),
+                "until_day" => i64::from(until),
+            }
+            .to_variant()
+        })
+        .collect();
+    d.set("last_raid", &last.to_variant());
+    d.set("pirates_seen", &seen.to_variant());
 }
 
 fn place(p: &PlayerView, mut d: VarDictionary) -> VarDictionary {
@@ -120,7 +157,8 @@ pub fn quote(e: &EconomyView, world: i64, good: i64, qty: i64, sell: bool) -> Va
 
 /// Fills a trade event's fields; false if `kind` is not a trade event.
 /// `traded`: `trader, world, good, qty, sold`; `departed`: `trader, from,
-/// to`; `arrived`: `trader, system`.
+/// to`; `arrived`: `trader, system`; `raided` (pirates raided a trader
+/// leaving `system`): `trader, system`.
 pub fn trade_event(kind: &EventKind, dict: &mut VarDictionary) -> bool {
     match *kind {
         EventKind::Traded {
@@ -145,6 +183,11 @@ pub fn trade_event(kind: &EventKind, dict: &mut VarDictionary) -> bool {
         }
         EventKind::Arrived { trader, system } => {
             dict.set("kind", "arrived");
+            dict.set("trader", i64::from(trader));
+            dict.set("system", i64::from(system));
+        }
+        EventKind::TraderRaided { trader, system, .. } => {
+            dict.set("kind", "raided");
             dict.set("trader", i64::from(trader));
             dict.set("system", i64::from(system));
         }

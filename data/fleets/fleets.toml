@@ -1,0 +1,80 @@
+# Fleets (DESIGN.md §7b fleets, war, supply). Stage 8c.
+#
+# A fleet is a few warships under one owner. Each ship is a full ship (its
+# layout and crew come from `scenario`, see data/scenarios/<class>_crew.toml)
+# so a fleet can be fought ship by ship (battles are pairings of duels).
+#
+# build: goods bought at the shipyard world's market to build one ship;
+#   until all are bought the ship waits, so war demand shows in prices.
+# build_days: days in the yard once the goods are in.
+# speed_pct: lane travel time, % of a trade ship's (higher is slower).
+# supply: goods one ship uses a day (bought from markets the fleet can reach).
+# strength: points this ship adds to its fleet's visible strength.
+
+[classes.corvette]
+name = "Corvette"
+scenario = "corvette_crew"
+build = { alloys = 120, ship_components = 20, electronics = 15, munitions = 10 }
+build_days = 20
+speed_pct = 80
+supply = { fuel = 2, munitions = 1, food = 1 }
+strength = 2
+
+[classes.frigate]
+name = "Frigate"
+scenario = "frigate_crew"
+build = { alloys = 300, ship_components = 50, electronics = 40, munitions = 30 }
+build_days = 45
+speed_pct = 100
+supply = { fuel = 4, munitions = 2, food = 2 }
+strength = 5
+
+[classes.cruiser]
+name = "Cruiser"
+scenario = "cruiser_crew"
+build = { alloys = 700, ship_components = 120, electronics = 100, munitions = 60 }
+build_days = 90
+speed_pct = 130
+supply = { fuel = 8, munitions = 4, food = 4 }
+strength = 12
+
+[fleets]
+# Most fleets one faction keeps, and ships in one fleet.
+fleets_max = 4
+ships_max = 6
+# Days of supply a fleet carries when full.
+supply_days = 30
+# Out of supply, a fleet loses one ship every this many days.
+starve_days = 14
+# A fleet resupplies at a world its owner controls within this many hours
+# along lanes no enemy fleet sits on.
+supply_reach_hours = 72
+
+[pirates]
+# Innate pirate cells at the start (§7b pirates; Stage 8c basics), each
+# with a haven on an independent world in unclaimed space and this many
+# ships of `class`.
+cells = 3
+start_ships = 2
+class = "corvette"
+# Systems within this many hours of its haven a cell may raid; it lies in
+# wait in one of them (picked at random) for `stay_days`, then moves on.
+raid_reach_hours = 60
+stay_days = 7
+# A trade ship leaving a system where pirates lie in wait (setting out or
+# passing through) is raided with this chance (%), losing this % of each
+# lot it carries; the cell fences the loot at its haven (it goes on that
+# market) for this % of its value there.
+raid_chance_pct = 10
+raid_take_pct = 50
+fence_pct = 50
+# A pirate ship costs this many credits a day (food, fuel and crew bought
+# quietly); a cell that cannot pay loses a ship every `fleets.starve_days`.
+# A cell starts with one ship's price (its class's build goods at base
+# prices); with more than twice that to spare it buys another ship, up to
+# `fleets.ships_max`. A cell with no ships is gone.
+upkeep_per_ship = 150
+# While fewer than `cells` remain, a new cell forms this many days apart.
+respawn_days = 1095
+# A trade ship avoids a system for this many days after being raided there.
+avoid_days = 90

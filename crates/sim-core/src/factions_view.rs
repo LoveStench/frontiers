@@ -1,6 +1,7 @@
 //! What the dev god view's Factions tab shows: each faction's state
 //! (worlds held, treasury, leader, pacts), its beliefs next to the truth,
-//! and the latest headlines. Built at most once per game hour.
+//! its fleets and wars, the pirate cells, and the latest headlines. Built
+//! at most once per game hour.
 
 use sim_beliefs::belief::Heard;
 
@@ -8,6 +9,10 @@ use crate::event::{EventId, EventKind};
 use crate::factions::{Faction, INDEPENDENT};
 use crate::sim::{Sim, is_headline};
 use crate::time::{HOURS_PER_DAY, TICKS_PER_HOUR};
+
+pub use military::{CellLine, FleetLine};
+
+mod military;
 
 /// Headlines the view carries (newest kept).
 pub const CHRONICLE_LINES: usize = 60;
@@ -44,14 +49,23 @@ pub struct FactionView {
     pub pacts: Vec<(u8, u32)>,
     /// Its true influence on each world, by world index.
     pub influence: Vec<u16>,
+    pub fleets: Vec<FleetLine>,
+    /// Ships in its yards.
+    pub building: u32,
+    /// `(enemy, days at war)`.
+    pub wars: Vec<(u8, u32)>,
 }
 
 /// One headline. `kind` is `galaxy_generated`, `famine_began`,
 /// `famine_ended`, `world_changed_hands` (`a` from, `b` to), `pact_signed`,
 /// `pact_lapsed` (`a`, `b` the partners), `pact_broken` (`a` by, `b` with)
-/// or `leader_succeeded` (`a` the faction, `b` 1 if in desperate times,
-/// `note` the new leader). Factions are indices, -1 for independence;
-/// `world` is -1 where it does not apply; `days` is a famine's length.
+/// `leader_succeeded` (`a` the faction, `b` 1 if in desperate times,
+/// `note` the new leader), `war_declared` (`a` by, `b` on), `peace_made`
+/// (`a`, `b`; `days` the war's length), `battle_fought` (`a`, `b` the
+/// sides, `system`, `lost` each side's ships lost), `pirate_cell_formed`
+/// (`a` the cell, `world` its haven) or `pirate_cell_gone` (`a` the cell).
+/// Factions are indices, -1 for independence; `world` and `system` are -1
+/// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChronicleEntry {
     pub day: u64,
@@ -61,6 +75,8 @@ pub struct ChronicleEntry {
     pub a: i64,
     pub b: i64,
     pub note: String,
+    pub system: i64,
+    pub lost: [u32; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +86,7 @@ pub struct FactionsView {
     pub control: Vec<u8>,
     /// The newest headlines, oldest first.
     pub chronicle: Vec<ChronicleEntry>,
+    pub pirates: Vec<CellLine>,
 }
 
 impl FactionsView {
@@ -86,18 +103,22 @@ impl FactionsView {
             factions,
             control,
             chronicle: chronicle(sim),
+            pirates: military::cells(sim),
         }
     }
 }
 
 fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
-    let t = sim.faction_tuning();
     let held = sim
         .control()
         .iter()
         .filter(|&&c| usize::from(c) == i)
         .count();
+    let me = u8::try_from(i).unwrap_or(u8::MAX);
     FactionView {
+        fleets: military::fleets(sim, me),
+        building: military::building(sim, me),
+        wars: military::wars(sim, me),
         treasury: f.treasury,
         held: u32::try_from(held).unwrap_or(u32::MAX),
         peak: f.peak_worlds,
@@ -113,21 +134,26 @@ fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
         name: f.name.clone(),
         region: f.region,
         hub: f.hub,
-        worlds: f
-            .beliefs
-            .worlds
-            .iter()
-            .map(|s| {
-                s.as_ref().map(|s| WorldBelief {
-                    day: s.day,
-                    people: s.people,
-                    short: s.short,
-                    ruler: crate::factions::controller(&s.influence, t),
-                })
-            })
-            .collect(),
+        worlds: beliefs(sim, f),
         heard: f.beliefs.heard.clone(),
     }
+}
+
+/// What faction `f` believes of each world.
+fn beliefs(sim: &Sim, f: &Faction) -> Vec<Option<WorldBelief>> {
+    let t = sim.faction_tuning();
+    f.beliefs
+        .worlds
+        .iter()
+        .map(|s| {
+            s.as_ref().map(|s| WorldBelief {
+                day: s.day,
+                people: s.people,
+                short: s.short,
+                ruler: crate::factions::controller(&s.influence, t),
+            })
+        })
+        .collect()
 }
 
 /// The newest headlines: the compacted chronicle, then headlines still in
@@ -154,6 +180,8 @@ fn entry(sim: &Sim, day: u64, kind: &EventKind) -> Option<ChronicleEntry> {
         a: -1,
         b: -1,
         note: String::new(),
+        system: -1,
+        lost: [0, 0],
     };
     match *kind {
         EventKind::GalaxyGenerated { .. } => e.kind = "galaxy_generated",
@@ -189,7 +217,7 @@ fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<C
             (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), i64::from(desperate));
             e.note = leader_text(f, archetype, name);
         }
-        _ => return None,
+        _ => return military::entry(e, kind),
     }
     Some(e)
 }

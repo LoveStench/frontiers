@@ -75,6 +75,9 @@ pub struct Economy {
     /// The trader the player commands, if any.
     pub player: Option<usize>,
     player_memory: u32,
+    /// Days a raided trader remembers pirates at a system (pirate tuning).
+    #[serde(default)]
+    pub raid_memory_days: u32,
     /// Truth events (shortages, command-piloted traders' actions), drained
     /// into the log by the sim.
     #[serde(skip)]
@@ -83,6 +86,10 @@ pub struct Economy {
     /// the sim hands their news to any faction hub there.
     #[serde(skip)]
     pub(crate) arrivals: Vec<(usize, u16)>,
+    /// Traders that set out along a lane this hour, with the system they
+    /// left (pirates there may raid them).
+    #[serde(skip)]
+    pub(crate) departures: Vec<(usize, u16)>,
     /// Work out the hour's plans on several threads. Results are identical
     /// either way (plans read only start-of-phase state); the headless
     /// sweep leaves it off because it already runs a sim per core.
@@ -118,8 +125,10 @@ impl Economy {
             recent: vec![Vec::new(); galaxy.systems.len()],
             player: None,
             player_memory: e.tuning.player.memory,
+            raid_memory_days: content.fleets.pirates.avoid_days,
             events: Vec::new(),
             arrivals: Vec::new(),
+            departures: Vec::new(),
             parallel: false,
         };
         let bases = economy.bases.clone();
@@ -145,6 +154,8 @@ impl Economy {
                 credits: u64::from(self.trading.start_credits),
                 memory: Vec::new(),
                 memory_cap: self.trading.memory,
+                avoid: Vec::new(),
+                last_raid: None,
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
             };
@@ -179,6 +190,7 @@ impl Economy {
     /// order; those reaching the end of their route dock (and planners sell).
     pub(crate) fn step_moves(&mut self, hour: u64) {
         self.arrivals.clear();
+        self.departures.clear();
         for i in 0..self.traders.len() {
             if let Place::Travelling {
                 to, arrive, rest, ..
@@ -205,6 +217,7 @@ impl Economy {
         let next = rest.remove(0);
         let rest = std::mem::take(rest);
         let hours = self.lane_hours(at, next);
+        self.departures.push((i, at));
         let t = &mut self.traders[i];
         t.chart.add(at);
         t.place = Place::Travelling {
@@ -218,12 +231,20 @@ impl Economy {
 
     /// One economy day: every world produces and consumes; stats roll over.
     pub fn step_day(&mut self) {
-        for w in &mut self.worlds {
-            let r = &self.rates[usize::from(w.kind)];
-            w.step_day(r, &self.market, &self.production);
-        }
-        for w in &mut self.worlds {
-            w.reprice_all(&self.bases, &self.market);
+        let (rates, market, production, bases) =
+            (&self.rates, &self.market, &self.production, &self.bases);
+        // Each world's day depends only on itself, so on the planning pool
+        // when parallel; identical results either way.
+        let one = |w: &mut WorldEconomy| {
+            w.step_day(&rates[usize::from(w.kind)], market, production);
+            w.reprice_all(bases, market);
+        };
+        match planning::pool().filter(|_| self.parallel) {
+            Some(pool) => pool.install(|| {
+                use rayon::prelude::*;
+                self.worlds.par_iter_mut().for_each(one);
+            }),
+            None => self.worlds.iter_mut().for_each(one),
         }
         if self.day.is_multiple_of(7) {
             for w in &mut self.worlds {
@@ -291,8 +312,28 @@ impl Economy {
 
     /// The system of every world, by world index (public geography).
     #[must_use]
+    pub fn system_count(&self) -> usize {
+        self.system_worlds.len()
+    }
+
+    /// Each world's system, by world index.
+    #[must_use]
     pub fn world_systems(&self) -> &[u16] {
         &self.world_system
+    }
+
+    /// Sets the outside order for good `g` at world `w` (a shipyard's
+    /// outstanding needs) and reprices it.
+    pub fn set_order(&mut self, w: usize, g: usize, units: u64) {
+        let world = &mut self.worlds[w];
+        world.set_order(g, units);
+        world.reprice(g, &self.bases, &self.market);
+    }
+
+    /// Each good's base price (public knowledge).
+    #[must_use]
+    pub fn bases(&self) -> &[u32] {
+        &self.bases
     }
 
     /// Travel times between systems (public geography).
@@ -381,6 +422,7 @@ fn local_markets<'a>(
                 short: short.get(usize::from(w)).copied().unwrap_or(0),
                 met_pct: world.met_pct,
                 influence: &world.influence,
+                forces: &world.forces,
             }
         })
         .collect()

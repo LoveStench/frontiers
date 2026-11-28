@@ -25,6 +25,7 @@ fn seen(world: u16, day: u32) -> Sighting {
         short: 0,
         met_pct: 100,
         influence: Vec::new(),
+        forces: Vec::new(),
     }
 }
 

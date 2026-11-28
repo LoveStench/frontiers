@@ -63,6 +63,13 @@ What a final version needs:
 - **Your ship:** unmistakable among other ships, with a heading; an under-way state and a docked state.
 - **Route:** a planned route that reads over lanes and systems, with arrival times on hover or as labels that do not collide.
 
+### Raid notice (Stage 8c, player-facing)
+Placeholder: a dark red banner with a salmon border under the trade screen's top bar ("!" then "Pirates raided you leaving Lorgard" and what was taken, what you paid, how long your ship remembers; a Dismiss button); the raid as a salmon line in the docked system's traffic list; on the trade map a red ring round each system where you were raided, with "pirates · raided you 2 d ago" under its name and a line on its system card. Built in `godot/scenes/trade/raid_banner.tscn` and `trade_map_painter.gd`. Mock-up: https://claude.ai/artifact/GJAvAPAeFh93CXWnzCMvLQ.
+
+What a final version needs:
+- **A warning icon** for the banner (the "!" is a stand-in) that reads as danger without looking like an error dialog.
+- **The pirate mark on the map** distinct from route, selection and live marks, colour-blind safe (it must not rely on red alone).
+
 ### Market screen (Stage 7, player-facing)
 Placeholder: Godot default theme. A row of world tabs; a green "LIVE" badge while docked; a table of goods (for sale, will buy, live price, change since your last visit with ▲ orange and ▼ blue, the best price you remember elsewhere in grey with its age, units in your hold), shortages in red; a traffic list of recent trades here; a trade panel with buy/sell toggle, quantity, a preview (total, average, price after, profit on what you paid, hold after), a confirm button and an orange refusal line. Built in `godot/scenes/trade/market_view.tscn`. Mock-up: Market screen artboard on the same canvas.
 

@@ -36,6 +36,7 @@ var _economy_pending: bool = false
 @onready var trade_map: TradeMap = %TradeMap
 @onready var market: MarketView = %MarketView
 @onready var audio: TradeAudio = %TradeAudio
+@onready var raid_banner: RaidBanner = %RaidBanner
 @onready var _map_button: Button = %MapButton
 @onready var _market_button: Button = %MarketButton
 @onready var _location: Label = %LocationLabel
@@ -199,6 +200,7 @@ func _show_economy() -> void:
 	_credits.text = TradeFormat.credits(player.get("credits", 0))
 	_hold.text = TradeFormat.hold(player.get("held", 0), player.get("capacity", 0))
 	_market_button.disabled = player.get("docked", -1) < 0
+	raid_banner.show_state(player, _galaxy, _goods)
 	trade_map.set_state(_galaxy, player, economy, _goods, _hour)
 	market.set_state(_galaxy, economy, player, _goods)
 

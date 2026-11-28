@@ -15,12 +15,15 @@ use sim_data::factions::LeaderDef;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 
-pub use day::daily;
+pub use day::{Ground, daily};
 pub use leader::Leader;
+pub(crate) use politics::World;
+pub(crate) use realm::add as realm_add;
 pub use realm::{INDEPENDENT, claim_homes, controller, cores};
 
 mod day;
 mod leader;
+pub mod navy;
 mod politics;
 mod realm;
 
@@ -40,6 +43,10 @@ pub struct Faction {
     /// Its drives (expand, consolidate, pact) before its leader's tilt.
     pub drives: [i32; 3],
     pub principle: i32,
+    /// How much fleet it keeps per world held (0-100).
+    pub navy: u32,
+    /// Its appetite for starting wars (0-100).
+    pub aggression: i32,
     /// How it feels about each faction, by index (its own entry 0).
     pub affinity: Vec<i32>,
     /// Grudges against each faction (taken off affinity), fading weekly.
@@ -54,6 +61,9 @@ pub struct Faction {
     pub peak_worlds: u32,
     /// Whether it could not pay all of yesterday's upkeep (unrest).
     pub unpaid: bool,
+    /// Credits kept back for upkeep: yards and fleets spend only above it
+    /// (half the desperation line; set daily).
+    pub reserve: u64,
     pub rng: RngStream,
 }
 
@@ -79,36 +89,49 @@ pub fn place(galaxy: &Galaxy, content: &Content, seed: u64) -> Vec<Faction> {
         };
         used[r] = true;
         let index = out.len() as u64;
-        let mut rng = RngStream::derive(
-            seed,
-            StreamKey {
-                subsystem: SUBSYSTEM_FACTION,
-                index,
-            },
-        );
-        let leader = Leader::draw(&mut rng, &def.leaders, 0, &content.faction_tuning);
-        out.push(Faction {
-            id: id.clone(),
-            name: def.name.clone(),
-            region: u16::try_from(r).unwrap_or(u16::MAX),
-            hub: galaxy.regions[r].capital,
-            beliefs: Beliefs::new(galaxy.worlds.len()),
-            treasury: content.faction_tuning.treasury.start,
-            drives: def.drives.all(),
-            principle: i32::try_from(def.principle).unwrap_or(0),
-            affinity: Vec::new(),
-            grudges: Vec::new(),
-            betrayals: Vec::new(),
-            leader,
-            leader_defs: def.leaders.clone(),
-            pacts: Vec::new(),
-            peak_worlds: 0,
-            unpaid: false,
-            rng,
-        });
+        out.push(new_faction((id, def), (galaxy, r), content, (seed, index)));
     }
     set_affinities(&mut out, content);
     out
+}
+
+/// Faction `id` on home region `r`, with its own random stream `index`.
+fn new_faction(
+    (id, def): (&String, &sim_data::factions::FactionDef),
+    (galaxy, r): (&Galaxy, usize),
+    content: &Content,
+    (seed, index): (u64, u64),
+) -> Faction {
+    let mut rng = RngStream::derive(
+        seed,
+        StreamKey {
+            subsystem: SUBSYSTEM_FACTION,
+            index,
+        },
+    );
+    let leader = Leader::draw(&mut rng, &def.leaders, 0, &content.faction_tuning);
+    Faction {
+        id: id.clone(),
+        name: def.name.clone(),
+        region: u16::try_from(r).unwrap_or(u16::MAX),
+        hub: galaxy.regions[r].capital,
+        beliefs: Beliefs::new(galaxy.worlds.len()),
+        treasury: content.faction_tuning.treasury.start,
+        drives: def.drives.all(),
+        principle: i32::try_from(def.principle).unwrap_or(0),
+        navy: def.navy,
+        aggression: i32::try_from(def.aggression).unwrap_or(0),
+        affinity: Vec::new(),
+        grudges: Vec::new(),
+        betrayals: Vec::new(),
+        leader,
+        leader_defs: def.leaders.clone(),
+        pacts: Vec::new(),
+        peak_worlds: 0,
+        unpaid: false,
+        reserve: 0,
+        rng,
+    }
 }
 
 /// Fills each faction's affinity for the others (by index) from content.
@@ -142,6 +165,12 @@ pub fn watch(faction: &mut Faction, system: u16, local: &[LocalMarket], today: u
 }
 
 impl Faction {
+    /// What yards and fleets may spend: the treasury above its reserve.
+    #[must_use]
+    pub fn spendable(&self) -> u64 {
+        self.treasury.saturating_sub(self.reserve)
+    }
+
     /// Its drives with its leader's tilt, each held to 0-100.
     #[must_use]
     pub fn effective_drives(&self) -> [i32; 3] {
@@ -172,6 +201,7 @@ impl Faction {
         h.write_u64(self.beliefs.heard.len() as u64);
         h.write_u64(self.treasury);
         h.write_u64(u64::from(self.peak_worlds) << 1 | u64::from(self.unpaid));
+        h.write_u64(self.reserve);
         self.leader.hash_into(h);
         for (g, b) in self.grudges.iter().zip(&self.betrayals) {
             h.write_u64(u64::from(g.unsigned_abs()) << 32 | u64::from(*b));

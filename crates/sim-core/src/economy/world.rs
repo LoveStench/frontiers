@@ -94,6 +94,13 @@ pub struct WorldEconomy {
     /// Each faction's influence here, by faction index (set and changed by
     /// the factions; public: anyone visiting sees it).
     pub influence: Vec<u16>,
+    /// Each faction's fleet strength in this world's system, by faction
+    /// index (set daily from the fleets; public).
+    pub forces: Vec<u16>,
+    /// Units of each good outside buyers (shipyards) have on order here:
+    /// they count towards the stock the world wants (so its price rises and
+    /// traders bring them), but it sells only stock above its own needs.
+    pub orders: Vec<u64>,
 }
 
 impl WorldEconomy {
@@ -120,6 +127,8 @@ impl WorldEconomy {
             price: Vec::new(),
             needed: 0,
             influence: Vec::new(),
+            forces: Vec::new(),
+            orders: Vec::new(),
         };
         w.refresh(rates, m);
         w
@@ -136,8 +145,29 @@ impl WorldEconomy {
         self.target = self
             .use_per_day
             .iter()
-            .map(|u| u * u64::from(m.cover_days))
+            .enumerate()
+            .map(|(g, u)| u * u64::from(m.cover_days) + self.orders.get(g).copied().unwrap_or(0))
             .collect();
+    }
+
+    /// Stock this world wants of good `g` for itself (its target less any
+    /// outside orders): what it keeps back when selling.
+    #[must_use]
+    pub fn own_target(&self, g: usize) -> u64 {
+        self.target(g)
+            .saturating_sub(self.orders.get(g).copied().unwrap_or(0))
+    }
+
+    /// Sets the outside order for good `g` (its target moves with it).
+    pub fn set_order(&mut self, g: usize, units: u64) {
+        if self.orders.len() <= g {
+            self.orders.resize(g + 1, 0);
+        }
+        let own = self.own_target(g);
+        self.orders[g] = units;
+        if let Some(t) = self.target.get_mut(g) {
+            *t = own + units;
+        }
     }
 
     /// Stock this world wants of good `g` (cover days of its own daily use).
@@ -251,6 +281,12 @@ impl WorldEconomy {
         }
         for i in &self.influence {
             h.write_u64(u64::from(*i));
+        }
+        for f in &self.forces {
+            h.write_u64(u64::from(*f));
+        }
+        for o in &self.orders {
+            h.write_u64(*o);
         }
     }
 }

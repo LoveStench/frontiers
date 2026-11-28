@@ -84,3 +84,77 @@ fn factions_view_beliefs_match_the_faction() {
         assert_eq!(view.hub, f.hub);
     }
 }
+
+#[test]
+fn factions_view_pirate_cells_appear_after_the_first_day() {
+    let mut s = sim();
+    assert!(FactionsView::of(&s).pirates.is_empty());
+    s.step_hours(24);
+    let v = FactionsView::of(&s);
+    assert_eq!(v.pirates.len(), s.pirates().cells.len());
+    assert!(!v.pirates.is_empty());
+    assert!(
+        v.chronicle
+            .iter()
+            .any(|e| e.kind == "pirate_cell_formed" && e.world >= 0)
+    );
+}
+
+#[test]
+fn factions_view_fleets_match_the_military() {
+    let mut s = sim();
+    s.step_hours(HOURS_PER_YEAR * 2);
+    let v = FactionsView::of(&s);
+    for (f, view) in v.factions.iter().enumerate() {
+        let owner = u8::try_from(f).unwrap_or(u8::MAX);
+        assert_eq!(view.fleets.len(), s.military().fleets_of(owner).count());
+        let ships: usize = s.military().fleets_of(owner).map(|x| x.ships.len()).sum();
+        assert_eq!(
+            view.fleets.iter().map(|x| x.ships as usize).sum::<usize>(),
+            ships
+        );
+    }
+}
+
+#[test]
+fn military_entry_battle_carries_system_and_losses() {
+    let blank = ChronicleEntry {
+        day: 3,
+        kind: "",
+        world: -1,
+        days: 0,
+        a: -1,
+        b: -1,
+        note: String::new(),
+        system: -1,
+        lost: [0, 0],
+    };
+    let kind = EventKind::BattleFought {
+        system: 7,
+        a: 0,
+        b: 2,
+        lost_a: 1,
+        lost_b: 3,
+    };
+    let e = military::entry(blank, &kind).unwrap_or_else(|| panic!("no entry"));
+    assert_eq!(
+        (e.kind, e.a, e.b, e.system, e.lost),
+        ("battle_fought", 0, 2, 7, [1, 3])
+    );
+}
+
+#[test]
+fn military_entry_other_kinds_are_none() {
+    let blank = ChronicleEntry {
+        day: 0,
+        kind: "",
+        world: -1,
+        days: 0,
+        a: -1,
+        b: -1,
+        note: String::new(),
+        system: -1,
+        lost: [0, 0],
+    };
+    assert!(military::entry(blank, &EventKind::BubbleOpened).is_none());
+}

@@ -117,7 +117,14 @@ func _show() -> void:
 		return
 	var f: Dictionary = factions[faction]
 	var today: int = _bridge.day()
-	_summary.text = FactionsDebugFormat.summary(f, FactionsDebugFormat.names(_state))
+	var names: Array[String] = FactionsDebugFormat.names(_state)
+	_summary.text = "\n".join(
+		[
+			FactionsDebugFormat.summary(f, names),
+			FactionsDebugFormat.military(f, _galaxy, names),
+			FactionsDebugFormat.pirates_line(_state.get("pirates", []), _galaxy),
+		]
+	)
 	_map.system_tints = FactionsDebugFormat.tints(f, _galaxy, today)
 	_show_selected()
 	_show_chronicle(_state.get("chronicle", []))

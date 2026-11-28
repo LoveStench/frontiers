@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Errors;
 
-pub use tuning::{FACTION_TUNING_FILE, FactionTuning, parse_tuning};
+pub use tuning::{FACTION_TUNING_FILE, FactionTuning, WarTuning, parse_tuning};
 
 mod tuning;
 
@@ -28,6 +28,10 @@ pub struct FactionDef {
     pub drives: Drives,
     /// How rarely it breaks a deal (0-100).
     pub principle: u32,
+    /// How much fleet it keeps per world held (0-100).
+    pub navy: u32,
+    /// Its appetite for starting wars (0-100).
+    pub aggression: u32,
     /// How it feels about each other faction (-100 to 100), by id.
     #[serde(default)]
     pub affinity: BTreeMap<String, i32>,
@@ -134,7 +138,11 @@ fn check_character(
     all: &BTreeMap<String, FactionDef>,
     errors: &mut Errors,
 ) {
-    if f.drives.all().iter().any(|d| !(0..=100).contains(d)) || f.principle > 100 {
+    if f.drives.all().iter().any(|d| !(0..=100).contains(d))
+        || f.principle > 100
+        || f.navy > 100
+        || f.aggression > 100
+    {
         errors.push(
             file,
             format!("[factions.{id}] drives and principle run 0-100"),

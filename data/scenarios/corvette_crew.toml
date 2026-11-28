@@ -1,0 +1,37 @@
+# Corvette crew for fleets (Stage 8c placeholder, from tools/gen_warships.py).
+ship = "corvette"
+
+[[crew]]
+name = "Ash"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Bex"
+role = "engineering"
+room = "engineering"
+post = "reactor"
+
+[[crew]]
+name = "Cal"
+role = "gunnery"
+room = "bridge"
+post = "fore_gun"
+
+[[crew]]
+name = "Dov"
+role = "gunnery"
+room = "gun_deck"
+post = "main_gun"
+
+[[crew]]
+name = "Eli"
+role = "gunnery"
+room = "turret_room"
+post = "aft_gun"
+
+[[crew]]
+name = "Fen"
+role = "damage_control"
+room = "quarters"

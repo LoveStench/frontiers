@@ -2,13 +2,13 @@
 //! Factions tab. Holds no game rules.
 
 use godot::prelude::*;
-use sim_core::factions_view::{ChronicleEntry, FactionView, FactionsView};
+use sim_core::factions_view::{CellLine, ChronicleEntry, FactionView, FactionsView, FleetLine};
 
 fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-/// `{factions, control, chronicle}`.
+/// `{factions, control, chronicle, pirates}`.
 /// - faction: `{id, name, region, hub, seen_day, people, short, ruler,
 ///   heard, treasury, held, peak, leader, pacts, influence}`; `seen_day`,
 ///   `people`, `short` and `ruler` are its beliefs per world (galaxy
@@ -16,20 +16,62 @@ fn to_i64(v: u64) -> i64 {
 ///   goods believed short and `ruler` who it saw holding the world (faction
 ///   index, -1 for no one). `heard`: `[{world, good, began, seen_day,
 ///   learned_day}]`, oldest first. `pacts`: `[{with, until_day}]`.
-///   `influence`: its true influence per world.
+///   `influence`: its true influence per world. `fleets`: `[{id, ships,
+///   strength, system, station, hungry_days}]` (`system` -1 under way);
+///   `building`: ships in its yards; `wars`: `[{with, days}]`.
 /// - control: who truly holds each world (faction index, -1 for no one).
-/// - chronicle: `[{day, kind, world, days, a, b, note}]`, oldest first
-///   (kinds and fields as `sim_core::factions_view::ChronicleEntry`).
+/// - chronicle: `[{day, kind, world, days, a, b, note, system, lost_a,
+///   lost_b}]`, oldest first (kinds and fields as
+///   `sim_core::factions_view::ChronicleEntry`).
+/// - pirates: `[{id, haven, system, ships, credits}]` (`haven` a world).
 #[must_use]
 pub fn factions(v: &FactionsView) -> VarDictionary {
     let factions: VarArray = v.factions.iter().map(|f| faction(f).to_variant()).collect();
     let chronicle: VarArray = v.chronicle.iter().map(|e| entry(e).to_variant()).collect();
     let control: PackedInt64Array = v.control.iter().map(|&c| side(c)).collect();
+    let pirates: VarArray = v.pirates.iter().map(|c| cell(c).to_variant()).collect();
     vdict! {
         "factions" => &factions.to_variant(),
         "control" => &control.to_variant(),
         "chronicle" => &chronicle.to_variant(),
+        "pirates" => &pirates.to_variant(),
     }
+}
+
+fn cell(c: &CellLine) -> VarDictionary {
+    vdict! {
+        "id" => i64::from(c.id),
+        "haven" => i64::from(c.haven),
+        "system" => i64::from(c.system),
+        "ships" => i64::from(c.ships),
+        "credits" => to_i64(c.credits),
+    }
+}
+
+fn fleet(f: &FleetLine) -> VarDictionary {
+    vdict! {
+        "id" => i64::from(f.id),
+        "ships" => i64::from(f.ships),
+        "strength" => i64::from(f.strength),
+        "system" => f.system.map_or(-1, i64::from),
+        "station" => i64::from(f.station),
+        "hungry_days" => i64::from(f.hungry_days),
+    }
+}
+
+/// Fleets, ships building and wars.
+fn add_military(out: &mut VarDictionary, f: &FactionView) {
+    let fleets: VarArray = f.fleets.iter().map(|x| fleet(x).to_variant()).collect();
+    let wars: VarArray = f
+        .wars
+        .iter()
+        .map(|&(with, days)| {
+            vdict! { "with" => i64::from(with), "days" => i64::from(days) }.to_variant()
+        })
+        .collect();
+    out.set("fleets", &fleets.to_variant());
+    out.set("building", i64::from(f.building));
+    out.set("wars", &wars.to_variant());
 }
 
 /// A faction index, or -1 for no one.
@@ -79,6 +121,7 @@ fn faction(f: &FactionView) -> VarDictionary {
         "heard" => &heard.to_variant(),
     };
     add_state(&mut out, f);
+    add_military(&mut out, f);
     out
 }
 
@@ -115,5 +158,8 @@ fn entry(e: &ChronicleEntry) -> VarDictionary {
         "a" => e.a,
         "b" => e.b,
         "note" => e.note.as_str(),
+        "system" => e.system,
+        "lost_a" => i64::from(e.lost[0]),
+        "lost_b" => i64::from(e.lost[1]),
     }
 }

@@ -11,6 +11,7 @@ use sim_data::factions::FactionTuning;
 use super::{Faction, PactState, realm};
 use crate::economy::Economy;
 use crate::event::EventKind;
+use crate::war::Wars;
 
 /// Days in a year, for pact lengths.
 const YEAR_DAYS: u32 = 365;
@@ -23,6 +24,11 @@ pub struct World<'a> {
     pub cores: &'a [u8],
     pub tuning: &'a FactionTuning,
     pub today: u32,
+    pub wars: &'a Wars,
+    /// Each faction's own fleet strength.
+    pub strengths: &'a [u32],
+    /// Hours from its worlds a fleet can be supplied (fleet tuning).
+    pub supply_reach: u32,
 }
 
 /// Faction `f`'s own records (influence everywhere, worlds held) and pacts
@@ -36,6 +42,9 @@ pub struct Records {
     realm: (u64, u64),
     pacts: Vec<Pact>,
     feelings: Vec<i32>,
+    wars: Vec<(u8, u32)>,
+    truces: Vec<u8>,
+    invaded: Vec<(u16, u32)>,
 }
 
 impl Records {
@@ -57,6 +66,17 @@ impl Records {
                 .collect(),
             held: held_worlds,
             pressure: pressure(w, me),
+            wars: w
+                .wars
+                .enemies_of(me)
+                .into_iter()
+                .map(|e| (e, w.wars.weariness(me, e)))
+                .collect(),
+            invaded: invaded(w, me),
+            truces: (0..factions.len())
+                .filter_map(|o| u8::try_from(o).ok())
+                .filter(|&o| w.wars.in_truce(me, o, w.today))
+                .collect(),
             pacts: factions[f]
                 .pacts
                 .iter()
@@ -89,10 +109,37 @@ impl Records {
             affinity: &self.feelings,
             drives: faction.effective_drives(),
             principle: faction.principle,
+            aggression: faction.aggression,
             desperation: desperation(faction, self.realm, w.tuning),
             tuning: w.tuning,
+            strength: w.strengths.get(f).copied().unwrap_or(0),
+            wars: &self.wars,
+            truces: &self.truces,
+            invaded: &self.invaded,
+            supply_reach: w.supply_reach,
         }
     }
+}
+
+/// Systems where faction `me` holds a world and enemy forces sit, with
+/// their strength (its governors report it).
+fn invaded(w: &World, me: u8) -> Vec<(u16, u32)> {
+    let enemies = w.wars.enemies_of(me);
+    let systems = w.economy.world_systems();
+    let mut out: Vec<(u16, u32)> = Vec::new();
+    for (x, world) in w.economy.worlds.iter().enumerate() {
+        if w.control[x] != me || out.iter().any(|(s, _)| *s == systems[x]) {
+            continue;
+        }
+        let strength: u32 = enemies
+            .iter()
+            .map(|&e| u32::from(world.forces.get(usize::from(e)).copied().unwrap_or(0)))
+            .sum();
+        if strength > 0 {
+            out.push((systems[x], strength));
+        }
+    }
+    out
 }
 
 /// On each world faction `me` holds, the strongest other faction's
@@ -165,7 +212,10 @@ pub fn pay_for(factions: &mut [Faction], f: usize, a: Action, w: &World) -> Opti
             )
         }
         Action::Consolidate { world } => (world, w.tuning.consolidate.gain),
-        Action::ProposePact { .. } | Action::BreakPact { .. } => return None,
+        Action::ProposePact { .. }
+        | Action::BreakPact { .. }
+        | Action::DeclareWar { .. }
+        | Action::ProposePeace { .. } => return None,
     };
     let cost = faction::cost_of(&outlook, a);
     factions[f].treasury = factions[f].treasury.checked_sub(cost)?;
@@ -263,6 +313,26 @@ fn renew_or_lapse(factions: &mut [Faction], f: usize, other: u8, w: &World) -> E
         factions[o].pacts.retain(|p| p.with != me);
         EventKind::PactLapsed { a: me, b: other }
     }
+}
+
+/// A declaration of war ends any pact between `f` and `other` (no grudge:
+/// the war is the grudge).
+pub fn cancel_pact(factions: &mut [Faction], f: usize, other: u8) {
+    let me = u8::try_from(f).unwrap_or(u8::MAX);
+    factions[f].pacts.retain(|p| p.with != other);
+    if let Some(o) = factions.get_mut(usize::from(other)) {
+        o.pacts.retain(|p| p.with != me);
+    }
+}
+
+/// Whether faction `o` accepts peace from `from`, on its own view.
+#[must_use]
+pub fn accepts_peace(factions: &[Faction], o: usize, from: u8, w: &World) -> bool {
+    if o >= factions.len() {
+        return false;
+    }
+    let records = Records::of(factions, o, w);
+    sim_ai::war::accepts_peace(&records.outlook(&factions[o], o, w), from)
 }
 
 /// Partners share everything they know (DESIGN.md §7b: maps and news are

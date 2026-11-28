@@ -88,6 +88,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 #### Stage 8c: Fleets and war
 - Fleets built from goods bought on the market; movement, supply lines and blockades; battles as pairings of Stage 3 duels; territory changing hands; pirate havens and prey.
 - Exit: wars start, run on supply and end; war demand shows in prices; parity holds.
+- As built (DESIGN.md §7b "As built: fleets, war and pirates", Draft 56): three placeholder warship classes as full ships; shipyards buying from the market with what they still need on order (prices rise at the yard); supply, blockades and starvation; war and peace from beliefs on goals, defence of invaded systems, battles of paired duels, occupation; basic pirate cells (havens, raids, fencing, upkeep, respawn) with raided traders avoiding the system. Sweep 100/100: wars in 86% of seeds, war goods at yards 122% of peace prices, majors fall in 6% of seeds (cap 15%), pirates neither die out nor take over. The Factions tab shows wars, fleets, pirate cells and war headlines. The player gets a raid notice (banner, `raided` cue, traffic line, map ring) from the approved mock-up. Not in 8c: pirates fighting or being hunted, clans and tolls, fighting back (Stage 14).
 
 #### Stage 8d: The four majors, hegemony and coalitions
 - Federation restraint and deterrence, Merchants supplying both sides, Cromdar's war need, pirate clans, cells and tolls; hegemony score, coalitions and stickiness; §4 criteria 3 and 4 in the sweep.
@@ -113,7 +114,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Exit: **you can play a full contract loop.**
 
 ### Stage 14: Combat in the galaxy
-- Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back.
+- Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back. Pirate raids (a roll since 8c) become fights for every trader: abstract duels for NPCs, the bubble for the player, so the player can fight back.
 - Bubble parity: the same seed with and without a bubble matches across many seeds.
 - Exit: you fight sim-generated encounters; bubble parity passes.
 

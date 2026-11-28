@@ -3,7 +3,10 @@
 //! world, market, trader or fleet, so it cannot read ground truth.
 
 pub mod faction;
+pub mod navy;
+pub mod pirate;
 pub mod trader;
+pub mod war;
 
 #[cfg(test)]
 mod tests;

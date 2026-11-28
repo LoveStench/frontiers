@@ -11,6 +11,7 @@ struct Fixture {
     control: Vec<u8>,
     cores: Vec<u8>,
     t: FactionTuning,
+    wars: crate::war::Wars,
 }
 
 /// Seed 1 with homes claimed, on a day when no one decides and it is not
@@ -35,17 +36,25 @@ fn fixture() -> Fixture {
         control,
         cores,
         t,
+        wars: crate::war::Wars::default(),
     }
 }
 
 impl Fixture {
     fn day(&mut self) -> Vec<EventKind> {
         let mut events = Vec::new();
+        let strengths = vec![0; self.f.len()];
+        let ground = Ground {
+            cores: &self.cores,
+            strengths: &strengths,
+            tuning: &self.t,
+            supply_reach: 72,
+        };
         daily(
             &mut self.f,
             &mut self.e,
-            (&mut self.control, &self.cores),
-            &self.t,
+            (&mut self.control, &mut self.wars),
+            &ground,
             &mut events,
         );
         events

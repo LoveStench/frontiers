@@ -168,6 +168,7 @@ impl Owned {
             short: 0,
             met_pct: 100,
             influence: &[],
+            forces: &[],
         }
     }
 }
@@ -196,6 +197,7 @@ fn sighting(world: u16, system: u16, day: u32, price: u32) -> Sighting {
         short: 0,
         met_pct: 100,
         influence: Vec::new(),
+        forces: Vec::new(),
     }
 }
 
@@ -222,6 +224,8 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         credits: 100_000,
         memory,
         memory_cap: 16,
+        avoid: Vec::new(),
+        last_raid: None,
         chart: Chart::all(3),
         rng: RngStream::derive(1, key(99, 0)),
     }
@@ -234,6 +238,7 @@ fn me_of(t: &Trader) -> super::trader::Me<'_> {
         credits: t.credits,
         cargo: t.hold.first().copied(),
         memory: &t.memory,
+        avoid: &t.avoid,
     }
 }
 
@@ -664,4 +669,73 @@ fn in_system_run_never_sells_for_a_commanded_trader() {
     e.traders[0].pilot = Pilot::Commands;
     e.step_moves(5);
     assert_eq!(e.traders[0].hold.len(), 1);
+}
+
+#[test]
+fn step_day_in_parallel_matches_serial_exactly() {
+    let (_, mut serial) = setup(3);
+    let mut parallel = serial.clone();
+    parallel.parallel = true;
+    run_days(&mut serial, 30);
+    run_days(&mut parallel, 30);
+    assert_eq!(serial.worlds, parallel.worlds);
+}
+
+#[test]
+fn plan_steers_clear_of_a_system_it_avoids() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let mut tr = trader(vec![sighting(5, 1, 10, 30), sighting(6, 2, 10, 34)]);
+    tr.avoid = vec![(1, 11)];
+    let plan = tr.plan(&outlook(&here, &routes, &t, &mt));
+    assert!(matches!(plan, Plan::Buy { system: 2, .. }), "{plan:?}");
+}
+
+#[test]
+fn plan_avoid_expired_is_ignored() {
+    let routes = line_routes();
+    let t = tuning();
+    let mt = market_tuning();
+    let m = market(10, 1000);
+    let here = [m.view(0)];
+    let mut tr = trader(vec![sighting(5, 1, 10, 30), sighting(6, 2, 10, 34)]);
+    tr.avoid = vec![(1, 10)];
+    let plan = tr.plan(&outlook(&here, &routes, &t, &mt));
+    assert!(matches!(plan, Plan::Buy { system: 1, .. }), "{plan:?}");
+}
+
+#[test]
+fn lose_share_takes_percent_of_each_lot_at_least_one() {
+    let mut tr = trader(Vec::new());
+    tr.load(0, 100, 1_000, 7);
+    tr.load(1, 1, 10, 7);
+    assert_eq!(tr.lose_share(50), vec![(0, 50), (1, 1)]);
+    assert_eq!(tr.held(), 50);
+    assert_eq!(tr.hold.len(), 1, "an emptied lot is dropped");
+}
+
+#[test]
+fn lose_share_empty_hold_takes_nothing() {
+    assert!(trader(Vec::new()).lose_share(50).is_empty());
+}
+
+#[test]
+fn avoid_until_replaces_same_system_and_forgets_expired() {
+    let mut tr = trader(Vec::new());
+    tr.avoid = vec![(1, 5), (2, 50)];
+    tr.avoid_until(2, 10, 100);
+    assert_eq!(tr.avoid, vec![(2, 100)]);
+}
+
+#[test]
+fn avoid_until_full_list_drops_oldest() {
+    let mut tr = trader(Vec::new());
+    tr.avoid = (0..8).map(|s| (s, 100)).collect();
+    tr.avoid_until(9, 0, 100);
+    assert_eq!(tr.avoid.len(), super::trader::AVOID_MAX);
+    assert_eq!(tr.avoid.first(), Some(&(1, 100)));
+    assert_eq!(tr.avoid.last(), Some(&(9, 100)));
 }

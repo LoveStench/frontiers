@@ -6,6 +6,12 @@ use sim_core::Sim;
 use sim_core::event::EventId;
 use sim_core::factions::INDEPENDENT;
 
+/// At most this % of seeds may see a major fall (hold no worlds at the end;
+/// defeat is in the design, its fates come in 8d).
+pub const FALLEN_MAX_PCT: u64 = 15;
+/// Pirates must not take over trade: raids per trade ship per year, in
+/// tenths, at most this (about 1-2% of laden departures).
+pub const RAIDS_MAX_X10: u64 = 50;
 /// No faction may hold more than this % of all worlds at the end.
 pub const LARGEST_MAX_PCT: u64 = 60;
 /// At least this % of worlds stay independent.
@@ -13,12 +19,33 @@ pub const INDEPENDENT_MIN_PCT: u64 = 5;
 /// At least this many pacts are signed in the run.
 pub const PACTS_MIN: u64 = 1;
 
+/// Goods whose prices show war demand (what shipyards and fleets buy).
+pub const WAR_GOODS: [&str; 3] = ["alloys", "ship_components", "munitions"];
+
+/// Criteria judged across all seeds: majors fall in few of them.
+#[must_use]
+pub fn galaxy_failures(rows: &[FactionRow]) -> Vec<String> {
+    let fallen = rows.iter().filter(|r| r.smallest_worlds == 0).count() as u64;
+    let pct = (fallen * 100).checked_div(rows.len() as u64).unwrap_or(0);
+    if pct > FALLEN_MAX_PCT {
+        vec![format!(
+            "a major fell in {pct}% of seeds (most {FALLEN_MAX_PCT}%)"
+        )]
+    } else {
+        Vec::new()
+    }
+}
+
 /// Event codes (`EventKind::code`).
 const CHANGED_HANDS: u64 = 44;
+const SHIPS_LOST: u64 = 51;
+const WARS: u64 = 52;
+const BATTLES: u64 = 54;
 const SIGNED: u64 = 45;
 const LAPSED: u64 = 47;
 const BROKEN: u64 = 48;
 const SUCCEEDED: u64 = 49;
+const RAIDED: u64 = 56;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FactionRow {
@@ -33,12 +60,89 @@ pub struct FactionRow {
     pub lapsed: u64,
     pub broken: u64,
     pub successions: u64,
+    pub wars: u64,
+    pub battles: u64,
+    pub ships_lost: u64,
+    /// The longest any war ran, days.
+    pub longest_war_days: u32,
+    /// War goods' prices on days at war, % of their prices on days at
+    /// peace (0 if the seed saw no war or no peace).
+    pub war_price_pct: u64,
+    /// Trade ships raided by pirates over the run, and per trade ship per
+    /// year in tenths.
+    pub raids: u64,
+    pub raid_rate_x10: u64,
+    /// Pirate cells and ships at the end.
+    pub pirate_cells: u64,
+    pub pirate_ships: u64,
+}
+
+/// Watches a run day by day for war: how long wars last and what war
+/// goods cost in war and in peace.
+#[derive(Debug, Clone, Default)]
+pub struct WarWatch {
+    goods: Vec<usize>,
+    days: [u64; 2],
+    price_sum: [u64; 2],
+    longest: u32,
+}
+
+impl WarWatch {
+    #[must_use]
+    pub fn new(content: &sim_data::Content) -> Self {
+        let ids: Vec<&String> = content.economy.goods.keys().collect();
+        Self {
+            goods: WAR_GOODS
+                .iter()
+                .filter_map(|g| ids.iter().position(|k| *k == g))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
+    /// Records today: whether any war is on, and the war goods' mean price
+    /// as % of base at the factions' shipyards.
+    pub fn daily(&mut self, sim: &Sim) {
+        let e = sim.economy();
+        let today = e.day;
+        let at_war = usize::from(!sim.wars().wars.is_empty());
+        for w in &sim.wars().wars {
+            self.longest = self.longest.max(today.saturating_sub(w.since));
+        }
+        let bases = e.bases();
+        let mut sum = 0u64;
+        let mut n = 0u64;
+        for world in sim
+            .shipyards()
+            .into_iter()
+            .flatten()
+            .map(|w| &e.worlds[usize::from(w)])
+        {
+            for &g in &self.goods {
+                sum += u64::from(world.price[g]) * 100 / u64::from(bases[g].max(1));
+                n += 1;
+            }
+        }
+        self.days[at_war] += 1;
+        self.price_sum[at_war] += sum / n.max(1);
+    }
+
+    /// War-day prices as % of peace-day prices (0 without both).
+    #[must_use]
+    pub fn price_pct(&self) -> u64 {
+        if self.days[0] == 0 || self.days[1] == 0 {
+            return 0;
+        }
+        let peace = self.price_sum[0] / self.days[0];
+        let war = self.price_sum[1] / self.days[1];
+        war * 100 / peace.max(1)
+    }
 }
 
 impl FactionRow {
     /// The faction outcomes of `sim` as it stands.
     #[must_use]
-    pub fn of(sim: &Sim) -> Self {
+    pub fn of(sim: &Sim, watch: &WarWatch) -> Self {
         let control = sim.control();
         let n = (control.len() as u64).max(1);
         let held = |f: usize| control.iter().filter(|&&c| usize::from(c) == f).count() as u64;
@@ -53,16 +157,51 @@ impl FactionRow {
             lapsed: count(sim, LAPSED),
             broken: count(sim, BROKEN),
             successions: count(sim, SUCCEEDED),
+            wars: count(sim, WARS),
+            battles: count(sim, BATTLES),
+            ships_lost: count(sim, SHIPS_LOST),
+            longest_war_days: watch.longest,
+            war_price_pct: watch.price_pct(),
+            raids: count(sim, RAIDED),
+            raid_rate_x10: raid_rate_x10(sim),
+            pirate_cells: sim.pirates().cells.len() as u64,
+            pirate_ships: u64::from(sim.pirates().ships()),
         }
+    }
+
+    /// The row's values for the seeds table, comma-separated, in the
+    /// order of its header (largest_faction_pct to pirate_ships).
+    #[must_use]
+    pub fn csv_fields(&self) -> String {
+        [
+            self.largest_pct,
+            self.smallest_worlds,
+            self.independent_pct,
+            self.changed_hands,
+            self.signed,
+            self.lapsed,
+            self.broken,
+            self.successions,
+            self.wars,
+            self.battles,
+            self.ships_lost,
+            u64::from(self.longest_war_days),
+            self.war_price_pct,
+            self.raids,
+            self.raid_rate_x10,
+            self.pirate_cells,
+            self.pirate_ships,
+        ]
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
     }
 
     /// Which faction criteria the run breaks.
     #[must_use]
     pub fn failures(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.smallest_worlds == 0 {
-            out.push("a faction holds no worlds".to_owned());
-        }
         if self.largest_pct > LARGEST_MAX_PCT {
             out.push(format!(
                 "a faction holds {}% of worlds (most {LARGEST_MAX_PCT}%)",
@@ -78,8 +217,28 @@ impl FactionRow {
         if self.signed < PACTS_MIN {
             out.push("no pacts signed".to_owned());
         }
+        if self.pirate_cells == 0 {
+            out.push("pirates died out".to_owned());
+        }
+        if self.raid_rate_x10 > RAIDS_MAX_X10 {
+            out.push(format!(
+                "pirates raid each trade ship {}.{} times a year (most {}.{})",
+                self.raid_rate_x10 / 10,
+                self.raid_rate_x10 % 10,
+                RAIDS_MAX_X10 / 10,
+                RAIDS_MAX_X10 % 10
+            ));
+        }
         out
     }
+}
+
+/// Raids per trade ship per year so far, in tenths.
+fn raid_rate_x10(sim: &Sim) -> u64 {
+    let ship_years = sim.economy().traders.len() as u64 * u64::from(sim.economy().day) / 365;
+    (count(sim, RAIDED) * 10)
+        .checked_div(ship_years)
+        .unwrap_or(0)
 }
 
 /// Events of kind `code` over the whole run (compacted and recent).
@@ -111,6 +270,7 @@ mod tests {
             smallest_worlds: 10,
             independent_pct: 20,
             signed: 2,
+            pirate_cells: 3,
             ..FactionRow::default()
         }
     }
@@ -124,20 +284,45 @@ mod tests {
     fn failures_name_each_broken_criterion() {
         let r = FactionRow {
             largest_pct: LARGEST_MAX_PCT + 1,
-            smallest_worlds: 0,
             independent_pct: INDEPENDENT_MIN_PCT - 1,
             signed: 0,
+            pirate_cells: 0,
+            raid_rate_x10: RAIDS_MAX_X10 + 1,
             ..row()
         };
-        assert_eq!(r.failures().len(), 4);
+        assert_eq!(r.failures().len(), 5);
+    }
+
+    #[test]
+    fn failures_raid_rate_at_limit_passes() {
+        let r = FactionRow {
+            raid_rate_x10: RAIDS_MAX_X10,
+            ..row()
+        };
+        assert!(r.failures().is_empty(), "{:?}", r.failures());
+    }
+
+    #[test]
+    fn fallen_majors_are_judged_across_seeds() {
+        let fallen = FactionRow {
+            smallest_worlds: 0,
+            ..row()
+        };
+        assert!(fallen.failures().is_empty(), "one seed's fall is allowed");
+        let mut rows = vec![row(); 85];
+        rows.extend(vec![fallen; 15]);
+        assert!(galaxy_failures(&rows).is_empty());
+        rows.extend(vec![fallen; 2]);
+        assert_eq!(galaxy_failures(&rows).len(), 1, "17 of 102 is over 15%");
     }
 
     #[test]
     fn of_a_new_sim_has_homes_held_and_no_events() {
         let c = sim_data::Content::embedded().expect("content");
         let sim = Sim::new(sim_core::GenConfig::with_seed(1), &c).expect("sim");
-        let r = FactionRow::of(&sim);
+        let r = FactionRow::of(&sim, &WarWatch::new(&c));
         assert!(r.smallest_worlds > 0 && r.independent_pct > 0);
-        assert_eq!(r.changed_hands + r.signed + r.successions, 0);
+        assert_eq!(r.changed_hands + r.signed + r.successions + r.wars, 0);
+        assert_eq!(r.war_price_pct, 0);
     }
 }

@@ -13,14 +13,17 @@ pub mod event;
 pub mod factions;
 pub mod factions_view;
 pub mod famine;
+pub mod fleets;
 pub mod galaxy;
 pub mod history;
 pub mod host;
+pub mod pirates;
 pub mod save;
 pub mod seed;
 pub mod ship;
 pub mod sim;
 pub mod time;
+pub mod war;
 
 pub use sim_beliefs::{hash, rng};
 

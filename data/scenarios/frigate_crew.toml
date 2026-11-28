@@ -1,0 +1,59 @@
+# Frigate crew for fleets (Stage 8c placeholder, from tools/gen_warships.py).
+ship = "frigate"
+
+[[crew]]
+name = "Ash"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Bex"
+role = "engineering"
+room = "engineering"
+post = "reactor"
+
+[[crew]]
+name = "Cal"
+role = "engineering"
+room = "engineering"
+post = "reactor_b"
+
+[[crew]]
+name = "Dov"
+role = "gunnery"
+room = "bridge"
+post = "fore_gun"
+
+[[crew]]
+name = "Eli"
+role = "gunnery"
+room = "port_battery"
+post = "port_gun"
+
+[[crew]]
+name = "Fen"
+role = "gunnery"
+room = "starboard_battery"
+post = "starboard_gun"
+
+[[crew]]
+name = "Gil"
+role = "gunnery"
+room = "turret_room"
+post = "aft_gun"
+
+[[crew]]
+name = "Hal"
+role = "damage_control"
+room = "quarters"
+
+[[crew]]
+name = "Ira"
+role = "damage_control"
+room = "life_support"
+
+[[crew]]
+name = "Jun"
+role = "medical"
+room = "medbay"

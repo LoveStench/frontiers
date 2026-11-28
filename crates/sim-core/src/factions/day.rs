@@ -11,16 +11,28 @@ use super::politics::{self, World};
 use super::{Faction, realm};
 use crate::economy::Economy;
 use crate::event::EventKind;
+use crate::war::Wars;
+
+/// What the faction day reads besides the factions and economy.
+pub struct Ground<'a> {
+    pub cores: &'a [u8],
+    /// Each faction's own fleet strength.
+    pub strengths: &'a [u32],
+    pub tuning: &'a FactionTuning,
+    /// Hours from its worlds a fleet can be supplied.
+    pub supply_reach: u32,
+}
 
 /// Runs one day for every faction. `control` is each world's controller as
 /// of yesterday; it is updated, and every change becomes an event.
 pub fn daily(
     factions: &mut [Faction],
     economy: &mut Economy,
-    (control, cores): (&mut [u8], &[u8]),
-    t: &FactionTuning,
+    (control, wars): (&mut [u8], &mut Wars),
+    g: &Ground,
     events: &mut Vec<EventKind>,
 ) {
+    let (t, cores) = (g.tuning, g.cores);
     let today = economy.day;
     collect(factions, economy, control, t);
     if today.is_multiple_of(7) {
@@ -32,12 +44,15 @@ pub fn daily(
         cores,
         tuning: t,
         today,
+        wars,
+        strengths: g.strengths,
+        supply_reach: g.supply_reach,
     };
     politics::expire_pacts(factions, &w, events);
     successions(factions, &w, events);
     let chosen = decisions(factions, &w);
     for (f, actions) in chosen {
-        act(factions, f, &actions, economy, (control, cores), t, events);
+        act(factions, f, &actions, economy, (control, wars), g, events);
     }
     update_control(factions, economy, control, t, events);
 }
@@ -50,6 +65,7 @@ fn collect(factions: &mut [Faction], economy: &Economy, control: &[u8], t: &Fact
         let purse = faction.treasury + levy;
         faction.unpaid = purse < upkeep;
         faction.treasury = purse.saturating_sub(upkeep);
+        faction.reserve = politics::reserve(upkeep, t);
     }
 }
 
@@ -121,21 +137,16 @@ fn act(
     f: usize,
     actions: &[Action],
     economy: &mut Economy,
-    (control, cores): (&[u8], &[u8]),
-    t: &FactionTuning,
+    (control, wars): (&[u8], &mut Wars),
+    g: &Ground,
     events: &mut Vec<EventKind>,
 ) {
-    let today = economy.day;
+    let (t, today) = (g.tuning, economy.day);
+    let me = u8::try_from(f).unwrap_or(u8::MAX);
     for &a in actions {
         let event = match a {
             Action::Expand { .. } | Action::Consolidate { .. } => {
-                let w = World {
-                    economy,
-                    control,
-                    cores,
-                    tuning: t,
-                    today,
-                };
+                let w = world(economy, control, wars, g);
                 if let Some((world, gain)) = politics::pay_for(factions, f, a, &w) {
                     let inf = &mut economy.worlds[usize::from(world)].influence;
                     realm::add(inf, f, gain, t.influence.max);
@@ -143,18 +154,44 @@ fn act(
                 None
             }
             Action::ProposePact { with } => {
-                let w = World {
-                    economy,
-                    control,
-                    cores,
-                    tuning: t,
-                    today,
-                };
+                let w = world(economy, control, wars, g);
                 politics::propose(factions, f, with, &w)
             }
             Action::BreakPact { with } => politics::break_pact(factions, f, with, t),
+            Action::DeclareWar { on } => {
+                let event = wars.declare(me, on, today);
+                if event.is_some() {
+                    politics::cancel_pact(factions, f, on);
+                }
+                event
+            }
+            Action::ProposePeace { with } => {
+                let accepted = politics::accepts_peace(
+                    factions,
+                    usize::from(with),
+                    me,
+                    &world(economy, control, wars, g),
+                );
+                accepted
+                    .then(|| wars.make_peace(me, with, today, &t.war))
+                    .flatten()
+            }
         };
         events.extend(event);
+    }
+}
+
+/// The view every faction decision reads.
+fn world<'a>(economy: &'a Economy, control: &'a [u8], wars: &'a Wars, g: &'a Ground) -> World<'a> {
+    World {
+        economy,
+        control,
+        cores: g.cores,
+        tuning: g.tuning,
+        today: economy.day,
+        wars,
+        strengths: g.strengths,
+        supply_reach: g.supply_reach,
     }
 }
 

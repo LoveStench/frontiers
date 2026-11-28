@@ -95,6 +95,66 @@ static func summary(faction: Dictionary, names: Array[String]) -> String:
 	)
 
 
+## A system's name, or "?".
+static func system_name(system: int, galaxy: Dictionary) -> String:
+	var systems: Array = galaxy.get("systems", [])
+	if system < 0 or system >= systems.size():
+		return "?"
+	return systems[system].get("name", "?")
+
+
+## Two lines: its wars, then its fleets and ships building.
+static func military(faction: Dictionary, galaxy: Dictionary, names: Array[String]) -> String:
+	var wars: Array[String] = []
+	for w: Dictionary in faction.get("wars", []):
+		wars.append("%s (%d days)" % [side_name(w["with"], names), w["days"]])
+	var fleets: Array[String] = []
+	for f: Dictionary in faction.get("fleets", []):
+		fleets.append(fleet_text(f, galaxy))
+	var building: int = faction.get("building", 0)
+	if building > 0:
+		fleets.append("%d building" % building)
+	return "\n".join(
+		[
+			"Wars: " + ("none" if wars.is_empty() else ", ".join(wars)),
+			"Fleets: " + ("none" if fleets.is_empty() else "; ".join(fleets)),
+		]
+	)
+
+
+## "#3 5 ships, strength 14, at Elsk" (", hungry 3 d" when out of supply).
+static func fleet_text(fleet: Dictionary, galaxy: Dictionary) -> String:
+	var system: int = fleet.get("system", -1)
+	var at: String = "under way" if system < 0 else "at " + system_name(system, galaxy)
+	var text: String = (
+		"#%d %d ships, strength %d, %s"
+		% [fleet.get("id", 0), fleet.get("ships", 0), fleet.get("strength", 0), at]
+	)
+	var hungry: int = fleet.get("hungry_days", 0)
+	return text + (", hungry %d d" % hungry if hungry > 0 else "")
+
+
+## "Pirates: cell 1 at Marmund (haven Elsk Prime), 4 ships; ..." or none.
+static func pirates_line(cells: Array, galaxy: Dictionary) -> String:
+	var parts: Array[String] = []
+	var worlds: Array = galaxy.get("worlds", [])
+	for c: Dictionary in cells:
+		var haven: int = c.get("haven", -1)
+		var haven_name: String = "?"
+		if haven >= 0 and haven < worlds.size():
+			haven_name = worlds[haven].get("name", "?")
+		parts.append(
+			"cell %d at %s (haven %s), %d ships"
+			% [
+				c.get("id", 0),
+				system_name(c.get("system", -1), galaxy),
+				haven_name,
+				c.get("ships", 0),
+			]
+		)
+	return "Pirates: " + ("none" if parts.is_empty() else "; ".join(parts))
+
+
 ## Names of the goods in bitset `bits`, or "none".
 static func goods_in(bits: int, goods: Array) -> String:
 	var names: Array[String] = []
@@ -179,4 +239,30 @@ static func chronicle_line(entry: Dictionary, galaxy: Dictionary, names: Array[S
 		"leader_succeeded":
 			var how: String = " in desperate times" if entry.get("b", 0) == 1 else ""
 			return day + "%s has a new leader%s: %s." % [a, how, entry.get("note", "?")]
-	return day + str(entry["kind"])
+	return day + military_line(entry, galaxy, a, b)
+
+
+## War and pirate headlines (no day), else the kind itself.
+static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: String) -> String:
+	match entry["kind"]:
+		"war_declared":
+			return "%s declares war on %s." % [a, b]
+		"peace_made":
+			return "%s and %s make peace after %d days of war." % [a, b, entry["days"]]
+		"battle_fought":
+			return (
+				"Battle at %s: %s loses %d ships, %s loses %d."
+				% [
+					system_name(entry.get("system", -1), galaxy),
+					a,
+					entry.get("lost_a", 0),
+					b,
+					entry.get("lost_b", 0),
+				]
+			)
+		"pirate_cell_formed":
+			var haven: String = galaxy["worlds"][entry["world"]].get("name", "?")
+			return "Pirate cell %d makes its haven at %s." % [entry.get("a", 0), haven]
+		"pirate_cell_gone":
+			return "Pirate cell %d loses its last ship." % entry.get("a", 0)
+	return str(entry["kind"])

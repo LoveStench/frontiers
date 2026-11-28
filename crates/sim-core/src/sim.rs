@@ -21,11 +21,14 @@ use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
 use crate::factions::{self, Faction};
 use crate::famine::FamineWatch;
+use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::history::History;
+use crate::pirates::Pirates;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
+use crate::war::{self, Wars};
 
 /// Days in a game year, for day counts kept in `u32`.
 const DAYS_PER_YEAR_U32: u32 = DAYS_PER_YEAR as u32;
@@ -44,6 +47,11 @@ pub struct Sim {
     /// The faction whose home region each world is in (or `INDEPENDENT`).
     cores: Vec<u8>,
     faction_tuning: FactionTuning,
+    /// Every faction's fleets and the ships being built.
+    military: Military,
+    wars: Wars,
+    /// Pirate cells and their havens.
+    pirates: Pirates,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -62,6 +70,7 @@ impl Sim {
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
         let cores = factions::cores(&galaxy, &factions);
+        let pirates = Pirates::new(content, config.seed, economy.bases());
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -79,6 +88,9 @@ impl Sim {
             cores,
             control,
             faction_tuning: content.faction_tuning,
+            military: Military::new(content, config.seed),
+            wars: Wars::default(),
+            pirates,
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -277,7 +289,11 @@ impl Sim {
     /// The hourly step (traders, then news to hubs), and the daily step
     /// (worlds, factions watching their hubs, compaction) at midnight.
     fn strategic_step(&mut self) {
-        self.economy.step_hour(self.clock.0 / TICKS_PER_HOUR);
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        self.economy.step_hour(hour);
+        self.military.move_hour(&self.economy, hour);
+        self.battles();
+        self.raids();
         self.deliver_news();
         self.drain_economy_events();
         if self.clock.is_day_boundary() {
@@ -288,6 +304,8 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.military_day();
+            self.pirate_day();
             self.compact_history();
         }
     }
@@ -310,17 +328,156 @@ impl Sim {
         }
     }
 
-    /// Levies, decisions, pacts, leaders and worlds changing hands.
+    /// Levies, decisions, pacts, wars, leaders and worlds changing hands.
     fn faction_day(&mut self) {
         let mut events = Vec::new();
+        let strengths = self.strengths();
+        let ground = factions::Ground {
+            cores: &self.cores,
+            strengths: &strengths,
+            tuning: &self.faction_tuning,
+            supply_reach: self.military.tuning.supply_reach_hours,
+        };
         factions::daily(
             &mut self.factions,
             &mut self.economy,
-            (&mut self.control, &self.cores),
-            &self.faction_tuning,
+            (&mut self.control, &mut self.wars),
+            &ground,
             &mut events,
         );
         self.log_all(events);
+    }
+
+    /// Each faction's own fleet strength.
+    fn strengths(&self) -> Vec<u32> {
+        (0..self.factions.len())
+            .map(|f| {
+                self.military
+                    .strength_of(u8::try_from(f).unwrap_or(u8::MAX))
+            })
+            .collect()
+    }
+
+    /// The hour's pirate raids (on the hour's departures, then cleared).
+    fn raids(&mut self) {
+        let mut events = Vec::new();
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        self.pirates.raid_hour(&mut self.economy, hour, &mut events);
+        self.economy.departures.clear();
+        self.log_all(events);
+    }
+
+    /// The pirates' day: cells form, pay, grow or starve, and move on.
+    fn pirate_day(&mut self) {
+        let mut events = Vec::new();
+        self.pirates.day(&self.economy, &self.control, &mut events);
+        self.log_all(events);
+    }
+
+    /// Pirate cells and their havens.
+    #[must_use]
+    pub fn pirates(&self) -> &Pirates {
+        &self.pirates
+    }
+
+    /// The hour's battles between fleets of factions at war.
+    fn battles(&mut self) {
+        let mut events = Vec::new();
+        let withdraw = war::battle::battles(
+            &mut self.military,
+            &mut self.wars,
+            &self.faction_tuning.war,
+            self.config.seed,
+            &mut events,
+        );
+        for (owner, system) in withdraw {
+            let hub = self
+                .factions
+                .get(usize::from(owner))
+                .map_or(system, |f| f.hub);
+            for f in &mut self.military.fleets {
+                if f.owner == owner && f.system() == Some(system) {
+                    f.station = hub;
+                }
+            }
+        }
+        self.log_all(events);
+    }
+
+    /// Shipbuilding, war weariness, occupation, supply (blockades), what
+    /// fleets anyone can see, and the factions' navy orders and stations.
+    fn military_day(&mut self) {
+        let mut events = Vec::new();
+        self.military
+            .build_day(&mut self.economy, &mut self.factions, &mut events);
+        self.wars.daily();
+        self.occupy();
+        let positions = war::occupation::positions(&self.military);
+        let wars = &self.wars;
+        let blocked = |owner: u8, system: u16| {
+            positions
+                .iter()
+                .any(|&(o, s)| s == system && wars.at_war(owner, o))
+        };
+        let at_war = |owner: u8| !wars.enemies_of(owner).is_empty();
+        self.military.supply_day(
+            &mut self.economy,
+            (&mut self.factions, &self.control),
+            (&blocked, &at_war),
+            &mut events,
+        );
+        war::occupation::update_forces(&self.military, &mut self.economy, self.factions.len());
+        let strengths = self.strengths();
+        let w = factions::World {
+            economy: &self.economy,
+            control: &self.control,
+            cores: &self.cores,
+            tuning: &self.faction_tuning,
+            today: self.economy.day,
+            wars: &self.wars,
+            strengths: &strengths,
+            supply_reach: self.military.tuning.supply_reach_hours,
+        };
+        factions::navy::navy_day(&self.factions, &mut self.military, &w);
+        self.log_all(events);
+    }
+
+    /// Fleets holding enemy systems take influence there.
+    fn occupy(&mut self) {
+        let t = &self.faction_tuning;
+        let munitions = self.military.munitions_good();
+        war::occupation::occupy(
+            &mut self.military,
+            &self.wars,
+            &mut self.economy,
+            (&self.control, &self.cores),
+            (&t.war, munitions, t.influence.max, t.war.occupy_core_pct),
+        );
+    }
+
+    /// Each faction's shipyard world (where it builds its ships), if any.
+    #[must_use]
+    pub fn shipyards(&self) -> Vec<Option<u16>> {
+        self.factions
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let me = u8::try_from(i).unwrap_or(u8::MAX);
+                factions::navy::shipyard_of(f, me, &self.economy, &self.control)
+            })
+            .collect()
+    }
+
+    /// The wars under way and truces.
+    #[must_use]
+    pub fn wars(&self) -> &Wars {
+        &self.wars
+    }
+
+    /// Every faction's fleets and the ships being built.
+    #[must_use]
+    pub fn military(&self) -> &Military {
+        &self.military
     }
 
     /// Each world's controller (faction index, `factions::INDEPENDENT`).
@@ -379,6 +536,9 @@ impl Sim {
         for f in &self.factions {
             f.hash_into(&mut h);
         }
+        self.military.hash_into(&mut h);
+        self.wars.hash_into(&mut h);
+        self.pirates.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {
@@ -433,6 +593,11 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::PactLapsed { .. }
             | EventKind::PactBroken { .. }
             | EventKind::LeaderSucceeded { .. }
+            | EventKind::WarDeclared { .. }
+            | EventKind::PeaceMade { .. }
+            | EventKind::BattleFought { .. }
+            | EventKind::PirateCellFormed { .. }
+            | EventKind::PirateCellGone { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..

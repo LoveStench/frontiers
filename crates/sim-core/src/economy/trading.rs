@@ -272,6 +272,7 @@ impl Economy {
         let Some((&to, rest)) = path.split_first() else {
             return;
         };
+        self.departures.push((i, from));
         self.traders[i].place = Place::Travelling {
             from,
             to,
@@ -279,5 +280,33 @@ impl Economy {
             arrive: hour + u64::from(self.lane_hours(from, to)),
             rest: rest.to_vec(),
         };
+    }
+}
+
+impl Economy {
+    /// Sells up to `qty` of good `g` from world `w`'s surplus (stock above
+    /// what it keeps for itself) to an outside buyer such as a faction's
+    /// shipyard or a fleet, spending at most `budget` credits, priced by the
+    /// public rule. Returns (units, credits).
+    pub fn sell_surplus(&mut self, w: usize, g: usize, qty: u64, budget: u64) -> (u64, u64) {
+        let world = &self.worlds[w];
+        let mut units = qty.min(world.stock[g].saturating_sub(world.own_target(g)));
+        let cost = |u: u64| {
+            market::buy_cost(
+                world.demand(g, &self.bases),
+                world.stock[g],
+                u,
+                &self.market,
+            )
+        };
+        while units > 0 && cost(units) > budget {
+            units = units * budget / cost(units).max(1);
+        }
+        let paid = cost(units);
+        let world = &mut self.worlds[w];
+        world.stock[g] -= units;
+        world.reprice(g, &self.bases, &self.market);
+        self.stats.traded_today += units;
+        (units, paid)
     }
 }

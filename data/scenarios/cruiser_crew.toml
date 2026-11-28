@@ -1,0 +1,85 @@
+# Cruiser crew for fleets (Stage 8c placeholder, from tools/gen_warships.py).
+ship = "cruiser"
+
+[[crew]]
+name = "Ash"
+role = "helm"
+room = "bridge"
+post = "helm"
+
+[[crew]]
+name = "Bex"
+role = "engineering"
+room = "engineering"
+post = "reactor"
+
+[[crew]]
+name = "Cal"
+role = "gunnery"
+room = "bridge"
+post = "fore_gun"
+
+[[crew]]
+name = "Dov"
+role = "gunnery"
+room = "port_battery"
+post = "port_gun"
+
+[[crew]]
+name = "Eli"
+role = "gunnery"
+room = "port_secondary"
+post = "port_light"
+
+[[crew]]
+name = "Fen"
+role = "gunnery"
+room = "starboard_battery"
+post = "starboard_gun"
+
+[[crew]]
+name = "Gil"
+role = "gunnery"
+room = "starboard_secondary"
+post = "starboard_light"
+
+[[crew]]
+name = "Hal"
+role = "gunnery"
+room = "turret_room"
+post = "aft_gun"
+
+[[crew]]
+name = "Ira"
+role = "damage_control"
+room = "quarters"
+
+[[crew]]
+name = "Jun"
+role = "damage_control"
+room = "life_support"
+
+[[crew]]
+name = "Kit"
+role = "damage_control"
+room = "engineering"
+
+[[crew]]
+name = "Lex"
+role = "medical"
+room = "medbay"
+
+[[crew]]
+name = "Mo"
+role = "security"
+room = "armory"
+
+[[crew]]
+name = "Nia"
+role = "security"
+room = "crew_deck"
+
+[[crew]]
+name = "Oz"
+role = "damage_control"
+room = "cargo"

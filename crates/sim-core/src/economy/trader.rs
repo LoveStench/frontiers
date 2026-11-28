@@ -13,6 +13,20 @@ use super::chart::Chart;
 use crate::hash::StateHasher;
 use crate::rng::RngStream;
 
+/// Most systems a trader steers clear of at once.
+pub const AVOID_MAX: usize = 8;
+
+/// The last time pirates raided a trader: when, leaving which system, what
+/// they took and what the trader had paid for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RaidNote {
+    pub hour: u64,
+    pub system: u16,
+    /// (good, units) per lot taken.
+    pub taken: Vec<(u8, u32)>,
+    pub paid: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
     /// At a system until hour `until`.
@@ -52,6 +66,13 @@ pub struct Trader {
     pub memory: Vec<Sighting>,
     /// Most sightings it keeps.
     pub memory_cap: u32,
+    /// Systems it steers clear of until a day, after pirates raided it
+    /// there: (system, until day).
+    #[serde(default)]
+    pub avoid: Vec<(u16, u32)>,
+    /// The last raid on it, if any.
+    #[serde(default)]
+    pub last_raid: Option<RaidNote>,
     pub chart: Chart,
     pub rng: RngStream,
 }
@@ -104,6 +125,58 @@ impl Trader {
         taken
     }
 
+    /// Loses `pct` % of every lot it carries (at least one unit of each),
+    /// returning what was taken as (good, units).
+    pub fn lose_share(&mut self, pct: u32) -> Vec<(u8, u32)> {
+        let mut taken = Vec::new();
+        for c in &mut self.hold {
+            let units = (u64::from(c.qty) * u64::from(pct) / 100).max(1);
+            let units = u32::try_from(units).unwrap_or(c.qty).min(c.qty);
+            c.qty -= units;
+            taken.push((c.good, units));
+        }
+        self.hold.retain(|c| c.qty > 0);
+        taken
+    }
+
+    /// Pirates raid it leaving `system` at `hour`: it loses `pct` % of every
+    /// lot, steers clear of the system until day `until`, and remembers the
+    /// raid. Returns what was taken as (good, units).
+    pub fn raided(
+        &mut self,
+        pct: u32,
+        (system, hour): (u16, u64),
+        (today, until): (u32, u32),
+    ) -> Vec<(u8, u32)> {
+        let paid_each: Vec<(u8, u32)> = self.hold.iter().map(|c| (c.good, c.paid)).collect();
+        let taken = self.lose_share(pct);
+        let paid = taken
+            .iter()
+            .map(|&(g, units)| {
+                let each = paid_each.iter().find(|p| p.0 == g).map_or(0, |p| p.1);
+                u64::from(units) * u64::from(each)
+            })
+            .sum();
+        self.avoid_until(system, today, until);
+        self.last_raid = Some(RaidNote {
+            hour,
+            system,
+            taken: taken.clone(),
+            paid,
+        });
+        taken
+    }
+
+    /// Steers clear of `system` until day `until` (forgetting expired
+    /// ones; at most `AVOID_MAX` kept, the oldest dropped).
+    pub fn avoid_until(&mut self, system: u16, today: u32, until: u32) {
+        self.avoid.retain(|&(s, u)| u > today && s != system);
+        if self.avoid.len() >= AVOID_MAX {
+            self.avoid.remove(0);
+        }
+        self.avoid.push((system, until));
+    }
+
     /// Decides the next run from the local markets and memory only.
     pub fn plan(&mut self, o: &Outlook) -> Plan {
         // Built inline so the memory borrow and the RNG borrow stay apart.
@@ -112,6 +185,7 @@ impl Trader {
             credits: self.credits,
             cargo: self.hold.first().copied(),
             memory: &self.memory,
+            avoid: &self.avoid,
         };
         me.plan(&mut self.rng, o)
     }
@@ -142,6 +216,13 @@ impl Trader {
             h.write_u64(u64::from(c.paid));
         }
         h.write_u64(self.credits);
+        for &(s, until) in &self.avoid {
+            h.write_u64(u64::from(s) << 32 | u64::from(until));
+        }
+        if let Some(r) = &self.last_raid {
+            h.write_u64(r.hour);
+            h.write_u64(u64::from(r.system) << 48 | r.paid);
+        }
         h.write_u64(self.memory.len() as u64);
         self.rng.hash_into(h);
     }

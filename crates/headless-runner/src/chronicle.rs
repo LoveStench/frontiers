@@ -25,6 +25,7 @@ pub fn chronicle(run_args: &RunArgs, build: &BuildId) -> Result<(), String> {
     print_decades(&sim.history().decades);
     print_beliefs(&sim);
     print_factions(&sim);
+    print_pirates(&sim);
     let bytes = save::encode(&sim, build).map_err(|e| e.to_string())?.len();
     println!(
         "\nsave   {} KB ({} of {} events held in full detail)",
@@ -113,7 +114,7 @@ fn faction_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
             let how = if desperate { " in desperate times" } else { "" };
             format!("{} has a new leader{how}: {who}.", f.name)
         }
-        _ => return None,
+        ref other => return war_headline(other, sim),
     })
 }
 
@@ -159,6 +160,11 @@ fn kind_name(code: u64) -> String {
         47 => "pacts lapsed".into(),
         48 => "pacts broken".into(),
         49 => "leaders succeeded".into(),
+        50 => "ships commissioned".into(),
+        51 => "ships lost".into(),
+        52 => "wars declared".into(),
+        53 => "peaces made".into(),
+        54 => "battles".into(),
         other => format!("event {other}"),
     }
 }
@@ -197,8 +203,112 @@ Factions now"
                 pacts.join(", ")
             }
         );
+        print_fleets(sim, u8::try_from(i).unwrap_or(u8::MAX));
     }
     println!("  independent: {independent} of {} worlds", control.len());
+}
+
+/// Headlines about wars, in words.
+fn war_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "independence".to_owned(), |x| x.name.clone())
+    };
+    Some(match *kind {
+        EventKind::WarDeclared { by, on } => format!("{} declares war on {}.", name(by), name(on)),
+        EventKind::PeaceMade { a, b, days } => {
+            format!(
+                "{} and {} make peace after {days} days of war.",
+                name(a),
+                name(b)
+            )
+        }
+        EventKind::BattleFought {
+            system,
+            a,
+            b,
+            lost_a,
+            lost_b,
+        } => {
+            let at = sim
+                .galaxy()
+                .systems
+                .get(usize::from(system))
+                .map_or("?", |s| s.name.as_str());
+            format!(
+                "Battle at {at}: {} loses {lost_a} ships, {} loses {lost_b}.",
+                name(a),
+                name(b)
+            )
+        }
+        _ => return pirate_headline(kind, sim),
+    })
+}
+
+/// Headlines about pirate cells forming and falling (raids are too many).
+fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    Some(match *kind {
+        EventKind::PirateCellFormed { cell, haven } => {
+            format!(
+                "Pirate cell {cell} makes its haven at {}.",
+                world_name(sim, haven)
+            )
+        }
+        EventKind::PirateCellGone { cell } => format!("Pirate cell {cell} loses its last ship."),
+        _ => return None,
+    })
+}
+
+/// A world's name, with its system ("?" if unknown).
+fn world_name(sim: &Sim, world: u16) -> String {
+    let g = sim.galaxy();
+    g.worlds.get(usize::from(world)).map_or_else(
+        || "?".to_owned(),
+        |w| format!("{} ({})", w.name, g.systems[usize::from(w.system)].name),
+    )
+}
+
+/// Each pirate cell: its haven, where it lies in wait, ships and purse.
+fn print_pirates(sim: &Sim) {
+    let p = sim.pirates();
+    println!("\nPirates ({} ships):", p.ships());
+    for c in &p.cells {
+        println!(
+            "  cell {}: haven {}, waiting at {}, {} ships, {} credits",
+            c.id,
+            world_name(sim, c.haven),
+            sim.galaxy().systems[usize::from(c.system)].name,
+            c.ships,
+            c.credits
+        );
+    }
+}
+
+/// One line per fleet of faction `owner`: its ships and where it stands.
+fn print_fleets(sim: &Sim, owner: u8) {
+    let m = sim.military();
+    for fleet in m.fleets_of(owner) {
+        let ships: Vec<&str> = fleet
+            .ships
+            .iter()
+            .map(|s| m.classes[usize::from(s.class)].name.as_str())
+            .collect();
+        let at = fleet.system().map_or_else(
+            || "under way".to_owned(),
+            |s| sim.galaxy().systems[usize::from(s)].name.clone(),
+        );
+        let strength = fleet.strength(&m.classes);
+        println!(
+            "    fleet {}: {} (strength {strength}), at {at}",
+            fleet.id,
+            ships.join(", ")
+        );
+    }
+    let building = m.yards.iter().filter(|y| y.owner == owner).count();
+    if building > 0 {
+        println!("    {building} ships being built");
+    }
 }
 
 fn print_beliefs(sim: &Sim) {

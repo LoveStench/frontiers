@@ -9,6 +9,7 @@ pub mod economy;
 mod error;
 pub mod factions;
 mod files;
+pub mod fleets;
 pub mod galaxy;
 pub mod scenario;
 pub mod systems;
