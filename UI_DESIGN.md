@@ -11,7 +11,8 @@ Status: draft. Items marked PROPOSED or OPEN need the owner's approval.
 
 ## Targets
 - PC, keyboard and mouse. Steam Deck and controllers are not targets (DESIGN.md §16).
-- PROPOSED: design at 1920x1080 as the minimum, scale cleanly to 4K.
+- Design at 1920x1080 as the minimum, scale cleanly to 4K (decided 2026-11-28).
+- Colour, type, spacing and core components: `docs/design-system.md`.
 
 ## Attention levels (PROPOSED)
 | Level | Meaning | Behaviour |
