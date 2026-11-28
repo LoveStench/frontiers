@@ -9,6 +9,7 @@ fn tuning() -> HegemonyTuning {
         threshold_pct: 50,
         end_pct: 45,
         hold_days: 365,
+        strife_pct_per_point: 3,
     }
 }
 

@@ -17,7 +17,7 @@ fn line() -> Routes {
     Routes::from_tables(3, hours, next)
 }
 
-fn rng() -> RngStream {
+pub(crate) fn rng() -> RngStream {
     RngStream::derive(
         7,
         StreamKey {
@@ -29,7 +29,7 @@ fn rng() -> RngStream {
 
 /// World `world` (in system `world`) seen today with `people` and the two
 /// factions' influence.
-fn seen(world: u16, people: u64, influence: [u16; 2]) -> Option<Sighting> {
+pub(crate) fn seen(world: u16, people: u64, influence: [u16; 2]) -> Option<Sighting> {
     Some(Sighting {
         world,
         system: world,
@@ -46,26 +46,29 @@ fn seen(world: u16, people: u64, influence: [u16; 2]) -> Option<Sighting> {
 }
 
 /// Faction 0, holding world 0, rich, with no pacts.
-struct Fixture {
-    own: Vec<u16>,
-    held: Vec<bool>,
+pub(crate) struct Fixture {
+    pub(crate) own: Vec<u16>,
+    pub(crate) held: Vec<bool>,
     /// Hours from its held systems (worked out from `held` and `routes`).
-    reach: Vec<u32>,
-    pressure: Vec<u16>,
-    known: Vec<Option<Sighting>>,
-    systems: Vec<u16>,
-    cores: Vec<u8>,
-    routes: Routes,
-    pacts: Vec<Pact>,
-    affinity: Vec<i32>,
-    tuning: FactionTuning,
-    treasury: u64,
-    principle: i32,
-    desperation: u32,
+    pub(crate) reach: Vec<u32>,
+    pub(crate) pressure: Vec<u16>,
+    pub(crate) known: Vec<Option<Sighting>>,
+    pub(crate) systems: Vec<u16>,
+    pub(crate) cores: Vec<u8>,
+    pub(crate) routes: Routes,
+    pub(crate) pacts: Vec<Pact>,
+    pub(crate) affinity: Vec<i32>,
+    pub(crate) tuning: FactionTuning,
+    pub(crate) treasury: u64,
+    pub(crate) principle: i32,
+    pub(crate) desperation: u32,
+    pub(crate) coalition: crate::coalition::CoalitionView<'static>,
+    pub(crate) strength: u32,
+    pub(crate) truces: Vec<u8>,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let held = vec![true, false, false];
         let systems = vec![0, 1, 2];
         let routes = line();
@@ -88,10 +91,13 @@ impl Fixture {
             treasury: 1_000_000,
             principle: 50,
             desperation: 0,
+            coalition: crate::coalition::CoalitionView::default(),
+            strength: 0,
+            truces: Vec::new(),
         }
     }
 
-    fn outlook(&self) -> Outlook<'_> {
+    pub(crate) fn outlook(&self) -> Outlook<'_> {
         Outlook {
             me: 0,
             hub: 0,
@@ -113,11 +119,12 @@ impl Fixture {
             aggression: 50,
             desperation: self.desperation,
             tuning: &self.tuning,
-            strength: 0,
+            strength: self.strength,
             wars: &[],
-            truces: &[],
+            truces: &self.truces,
             invaded: &[],
             supply_reach: 72,
+            coalition: self.coalition,
         }
     }
 

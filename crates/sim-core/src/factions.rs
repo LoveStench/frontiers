@@ -15,7 +15,7 @@ use sim_data::factions::LeaderDef;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 
-pub use day::{Ground, daily};
+pub use day::{Ground, accounts, daily};
 pub use leader::Leader;
 pub(crate) use politics::World;
 pub(crate) use realm::add as realm_add;
@@ -64,6 +64,11 @@ pub struct Faction {
     /// Credits kept back for upkeep: yards and fleets spend only above it
     /// (half the desperation line; set daily).
     pub reserve: u64,
+    /// The power its coalition stands against, and the day it joined
+    /// (§8.1); a coalition is every faction pledged against the same one.
+    pub coalition: Option<(u8, u32)>,
+    /// The power of the last coalition it left, and the day it left.
+    pub coalition_left: Option<(u8, u32)>,
     pub rng: RngStream,
 }
 
@@ -130,6 +135,8 @@ fn new_faction(
         peak_worlds: 0,
         unpaid: false,
         reserve: 0,
+        coalition: None,
+        coalition_left: None,
         rng,
     }
 }
@@ -209,7 +216,29 @@ impl Faction {
         for p in &self.pacts {
             h.write_u64(u64::from(p.with) << 32 | u64::from(p.until_day));
         }
+        let (against, since) = self
+            .coalition
+            .map_or((u64::MAX, 0), |(a, d)| (u64::from(a), d));
+        h.write_u64(against << 32 | u64::from(since));
+        let (left, day) = self
+            .coalition_left
+            .map_or((u64::MAX, 0), |(a, d)| (u64::from(a), d));
+        h.write_u64(left << 32 | u64::from(day));
         self.rng.hash_into(h);
+    }
+
+    /// Other factions pledged against the same power as faction `f`.
+    #[must_use]
+    pub fn allies(factions: &[Faction], f: usize) -> Vec<u8> {
+        let Some((against, _)) = factions[f].coalition else {
+            return Vec::new();
+        };
+        factions
+            .iter()
+            .enumerate()
+            .filter(|&(g, x)| g != f && x.coalition.map(|c| c.0) == Some(against))
+            .filter_map(|(g, _)| u8::try_from(g).ok())
+            .collect()
     }
 }
 

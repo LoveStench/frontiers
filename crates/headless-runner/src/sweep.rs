@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Instant;
 
+use sim_core::lever::Lever;
 use sim_core::time::{DAYS_PER_YEAR, HOURS_PER_DAY};
 use sim_core::{GenConfig, Sim};
 use sim_data::Content;
@@ -176,10 +177,15 @@ fn hunger_medians(runs: &[SeedRun]) -> (u64, u64) {
 /// Runs the sweep, writes the tables and fails if any seed breaks a criterion.
 pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
     let content = Arc::new(Content::embedded().map_err(|e| format!("{e:?}"))?);
+    if let Some(id) = &args.lever {
+        lever_faction(&content, id)?;
+        println!("lever    {id} starts as the hegemon (dev-only test lever)");
+    }
     let start = Instant::now();
     let runs = run_all(args, &content);
     write_tables(&runs)?;
-    report(&runs, start.elapsed().as_secs())
+    report(&runs, start.elapsed().as_secs())?;
+    verdict(&runs, args.lever.is_some())
 }
 
 fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
@@ -193,10 +199,11 @@ fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
         .map(|chunk| {
             let content = Arc::clone(content);
             let years = args.years;
+            let lever = args.lever.clone();
             std::thread::spawn(move || {
                 chunk
                     .into_iter()
-                    .map(|s| run_seed(s, years, &content))
+                    .map(|s| run_seed(s, years, &content, lever.as_deref()))
                     .collect::<Vec<_>>()
             })
         })
@@ -209,9 +216,24 @@ fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
     runs
 }
 
-/// Runs one seed day by day, recording each day's trade.
+/// The index of faction `id` (factions are in id order), or an error
+/// naming the ones there are.
+pub fn lever_faction(content: &Content, id: &str) -> Result<u8, String> {
+    content
+        .factions
+        .keys()
+        .position(|k| k == id)
+        .and_then(|i| u8::try_from(i).ok())
+        .ok_or_else(|| {
+            let ids: Vec<&str> = content.factions.keys().map(String::as_str).collect();
+            format!("no faction `{id}` (factions: {})", ids.join(", "))
+        })
+}
+
+/// Runs one seed day by day, recording each day's trade; `lever` names a
+/// faction a dev-only test lever makes the hegemon at the start.
 #[must_use]
-pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
+pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -> SeedRun {
     let start = Instant::now();
     let mut run = SeedRun {
         seed,
@@ -224,7 +246,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
         hegemony: HegemonyTally::default(),
         millis: 0,
     };
-    let Ok(mut sim) = Sim::new(GenConfig::with_seed(seed), content) else {
+    let Some(mut sim) = start_sim(seed, content, lever) else {
         return run;
     };
     let mut daily: Vec<u64> = Vec::new();
@@ -252,6 +274,16 @@ pub fn run_seed(seed: u64, years: u64, content: &Content) -> SeedRun {
     run.hegemony = run.hegemony.finished();
     run.millis = start.elapsed().as_millis();
     run
+}
+
+/// A new run of `seed`, with the lever applied if one is named.
+fn start_sim(seed: u64, content: &Content, lever: Option<&str>) -> Option<Sim> {
+    let mut sim = Sim::new(GenConfig::with_seed(seed), content).ok()?;
+    if let Some(id) = lever {
+        let faction = lever_faction(content, id).ok()?;
+        sim.apply_lever(Lever::Hegemon { faction }, content).ok()?;
+    }
+    Some(sim)
 }
 
 /// One year day by day: records each day's trade and, after the first
@@ -380,12 +412,12 @@ fn hunger_line(runs: &[SeedRun]) -> String {
 }
 
 fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
-    let failing: Vec<&SeedRun> = runs.iter().filter(|r| !r.failures().is_empty()).collect();
+    let failing = runs.iter().filter(|r| !r.failures().is_empty()).count();
     let lowest = runs.iter().map(|r| r.lowest_trade_pct).min().unwrap_or(0);
     println!(
         "sweep    {} seeds, {} pass, {seconds} s",
         runs.len(),
-        runs.len() - failing.len()
+        runs.len() - failing
     );
     println!(
         "trade    lowest 30-day trade after warm-up: {lowest}% of peak (floor {TRADE_FLOOR_PCT}%)"
@@ -395,20 +427,43 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
     let tallies: Vec<HegemonyTally> = runs.iter().map(|r| r.hegemony).collect();
     println!("{}", crate::sweep_hegemony::line(&tallies));
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
-    if let Some(r) = failing.first() {
-        return Err(format!(
-            "{} seeds break a criterion (first: seed {}: {})",
-            failing.len(),
-            r.seed,
-            r.failures().join("; ")
-        ));
+    Ok(())
+}
+
+/// Whether the runs pass. A levered run is judged only on hegemony: the
+/// lever must make a hegemon in most seeds, and criterion 3 must hold (the
+/// lever breaks the other limits on purpose).
+pub fn verdict(runs: &[SeedRun], levered: bool) -> Result<(), String> {
+    let tallies: Vec<HegemonyTally> = runs.iter().map(|r| r.hegemony).collect();
+    if levered {
+        let mut out = crate::sweep_hegemony::failures(&tallies);
+        out.extend(crate::sweep_hegemony::lever_failures(&tallies));
+        return if out.is_empty() {
+            Ok(())
+        } else {
+            Err(out.join("; "))
+        };
     }
-    let galaxy = galaxy_failures(runs);
-    if galaxy.is_empty() {
+    let mut out = galaxy_failures(runs);
+    out.extend(seed_failures(runs));
+    if out.is_empty() {
         Ok(())
     } else {
-        Err(galaxy.join("; "))
+        Err(out.join("; "))
     }
+}
+
+/// The seeds that break a criterion of their own, as one line (none if
+/// every seed passes).
+fn seed_failures(runs: &[SeedRun]) -> Option<String> {
+    let failing: Vec<&SeedRun> = runs.iter().filter(|r| !r.failures().is_empty()).collect();
+    let r = failing.first()?;
+    Some(format!(
+        "{} seeds break a criterion (first: seed {}: {})",
+        failing.len(),
+        r.seed,
+        r.failures().join("; ")
+    ))
 }
 
 #[cfg(test)]
@@ -472,6 +527,50 @@ mod tests {
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
+    }
+
+    #[test]
+    fn verdict_levered_judges_only_hegemony() {
+        let mut broken = fed(SEED_HUNGRY_MAX + 1, 0);
+        broken.hegemony.began = 1;
+        broken.hegemony.on_time = 1;
+        assert!(!broken.failures().is_empty());
+        assert_eq!(verdict(&[broken.clone()], true), Ok(()));
+        assert!(verdict(&[broken], false).is_err());
+    }
+
+    #[test]
+    fn verdict_seed_and_galaxy_failures_are_both_reported() {
+        let mut broken = fed(SEED_HUNGRY_MAX + 1, 0);
+        broken.hegemony.began = 1;
+        broken.hegemony.overdue = 1;
+        let err = verdict(&[broken], false).unwrap_err();
+        assert!(
+            err.contains("seed 1") && err.contains("hegemonies"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn verdict_levered_without_a_hegemon_fails() {
+        assert!(verdict(&[fed(0, 0)], true).is_err());
+    }
+
+    #[test]
+    fn lever_faction_finds_ids_in_order() {
+        let c = Content::embedded().expect("content");
+        let ids: Vec<&String> = c.factions.keys().collect();
+        assert_eq!(lever_faction(&c, ids[1]), Ok(1));
+    }
+
+    #[test]
+    fn lever_faction_unknown_id_names_the_factions() {
+        let c = Content::embedded().expect("content");
+        let err = lever_faction(&c, "nobody").unwrap_err();
+        assert!(
+            err.contains("no faction `nobody`") && err.contains("cromdar"),
+            "{err}"
+        );
     }
 
     /// A passing run with the given hunger figures.

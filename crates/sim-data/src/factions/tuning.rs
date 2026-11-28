@@ -21,6 +21,28 @@ pub struct FactionTuning {
     pub desperation: DesperationTuning,
     pub war: WarTuning,
     pub hegemony: HegemonyTuning,
+    pub coalitions: CoalitionTuning,
+}
+
+/// When factions join and leave coalitions against a rising power
+/// (DESIGN.md §8.1); scores are believed hegemony scores, %.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoalitionTuning {
+    /// Willingness starts at this believed score and rises `per_point`
+    /// for each point above it.
+    pub rise_from_pct: u32,
+    pub per_point: i32,
+    /// Added when the power holds worlds within its reach.
+    pub proximity: i32,
+    /// A faction joins at this willingness or more.
+    pub join_at: i32,
+    /// A member leaves only after `min_days`, once the believed score is
+    /// below `leave_pct`.
+    pub leave_pct: u32,
+    pub min_days: u32,
+    /// After leaving, no rejoining against the same power for this long.
+    pub rejoin_days: u32,
 }
 
 /// The hegemony score and who counts as the hegemon (DESIGN.md §8.1).
@@ -37,9 +59,21 @@ pub struct HegemonyTuning {
     pub threshold_pct: u32,
     pub end_pct: u32,
     pub hold_days: u32,
+    /// Upkeep rises this % for every point of score above `threshold_pct`
+    /// (internal strife: dominance costs ever more to hold).
+    pub strife_pct_per_point: u32,
 }
 
 impl HegemonyTuning {
+    /// A day's `upkeep` for a faction with hegemony score `score`: more for
+    /// every point above the threshold.
+    #[must_use]
+    pub fn strife_upkeep(&self, upkeep: u64, score: u32) -> u64 {
+        let over = u64::from(score.saturating_sub(self.threshold_pct));
+        let pct = 100 + over * u64::from(self.strife_pct_per_point);
+        upkeep.saturating_mul(pct) / 100
+    }
+
     /// The weights in measure order: people, strength, levy, chokepoints.
     #[must_use]
     pub fn weights(&self) -> [u32; 4] {
@@ -190,6 +224,13 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
         errors.push(file, "desperation.reckless runs 0-100");
     }
     check_hegemony(file, &t.hegemony, errors);
+    let c = &t.coalitions;
+    if c.leave_pct > 100 || c.rise_from_pct > 100 {
+        errors.push(file, "coalitions.leave_pct and rise_from_pct run 0-100");
+    }
+    if c.per_point <= 0 || c.join_at <= 0 {
+        errors.push(file, "coalitions.per_point and join_at must be above 0");
+    }
 }
 
 /// The weights add up to something and the thresholds are ordered %.
@@ -273,6 +314,41 @@ mod tests {
         let t = parse_tuning(FACTION_TUNING_FILE, TUNING, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(t.map(|t| t.decide_every_days), Some(7));
+    }
+
+    #[test]
+    fn strife_upkeep_is_plain_up_to_the_threshold() {
+        let h = real().hegemony;
+        assert_eq!(h.strife_upkeep(1000, 0), 1000);
+        assert_eq!(h.strife_upkeep(1000, h.threshold_pct), 1000);
+    }
+
+    #[test]
+    fn strife_upkeep_rises_with_each_point_above() {
+        let h = real().hegemony;
+        let per = u64::from(h.strife_pct_per_point);
+        assert_eq!(
+            h.strife_upkeep(1000, h.threshold_pct + 10),
+            1000 + 10 * per * 10
+        );
+    }
+
+    #[test]
+    fn strife_upkeep_does_not_overflow() {
+        let h = real().hegemony;
+        assert_eq!(h.strife_upkeep(u64::MAX, 100), u64::MAX / 100);
+    }
+
+    #[test]
+    fn tuning_coalition_leave_over_100_is_error() {
+        let text = TUNING.replace("leave_pct = 45", "leave_pct = 145");
+        assert!(messages(&text).iter().any(|m| m.contains("leave_pct")));
+    }
+
+    #[test]
+    fn tuning_coalition_zero_join_is_error() {
+        let text = TUNING.replace("join_at = 100", "join_at = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("join_at")));
     }
 
     #[test]

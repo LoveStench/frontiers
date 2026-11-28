@@ -21,6 +21,10 @@ pub struct Ground<'a> {
     pub tuning: &'a FactionTuning,
     /// Hours from its worlds a fleet can be supplied.
     pub supply_reach: u32,
+    /// Each faction's true hegemony score, % (internal strife, §8.1).
+    pub hegemony: &'a [u32],
+    /// Which systems are chokepoints (public geography).
+    pub chokepoints: &'a [bool],
 }
 
 /// Runs one day for every faction. `control` is each world's controller as
@@ -34,7 +38,7 @@ pub fn daily(
 ) {
     let (t, cores) = (g.tuning, g.cores);
     let today = economy.day;
-    collect(factions, economy, control, t);
+    collect(factions, economy, control, (t, g.hegemony));
     if today.is_multiple_of(7) {
         weekly(factions, economy, (control, cores), t, today);
     }
@@ -47,26 +51,50 @@ pub fn daily(
         wars,
         strengths: g.strengths,
         supply_reach: g.supply_reach,
+        chokepoints: g.chokepoints,
     };
     politics::expire_pacts(factions, &w, events);
     successions(factions, &w, events);
     let chosen = decisions(factions, &w);
+    for &(f, _) in &chosen {
+        events.extend(politics::coalition_move(factions, f, &w));
+    }
     for (f, actions) in chosen {
         act(factions, f, &actions, economy, (control, wars), g, events);
     }
     update_control(factions, economy, control, t, events);
 }
 
-/// Levies in, upkeep out (a treasury never goes below zero).
-fn collect(factions: &mut [Faction], economy: &Economy, control: &[u8], t: &FactionTuning) {
+/// Levies in, upkeep out (a treasury never goes below zero); upkeep rises
+/// with internal strife above the hegemony threshold.
+fn collect(
+    factions: &mut [Faction],
+    economy: &Economy,
+    control: &[u8],
+    (t, scores): (&FactionTuning, &[u32]),
+) {
     for (f, faction) in factions.iter_mut().enumerate() {
         let me = u8::try_from(f).unwrap_or(u8::MAX);
-        let (levy, upkeep) = realm::day_accounts(economy, control, (me, faction.hub), t);
+        let score = scores.get(f).copied().unwrap_or(0);
+        let (levy, upkeep) = accounts(economy, control, (me, faction.hub), (t, score));
         let purse = faction.treasury + levy;
         faction.unpaid = purse < upkeep;
         faction.treasury = purse.saturating_sub(upkeep);
         faction.reserve = politics::reserve(upkeep, t);
     }
+}
+
+/// A faction's levy and upkeep for a day, upkeep including internal
+/// strife at hegemony `score` (§8.1).
+#[must_use]
+pub fn accounts(
+    economy: &Economy,
+    control: &[u8],
+    (me, hub): (u8, u16),
+    (t, score): (&FactionTuning, u32),
+) -> (u64, u64) {
+    let (levy, upkeep) = realm::day_accounts(economy, control, (me, hub), t);
+    (levy, t.hegemony.strife_upkeep(upkeep, score))
 }
 
 fn weekly(
@@ -192,6 +220,7 @@ fn world<'a>(economy: &'a Economy, control: &'a [u8], wars: &'a Wars, g: &'a Gro
         wars,
         strengths: g.strengths,
         supply_reach: g.supply_reach,
+        chokepoints: g.chokepoints,
     }
 }
 

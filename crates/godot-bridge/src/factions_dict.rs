@@ -146,6 +146,10 @@ fn add_state(out: &mut VarDictionary, f: &FactionView) {
     out.set("peak", i64::from(f.peak));
     out.set("hegemony", i64::from(f.hegemony));
     out.set("hegemon", f.hegemon);
+    out.set(
+        "coalition_against",
+        f.coalition_against.map_or(-1, i64::from),
+    );
     out.set("leader", f.leader.as_str());
     out.set("pacts", &pacts.to_variant());
     out.set("influence", &influence.to_variant());

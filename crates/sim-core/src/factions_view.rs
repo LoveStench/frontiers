@@ -46,6 +46,8 @@ pub struct FactionView {
     /// Its true hegemony score, %, and whether it is the hegemon (§8.1).
     pub hegemony: u32,
     pub hegemon: bool,
+    /// The power its coalition stands against (§8.1), if any.
+    pub coalition_against: Option<u8>,
     /// "Ines Varga, Cautious diplomat".
     pub leader: String,
     /// `(partner, until day)`.
@@ -67,8 +69,9 @@ pub struct FactionView {
 /// (`a`, `b`; `days` the war's length), `battle_fought` (`a`, `b` the
 /// sides, `system`, `lost` each side's ships lost), `pirate_cell_formed`
 /// (`a` the cell, `world` its haven), `pirate_cell_gone` (`a` the cell),
-/// `hegemony_began` (`a` the faction, `b` its score, %) or `hegemony_ended`
-/// (`a` the faction; `days` its length).
+/// `hegemony_began` (`a` the faction, `b` its score, %), `hegemony_ended`
+/// (`a` the faction; `days` its length), `coalition_joined` (`a` the
+/// member, `b` the power) or `coalition_left` (`a`, `b`; `days` served).
 /// Factions are indices, -1 for independence; `world` and `system` are -1
 /// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,6 +135,7 @@ fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
             .hegemony()
             .hegemon
             .is_some_and(|(h, _)| usize::from(h) == i),
+        coalition_against: f.coalition.map(|(against, _)| against),
         leader: leader_text(f, f.leader.archetype, f.leader.name),
         pacts: f.pacts.iter().map(|p| (p.with, p.until_day)).collect(),
         influence: sim

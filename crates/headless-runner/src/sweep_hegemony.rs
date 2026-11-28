@@ -117,8 +117,38 @@ pub fn failures(tallies: &[HegemonyTally]) -> Vec<String> {
     }
 }
 
+/// A levered sweep must make a hegemon in at least this % of seeds, or
+/// it tests nothing.
+pub const LEVER_HEGEMONY_MIN_PCT: u64 = 80;
+
+/// The lever made a hegemon in enough seeds to test criterion 3.
+#[must_use]
+pub fn lever_failures(tallies: &[HegemonyTally]) -> Vec<String> {
+    let with = tallies.iter().filter(|t| t.began > 0).count() as u64;
+    match (with * 100).checked_div(tallies.len() as u64) {
+        Some(pct) if pct < LEVER_HEGEMONY_MIN_PCT => vec![format!(
+            "the lever made a hegemon in {pct}% of seeds (least {LEVER_HEGEMONY_MIN_PCT}%)"
+        )],
+        _ => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lever_failures_need_a_hegemon_in_most_seeds() {
+        let made = HegemonyTally {
+            began: 1,
+            ..HegemonyTally::default()
+        };
+        let none = HegemonyTally::default();
+        let mut tallies = vec![made; 8];
+        tallies.extend([none; 2]);
+        assert!(lever_failures(&tallies).is_empty());
+        tallies.push(none);
+        assert_eq!(lever_failures(&tallies).len(), 1, "8 of 11 is under 80%");
+    }
+
     use super::*;
 
     const YEAR: u32 = DAYS_PER_YEAR;

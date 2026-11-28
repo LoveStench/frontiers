@@ -12,6 +12,8 @@ struct Fixture {
     cores: Vec<u8>,
     t: FactionTuning,
     wars: crate::war::Wars,
+    /// Each faction's true hegemony score.
+    scores: Vec<u32>,
 }
 
 /// Seed 1 with homes claimed, on a day when no one decides and it is not
@@ -30,7 +32,9 @@ fn fixture() -> Fixture {
         .map(|w| controller(&w.influence, &t))
         .collect();
     let cores = cores(&g, &f);
+    let scores = vec![0; f.len()];
     Fixture {
+        scores,
         e,
         f,
         control,
@@ -44,11 +48,14 @@ impl Fixture {
     fn day(&mut self) -> Vec<EventKind> {
         let mut events = Vec::new();
         let strengths = vec![0; self.f.len()];
+        let scores = self.scores.clone();
         let ground = Ground {
             cores: &self.cores,
             strengths: &strengths,
             tuning: &self.t,
             supply_reach: 72,
+            hegemony: &scores,
+            chokepoints: &[],
         };
         daily(
             &mut self.f,
@@ -130,4 +137,23 @@ fn daily_on_its_day_a_faction_acts_and_others_wait() {
     assert_ne!(x.f[0].rng, rngs[0]);
     assert_eq!(x.f[1].rng, rngs[1]);
     assert_eq!(x.f[2].rng, rngs[2]);
+}
+
+#[test]
+fn daily_a_hegemon_pays_more_upkeep_for_strife() {
+    let mut plain = fixture();
+    let mut strong = fixture();
+    strong.scores[0] = strong.t.hegemony.threshold_pct + 20;
+    plain.day();
+    strong.day();
+    assert!(
+        strong.f[0].treasury < plain.f[0].treasury,
+        "{} vs {}",
+        strong.f[0].treasury,
+        plain.f[0].treasury
+    );
+    assert_eq!(
+        plain.f[1].treasury, strong.f[1].treasury,
+        "others unchanged"
+    );
 }

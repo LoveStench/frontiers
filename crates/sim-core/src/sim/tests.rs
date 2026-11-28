@@ -239,3 +239,51 @@ fn sim_headlines_are_galaxy_creation_and_famines() {
     }));
     assert!(!is_headline(&EventKind::BubbleOpened));
 }
+
+#[test]
+fn apply_lever_hegemon_hands_worlds_and_rescores() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    let before = sim.hegemony().scores[1];
+    assert_eq!(sim.apply_lever(Lever::Hegemon { faction: 1 }, &c), Ok(()));
+    let held = sim.control().iter().filter(|&&f| f == 1).count();
+    assert_eq!(
+        held,
+        sim.galaxy().worlds.len() * lever::HEGEMON_WORLDS_PCT / 100
+    );
+    assert_eq!(sim.factions()[1].peak_worlds as usize, held);
+    assert!(sim.hegemony().scores[1] > before);
+}
+
+#[test]
+fn apply_lever_after_the_start_is_refused() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    sim.step_hour();
+    assert_eq!(
+        sim.apply_lever(Lever::Hegemon { faction: 0 }, &c),
+        Err(LeverError::NotAtStart)
+    );
+}
+
+#[test]
+fn apply_lever_unknown_faction_is_refused() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let mut sim = Sim::new(GenConfig::with_seed(1), &c).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        sim.apply_lever(Lever::Hegemon { faction: 9 }, &c),
+        Err(LeverError::UnknownFaction(9))
+    );
+}
+
+#[test]
+fn sim_accounts_hold_a_levy_and_upkeep_for_a_held_realm() {
+    let s = sim(7);
+    let (levy, upkeep) = s.accounts(0);
+    assert!(levy > 0 && upkeep > 0, "levy {levy}, upkeep {upkeep}");
+}
+
+#[test]
+fn sim_accounts_unknown_faction_is_zero() {
+    assert_eq!(sim(7).accounts(usize::MAX), (0, 0));
+}

@@ -119,6 +119,16 @@ pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<Chronicle
         EventKind::HegemonyEnded { faction, days } => {
             (e.kind, e.a, e.days) = ("hegemony_ended", faction.into(), days);
         }
+        EventKind::CoalitionJoined { member, against } => {
+            (e.kind, e.a, e.b) = ("coalition_joined", member.into(), against.into());
+        }
+        EventKind::CoalitionLeft {
+            member,
+            against,
+            days,
+        } => {
+            (e.kind, e.a, e.b, e.days) = ("coalition_left", member.into(), against.into(), days);
+        }
         _ => return None,
     }
     Some(e)

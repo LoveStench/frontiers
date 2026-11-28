@@ -170,6 +170,8 @@ fn kind_name(code: u64) -> String {
         57 => "pirate cells gone".into(),
         58 => "hegemonies began".into(),
         59 => "hegemonies ended".into(),
+        60 => "coalitions joined".into(),
+        61 => "coalitions left".into(),
         other => format!("event {other}"),
     }
 }
@@ -207,13 +209,14 @@ fn faction_line(sim: &Sim, i: usize) -> String {
         })
         .collect();
     let score = sim.hegemony().scores.get(i).copied().unwrap_or(0);
+    let (levy, upkeep) = sim.accounts(i);
     let hegemon = if sim.hegemony().hegemon.map(|(h, _)| usize::from(h)) == Some(i) {
         " (the hegemon)"
     } else {
         ""
     };
     format!(
-        "  {}: {held} worlds (peak {}), hegemony {score}%{hegemon}, {} credits, led by {}; pacts with {}",
+        "  {}: {held} worlds (peak {}), hegemony {score}%{hegemon}, {} credits (levy {levy}, upkeep {upkeep} a day), led by {}; pacts with {}",
         f.name,
         f.peak_worlds,
         f.treasury,
@@ -278,7 +281,7 @@ fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
     })
 }
 
-/// Headlines about hegemony beginning and ending.
+/// Headlines about hegemony and coalitions.
 fn hegemony_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
     let name = |f: u8| {
         sim.factions()
@@ -293,6 +296,21 @@ fn hegemony_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
         EventKind::HegemonyEnded { faction, days } => format!(
             "{}'s hegemony ends after {:.1} years.",
             name(faction),
+            f64::from(days) / 365.0
+        ),
+        EventKind::CoalitionJoined { member, against } => format!(
+            "{} joins the coalition against {}.",
+            name(member),
+            name(against)
+        ),
+        EventKind::CoalitionLeft {
+            member,
+            against,
+            days,
+        } => format!(
+            "{} leaves the coalition against {} after {:.1} years.",
+            name(member),
+            name(against),
             f64::from(days) / 365.0
         ),
         _ => return None,

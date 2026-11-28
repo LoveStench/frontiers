@@ -89,12 +89,20 @@ static func summary(faction: Dictionary, names: Array[String]) -> String:
 				]
 			),
 			"Pacts: " + ("none" if pacts.is_empty() else ", ".join(pacts)),
+			"Coalition: " + coalition_text(faction.get("coalition_against", -1), names),
 			(
 				"Knows %d of %d worlds; %d news items heard"
 				% [known, seen.size(), faction.get("heard", []).size()]
 			),
 		]
 	)
+
+
+## "against Cromdar", or "none" (-1).
+static func coalition_text(against: int, names: Array[String]) -> String:
+	if against < 0:
+		return "none"
+	return "against " + side_name(against, names)
 
 
 ## A system's name, or "?".
@@ -274,4 +282,10 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			]
 		"hegemony_ended":
 			return "%s's hegemony ends after %d days." % [a, entry.get("days", 0)]
+		"coalition_joined":
+			return "%s joins the coalition against %s." % [a, b]
+		"coalition_left":
+			return (
+				"%s leaves the coalition against %s after %d days." % [a, b, entry.get("days", 0)]
+			)
 	return str(entry["kind"])

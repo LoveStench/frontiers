@@ -26,6 +26,7 @@ use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
+use crate::lever::{self, Lever, LeverError};
 use crate::pirates::Pirates;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
@@ -340,11 +341,14 @@ impl Sim {
     fn faction_day(&mut self) {
         let mut events = Vec::new();
         let strengths = self.strengths();
+        let chokepoints = self.galaxy.chokepoints();
         let ground = factions::Ground {
             cores: &self.cores,
             strengths: &strengths,
             tuning: &self.faction_tuning,
             supply_reach: self.military.tuning.supply_reach_hours,
+            hegemony: &self.hegemony.scores,
+            chokepoints: &chokepoints,
         };
         factions::daily(
             &mut self.factions,
@@ -370,10 +374,68 @@ impl Sim {
         self.log_all(events);
     }
 
+    /// Applies a dev-only test lever (DESIGN.md §1 pillar 7) to a run that
+    /// has not started: changes where it starts, never a rule.
+    pub fn apply_lever(&mut self, lever: Lever, content: &Content) -> Result<(), LeverError> {
+        if self.clock != Tick::ZERO {
+            return Err(LeverError::NotAtStart);
+        }
+        match lever {
+            Lever::Hegemon { faction } => {
+                if usize::from(faction) >= self.factions.len() {
+                    return Err(LeverError::UnknownFaction(faction));
+                }
+                let world = (self.galaxy.as_ref(), &mut self.economy);
+                lever::make_hegemon(world, &mut self.factions, faction, &self.faction_tuning);
+            }
+        }
+        self.restart_control(content);
+        Ok(())
+    }
+
+    /// Control, peaks and hegemony scores from the influence as it stands
+    /// (after a lever).
+    fn restart_control(&mut self, content: &Content) {
+        let t = &self.faction_tuning;
+        self.control = self
+            .economy
+            .worlds
+            .iter()
+            .map(|w| factions::controller(&w.influence, t))
+            .collect();
+        for (f, faction) in self.factions.iter_mut().enumerate() {
+            let held = self
+                .control
+                .iter()
+                .filter(|&&c| usize::from(c) == f)
+                .count();
+            faction.peak_worlds = u32::try_from(held).unwrap_or(0);
+        }
+        let n = self.factions.len();
+        let world = (self.galaxy.as_ref(), &self.economy);
+        self.hegemony = HegemonyWatch::at_start(world, &self.control, n, content);
+    }
+
     /// True hegemony scores and the hegemon.
     #[must_use]
     pub fn hegemony(&self) -> &HegemonyWatch {
         &self.hegemony
+    }
+
+    /// Faction `f`'s levy and upkeep (with internal strife) for a day.
+    #[must_use]
+    pub fn accounts(&self, f: usize) -> (u64, u64) {
+        let Some(faction) = self.factions.get(f) else {
+            return (0, 0);
+        };
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        let score = self.hegemony.scores.get(f).copied().unwrap_or(0);
+        crate::factions::accounts(
+            &self.economy,
+            &self.control,
+            (me, faction.hub),
+            (&self.faction_tuning, score),
+        )
     }
 
     /// Each faction's own fleet strength.
@@ -456,6 +518,7 @@ impl Sim {
         );
         war::occupation::update_forces(&self.military, &mut self.economy, self.factions.len());
         let strengths = self.strengths();
+        let chokepoints = self.galaxy.chokepoints();
         let w = factions::World {
             economy: &self.economy,
             control: &self.control,
@@ -465,6 +528,7 @@ impl Sim {
             wars: &self.wars,
             strengths: &strengths,
             supply_reach: self.military.tuning.supply_reach_hours,
+            chokepoints: &chokepoints,
         };
         factions::navy::navy_day(&self.factions, &mut self.military, &w);
         self.log_all(events);
@@ -629,6 +693,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::PirateCellGone { .. }
             | EventKind::HegemonyBegan { .. }
             | EventKind::HegemonyEnded { .. }
+            | EventKind::CoalitionJoined { .. }
+            | EventKind::CoalitionLeft { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..

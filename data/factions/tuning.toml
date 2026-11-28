@@ -140,3 +140,30 @@ chokepoints = 15
 threshold_pct = 65
 end_pct = 60
 hold_days = 365
+# Internal strife (§8.1 slow decay): a faction's upkeep rises this % for
+# every point its score is above `threshold_pct` (at 80%, upkeep is 45%
+# higher), so dominance costs ever more to hold.
+strife_pct_per_point = 3
+
+[coalitions]
+# Coalitions against a rising power (DESIGN.md §8.1). Each faction judges
+# the others' hegemony scores from its own beliefs. Its willingness to join
+# a coalition against one rises `per_point` for each point of its believed
+# score above `rise_from_pct`, plus `proximity` when that power holds
+# worlds within its reach, plus how much it dislikes it (a point per point
+# of negative feeling, halved), plus a quarter of its own desperation. It
+# joins at `join_at` or more (never against a pact partner): a power at
+# 65% with worlds in reach (75 + 30) is enough on its own.
+rise_from_pct = 50
+per_point = 5
+proximity = 30
+join_at = 100
+# Stickiness: a member stays at least `min_days`, and leaves once the
+# power's believed score falls below `leave_pct` (well below where it
+# joined, so coalitions do not form and break every few weeks).
+leave_pct = 45
+min_days = 730
+# After leaving, a faction does not rejoin against the same power for this
+# many days (its believed score hovering near `leave_pct` must not make it
+# leave and rejoin within days).
+rejoin_days = 365

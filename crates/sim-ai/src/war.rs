@@ -81,7 +81,31 @@ pub fn options(o: &Outlook) -> Vec<(i64, Action)> {
             out.push((score, Action::DeclareWar { on }));
         }
     }
+    out.extend(call_to_arms(o));
     out
+}
+
+/// Score of answering an ally's call to arms (above any ordinary war).
+pub const CALL_TO_ARMS: i64 = 6000;
+
+/// Joining its allies' war on the power its coalition stands against,
+/// unless already at war with it or in a truce.
+fn call_to_arms(o: &Outlook) -> Option<(i64, Action)> {
+    let on = crate::faction::pledged_against(o)?;
+    let called = o.coalition.allied_wars.contains(&on);
+    let free = !o.wars.iter().any(|w| w.0 == on) && !o.truces.contains(&on);
+    (called && free).then_some((CALL_TO_ARMS, Action::DeclareWar { on }))
+}
+
+/// Its own strength plus its allies' believed forces.
+fn allied_strength(o: &Outlook, forces: &[u32]) -> u64 {
+    let allies: u64 = o
+        .coalition
+        .allies
+        .iter()
+        .map(|&a| u64::from(forces.get(usize::from(a)).copied().unwrap_or(0)))
+        .sum();
+    u64::from(o.strength) + allies
 }
 
 /// Whether it believes `enemy`'s forces outmatch its own (by the war edge).
@@ -90,19 +114,33 @@ fn outmatched(o: &Outlook, forces: &[u32], enemy: u8) -> bool {
     u64::from(o.strength) * u64::from(o.tuning.war.edge_pct) < theirs * 100
 }
 
-/// How much it wants war with `on`, if it would declare at all.
+/// How much it wants war with `on`, if it would declare at all. Against
+/// the power its coalition stands against, it needs no hatred and counts
+/// its allies' forces with its own.
 fn war_score(o: &Outlook, forces: &[u32], on: u8) -> Option<i64> {
     let feeling = o.affinity.get(usize::from(on)).copied().unwrap_or(0);
     let excluded = on == o.me
         || o.wars.iter().any(|w| w.0 == on)
         || o.pacts.iter().any(|p| p.with == on)
         || o.truces.contains(&on);
+    let pledged = crate::faction::pledged_against(o) == Some(on);
+    let ours = if pledged {
+        allied_strength(o, forces)
+    } else {
+        u64::from(o.strength)
+    };
     let theirs = u64::from(forces.get(usize::from(on)).copied().unwrap_or(0));
-    let edge = u64::from(o.strength) * 100 >= theirs * u64::from(o.tuning.war.edge_pct);
-    let willing = o.aggression * -feeling >= o.tuning.war.will;
-    if excluded || feeling > -o.tuning.war.hate || !willing || o.strength == 0 || !edge {
+    let edge = ours * 100 >= theirs * u64::from(o.tuning.war.edge_pct);
+    let willing =
+        pledged || (o.aggression * -feeling >= o.tuning.war.will && feeling <= -o.tuning.war.hate);
+    if excluded || !willing || o.strength == 0 || !edge {
         return None;
     }
+    let feeling = if pledged {
+        feeling.min(-o.tuning.war.hate)
+    } else {
+        feeling
+    };
     let prizes = i64::try_from(prizes(o, on).len().min(20)).unwrap_or(0);
     (prizes > 0).then(|| i64::from(-feeling) * 40 + i64::from(o.drives[0]) * prizes)
 }

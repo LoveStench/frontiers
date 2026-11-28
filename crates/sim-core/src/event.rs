@@ -272,6 +272,17 @@ pub enum EventKind {
         faction: u8,
         days: u32,
     },
+    /// Faction `member` joined the coalition against `against` (§8.1).
+    CoalitionJoined {
+        member: u8,
+        against: u8,
+    },
+    /// Faction `member` left the coalition against `against` after `days`.
+    CoalitionLeft {
+        member: u8,
+        against: u8,
+        days: u32,
+    },
 }
 
 impl EventKind {
@@ -422,7 +433,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 55..=57: pirate events; 58..=59: hegemony.
+    /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions.
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -440,6 +451,14 @@ impl EventKind {
             E::PirateCellGone { cell } => (57, cell.into(), 0),
             E::HegemonyBegan { faction, score } => (58, faction.into(), score.into()),
             E::HegemonyEnded { faction, days } => (59, faction.into(), days.into()),
+            E::CoalitionJoined { member, against } => {
+                (60, u64::from(member) << 8 | u64::from(against), 0)
+            }
+            E::CoalitionLeft {
+                member,
+                against,
+                days,
+            } => (61, u64::from(member) << 8 | u64::from(against), days.into()),
             _ => return None,
         })
     }

@@ -18,6 +18,7 @@ pub mod galaxy;
 pub mod hegemony;
 pub mod history;
 pub mod host;
+pub mod lever;
 pub mod pirates;
 pub mod save;
 pub mod seed;

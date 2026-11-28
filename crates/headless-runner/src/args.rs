@@ -74,10 +74,13 @@ pub struct SweepArgs {
 }
 
 /// Options for `sweep` (history runs).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryArgs {
     pub seeds: u64,
     pub years: u64,
+    /// `sweep` only: the faction id a dev-only test lever makes the
+    /// hegemon at the start (`--lever hegemon=<faction>`).
+    pub lever: Option<String>,
 }
 
 /// Years `sweep` simulates per seed when `--years` is not given.
@@ -138,8 +141,8 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "chronicle" => parse_run_args(rest).map(Cli::Chronicle),
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
-        "sweep" => parse_history(rest).map(Cli::Sweep),
-        "hunger" => parse_history(rest).map(Cli::Hunger),
+        "sweep" => parse_history(rest, true).map(Cli::Sweep),
+        "hunger" => parse_history(rest, false).map(Cli::Hunger),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
         "bench-boarding" => {
@@ -214,20 +217,35 @@ fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
     Ok(Cli::BenchCombat { fights })
 }
 
-fn parse_history(args: &[String]) -> Result<HistoryArgs, String> {
+fn parse_history(args: &[String], lever: bool) -> Result<HistoryArgs, String> {
     let mut out = HistoryArgs {
         seeds: DEFAULT_SWEEP_SEEDS,
         years: DEFAULT_SWEEP_YEARS,
+        lever: None,
     };
-    for (flag, value) in pairs(args, &["--seeds", "--years"])? {
-        let n = number(flag, value)?;
-        if flag == "--seeds" {
-            out.seeds = n;
-        } else {
-            out.years = n;
+    let allowed: &[&str] = if lever {
+        &["--seeds", "--years", "--lever"]
+    } else {
+        &["--seeds", "--years"]
+    };
+    for (flag, value) in pairs(args, allowed)? {
+        match flag {
+            "--seeds" => out.seeds = number(flag, value)?,
+            "--years" => out.years = number(flag, value)?,
+            _ => out.lever = Some(hegemon_lever(value)?),
         }
     }
     Ok(out)
+}
+
+/// The faction id in `hegemon=<faction>` (the only lever so far).
+fn hegemon_lever(value: &str) -> Result<String, String> {
+    match value.split_once('=') {
+        Some(("hegemon", id)) if !id.is_empty() => Ok(id.to_owned()),
+        _ => Err(format!(
+            "`--lever` takes `hegemon=<faction id>`, got `{value}`"
+        )),
+    }
 }
 
 fn parse_gen(args: &[String]) -> Result<Cli, String> {
@@ -441,9 +459,14 @@ mod tests {
         let defaults = HistoryArgs {
             seeds: 100,
             years: 50,
+            lever: None,
         };
         assert_eq!(parse(&args(&["sweep"])), Ok(Cli::Sweep(defaults)));
-        let set = HistoryArgs { seeds: 4, years: 2 };
+        let set = HistoryArgs {
+            seeds: 4,
+            years: 2,
+            lever: None,
+        };
         assert_eq!(
             parse(&args(&["sweep", "--seeds", "4", "--years", "2"])),
             Ok(Cli::Sweep(set))
@@ -452,11 +475,36 @@ mod tests {
 
     #[test]
     fn parse_hunger_takes_the_sweep_flags() {
-        let set = HistoryArgs { seeds: 3, years: 5 };
+        let set = HistoryArgs {
+            seeds: 3,
+            years: 5,
+            lever: None,
+        };
         assert_eq!(
             parse(&args(&["hunger", "--seeds", "3", "--years", "5"])),
             Ok(Cli::Hunger(set))
         );
+    }
+
+    #[test]
+    fn parse_sweep_lever_hegemon() {
+        let parsed = parse(&args(&["sweep", "--lever", "hegemon=cromdar"]));
+        assert!(
+            matches!(parsed, Ok(Cli::Sweep(HistoryArgs { lever: Some(ref f), .. })) if f == "cromdar"),
+            "{parsed:?}"
+        );
+    }
+
+    #[test]
+    fn parse_sweep_bad_lever_is_error() {
+        assert!(parse(&args(&["sweep", "--lever", "boom=cromdar"])).is_err());
+        assert!(parse(&args(&["sweep", "--lever", "hegemon="])).is_err());
+        assert!(parse(&args(&["sweep", "--lever", "hegemon"])).is_err());
+    }
+
+    #[test]
+    fn parse_hunger_refuses_a_lever() {
+        assert!(parse(&args(&["hunger", "--lever", "hegemon=cromdar"])).is_err());
     }
 
     #[test]
