@@ -32,7 +32,7 @@ Status: draft. Items marked PROPOSED or OPEN need the owner's approval.
 ## Captain's control
 - A healthy crew left alone plays in a balanced way and copes with ordinary problems.
 - The captain gains an edge by optimising, e.g. prioritising offence.
-- Priorities are the control. No direct assignment of individuals for now.
+- Priorities are the main control. The captain can still order individual crew (DESIGN.md §3, §11); stances and priorities set what crew do when not ordered.
 - Some choices are always the captain's.
 - One stance control sets both power routing and crew priorities, with fine-tuning underneath.
 - PROPOSED stances: Balanced (default), Offence, Defence, Escape.
@@ -75,3 +75,5 @@ Within 5 seconds of seeing a scenario, the player can say:
 - When does a fire need the captain?
 - What standing orders can the captain set?
 - What counts as "materially worse" for a second pause?
+- Auto-pause basis: DESIGN.md §5e pauses by alert category; this doc pauses by whether a job will be covered in time. Decide while designing and playtesting.
+- How the deck plan sits among the game's views (DESIGN.md §15b zoom layers): decided with the views plan at the start of Stage 13b.

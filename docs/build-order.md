@@ -10,7 +10,7 @@ Phases at a glance:
 - **A. Stack (0-1):** Rust, Godot and the bridge work together, deterministically, on Windows and Linux.
 - **B. Risk toys (2-4):** ship sim, ship combat with LOD parity, boarding. Each is playable in a debug view.
 - **C. Galaxy sim (5-12):** generation, economy, a thin trader slice, factions, reputation and contracts, remaining factions, history.
-- **D. Player game (13-17):** full UI, combat and boarding in the galaxy, progression, platform polish.
+- **D. Player game (13-17):** ship incidents and crew autonomy (13a), full UI (13b), combat and boarding in the galaxy, progression, platform polish.
 
 ## A. Stack
 
@@ -108,8 +108,22 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 
 ## D. Player game
 
-### Stage 13: Player UI and the contract loop
-- Whiteboards first: galaxy map, contract board, deck plan, economy drill-down, belief/truth views, alerts.
+**UI from here on:** every player-facing screen follows `UI_DESIGN.md` and is designed with `/ui-screen` (decisions, wireframes, fixtures, then build, audio, verify, critique and playtest, with the user's approval between the design steps). The Stage 7 market and map and the 8c raid notice predate it and are redesigned in 13b.
+
+### Stage 13a: Incidents and crew autonomy (sim)
+The ship-sim groundwork the captain's UI needs (DESIGN.md §11 crew, Draft 57). No player UI beyond dev views.
+- **Comms:** an internal comms system. While it works, crew decide from the exact ship state; when it is down, from what each has seen. Crew decisions read a crew view built for them (§16 item 3); the combat bot's idle-crew logic moves onto it.
+- **Incidents:** a per-ship incident table with cause links (fire spreading, a fire reaching a system, a breach draining a neighbour); ship events carry the incident ID. Unrelated causes stay separate.
+- **Crew jobs:** crew pick up fires, breaches, repairs and empty posts by priority without orders; individual orders still override. Spare capacity per department is computed in the sim. NPC crews use the same rules.
+- **Escalation forecast:** time to an incident's next escalation, as an expected-value forecast that uses no RNG and changes no state, exposed in the snapshot.
+- **Stances:** data (`data/ship/stances.toml`) and a command that sets crew priorities and the combat energy split; bots use them too. Which stances exist stays PROPOSED (`UI_DESIGN.md`).
+- **Fidelity by state** (§16 item 1, PROPOSED; decided in this stage's plan): the abstract stepper while nothing is wrong, full fidelity during an incident, combat or boarding, with air and fire parity tests.
+- **Fixtures:** the `UI_DESIGN.md` test scenarios as repeatable states in `data/scenarios/`, each with a Rust scenario test and loadable from Godot for screenshots. The calm trading run needs travel (13b); the boarding threat can only show boarders detected until Stage 15.
+- Exit: the fixtures give the same incidents, capacity and forecasts every run; parity holds; golden hashes are updated deliberately and explained.
+
+### Stage 13b: Player UI and the contract loop
+- First, plan the game's views (DESIGN.md §15b zoom layers; whether the deck plan is the main view) and get it approved.
+- Then each screen through `/ui-screen`: galaxy map, contract board, deck plan, economy drill-down, belief/truth views, alerts.
 - Take a contract, plan, travel, deal with hazards on the ship sim, deliver; money and reputation change.
 - Exit: **you can play a full contract loop.**
 
