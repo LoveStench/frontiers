@@ -51,6 +51,8 @@ pub struct Records {
     allies: Vec<u8>,
     /// Factions its allies are at war with.
     allied_wars: Vec<u8>,
+    /// Worlds that seceded from it and are closed to its expansion.
+    closed: Vec<u16>,
 }
 
 impl Records {
@@ -63,6 +65,7 @@ impl Records {
         let systems = w.economy.world_systems();
         let allies = Faction::allies(factions, f);
         Self {
+            closed: factions[f].seceded.iter().map(|&(x, _)| x).collect(),
             allied_wars: allied_wars(w, &allies),
             realm: (held, upkeep),
             reach: faction::reach_table(&held_worlds, systems, w.economy.routes()),
@@ -121,6 +124,7 @@ impl Records {
             truces: &self.truces,
             invaded: &self.invaded,
             supply_reach: w.supply_reach,
+            closed: &self.closed,
             coalition: CoalitionView {
                 pledge: faction.coalition,
                 left: faction.coalition_left,

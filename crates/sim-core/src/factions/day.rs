@@ -21,8 +21,10 @@ pub struct Ground<'a> {
     pub tuning: &'a FactionTuning,
     /// Hours from its worlds a fleet can be supplied.
     pub supply_reach: u32,
-    /// Each faction's true hegemony score, % (internal strife, §8.1).
+    /// Each faction's true hegemony score, %, and the hegemon with the day
+    /// it became one (internal strife, §8.1).
     pub hegemony: &'a [u32],
+    pub hegemon: Option<(u8, u32)>,
     /// Which systems are chokepoints (public geography).
     pub chokepoints: &'a [bool],
 }
@@ -38,9 +40,9 @@ pub fn daily(
 ) {
     let (t, cores) = (g.tuning, g.cores);
     let today = economy.day;
-    collect(factions, economy, control, (t, g.hegemony));
+    collect(factions, economy, control, t);
     if today.is_multiple_of(7) {
-        weekly(factions, economy, (control, cores), t, today);
+        weekly(factions, economy, control, g, today);
     }
     let w = World {
         economy,
@@ -65,18 +67,11 @@ pub fn daily(
     update_control(factions, economy, control, t, events);
 }
 
-/// Levies in, upkeep out (a treasury never goes below zero); upkeep rises
-/// with internal strife above the hegemony threshold.
-fn collect(
-    factions: &mut [Faction],
-    economy: &Economy,
-    control: &[u8],
-    (t, scores): (&FactionTuning, &[u32]),
-) {
+/// Levies in, upkeep out (a treasury never goes below zero).
+fn collect(factions: &mut [Faction], economy: &Economy, control: &[u8], t: &FactionTuning) {
     for (f, faction) in factions.iter_mut().enumerate() {
         let me = u8::try_from(f).unwrap_or(u8::MAX);
-        let score = scores.get(f).copied().unwrap_or(0);
-        let (levy, upkeep) = accounts(economy, control, (me, faction.hub), (t, score));
+        let (levy, upkeep) = realm::day_accounts(economy, control, (me, faction.hub), t);
         let purse = faction.treasury + levy;
         faction.unpaid = purse < upkeep;
         faction.treasury = purse.saturating_sub(upkeep);
@@ -84,26 +79,19 @@ fn collect(
     }
 }
 
-/// A faction's levy and upkeep for a day, upkeep including internal
-/// strife at hegemony `score` (§8.1).
+/// A faction's levy and upkeep for a day.
 #[must_use]
 pub fn accounts(
     economy: &Economy,
     control: &[u8],
     (me, hub): (u8, u16),
-    (t, score): (&FactionTuning, u32),
+    t: &FactionTuning,
 ) -> (u64, u64) {
-    let (levy, upkeep) = realm::day_accounts(economy, control, (me, hub), t);
-    (levy, t.hegemony.strife_upkeep(upkeep, score))
+    realm::day_accounts(economy, control, (me, hub), t)
 }
 
-fn weekly(
-    factions: &mut [Faction],
-    economy: &mut Economy,
-    (control, cores): (&[u8], &[u8]),
-    t: &FactionTuning,
-    today: u32,
-) {
+fn weekly(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &Ground, today: u32) {
+    let (t, cores) = (g.tuning, g.cores);
     for (f, faction) in factions.iter().enumerate() {
         if faction.unpaid {
             let me = u8::try_from(f).unwrap_or(u8::MAX);
@@ -113,12 +101,46 @@ fn weekly(
     for (world, &ruler) in economy.worlds.iter_mut().zip(control) {
         realm::weekly_drift(&mut world.influence, ruler, t);
     }
+    strife(factions, economy, control, g, today);
     for faction in factions.iter_mut() {
         for g in &mut faction.grudges {
             *g = (*g - 1).max(0);
         }
     }
     politics::share_beliefs(factions, today);
+}
+
+/// Internal strife (§8.1 slow decay): it begins when a faction becomes
+/// the hegemon and lasts, through the end of its hegemony, until its score
+/// falls below `strife_until_pct`; meanwhile its far worlds lose influence.
+fn strife(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &Ground, today: u32) {
+    let h = &g.tuning.hegemony;
+    for (f, faction) in factions.iter_mut().enumerate() {
+        let me = u8::try_from(f).unwrap_or(u8::MAX);
+        let score = g.hegemony.get(f).copied().unwrap_or(0);
+        if let Some((_, since)) = g.hegemon.filter(|&(x, _)| x == me) {
+            faction.strife_since.get_or_insert(since);
+        }
+        if score < h.strife_until_pct {
+            faction.strife_since = None;
+        }
+        let Some(since) = faction.strife_since else {
+            continue;
+        };
+        let loss = h.strife(score, today.saturating_sub(since) / 365);
+        let gone = realm::strife(
+            economy,
+            (control, g.cores),
+            (me, faction.hub),
+            (loss, g.tuning),
+        );
+        faction.seceded.extend(gone.into_iter().map(|w| (w, today)));
+    }
+    for faction in factions.iter_mut() {
+        faction
+            .seceded
+            .retain(|&(_, day)| today.saturating_sub(day) < h.secession_days);
+    }
 }
 
 /// Leaders who have reached their day are succeeded.

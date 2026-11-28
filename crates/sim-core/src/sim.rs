@@ -348,6 +348,7 @@ impl Sim {
             tuning: &self.faction_tuning,
             supply_reach: self.military.tuning.supply_reach_hours,
             hegemony: &self.hegemony.scores,
+            hegemon: self.hegemony.hegemon,
             chokepoints: &chokepoints,
         };
         factions::daily(
@@ -422,19 +423,18 @@ impl Sim {
         &self.hegemony
     }
 
-    /// Faction `f`'s levy and upkeep (with internal strife) for a day.
+    /// Faction `f`'s levy and upkeep for a day.
     #[must_use]
     pub fn accounts(&self, f: usize) -> (u64, u64) {
         let Some(faction) = self.factions.get(f) else {
             return (0, 0);
         };
         let me = u8::try_from(f).unwrap_or(u8::MAX);
-        let score = self.hegemony.scores.get(f).copied().unwrap_or(0);
         crate::factions::accounts(
             &self.economy,
             &self.control,
             (me, faction.hub),
-            (&self.faction_tuning, score),
+            &self.faction_tuning,
         )
     }
 

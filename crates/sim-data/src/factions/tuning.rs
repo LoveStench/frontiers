@@ -59,19 +59,29 @@ pub struct HegemonyTuning {
     pub threshold_pct: u32,
     pub end_pct: u32,
     pub hold_days: u32,
-    /// Upkeep rises this % for every point of score above `threshold_pct`
-    /// (internal strife: dominance costs ever more to hold).
-    pub strife_pct_per_point: u32,
+    /// Internal strife (slow decay): each week, every world the hegemon
+    /// holds outside its home region and hub system loses
+    /// `strife_per_point` influence for each point of score above
+    /// `end_pct`, plus `strife_per_year` for each full year as hegemon.
+    pub strife_per_point: u32,
+    pub strife_per_year: u32,
+    /// Strife outlasts the hegemony: it ends only once the score falls
+    /// below this, so a fallen hegemon does not bounce straight back.
+    pub strife_until_pct: u32,
+    /// A world strife breaks away (its influence falls below `keep`)
+    /// secedes: the faction's influence there goes to 0 and it does not
+    /// expand into it again for this many days.
+    pub secession_days: u32,
 }
 
 impl HegemonyTuning {
-    /// A day's `upkeep` for a faction with hegemony score `score`: more for
-    /// every point above the threshold.
+    /// The influence each far world of the hegemon loses this week, at
+    /// hegemony `score` after `years` full years as the hegemon.
     #[must_use]
-    pub fn strife_upkeep(&self, upkeep: u64, score: u32) -> u64 {
-        let over = u64::from(score.saturating_sub(self.threshold_pct));
-        let pct = 100 + over * u64::from(self.strife_pct_per_point);
-        upkeep.saturating_mul(pct) / 100
+    pub fn strife(&self, score: u32, years: u32) -> u32 {
+        let over = score.saturating_sub(self.end_pct);
+        over.saturating_mul(self.strife_per_point)
+            .saturating_add(years.saturating_mul(self.strife_per_year))
     }
 
     /// The weights in measure order: people, strength, levy, chokepoints.
@@ -244,6 +254,9 @@ fn check_hegemony(file: &str, h: &HegemonyTuning, errors: &mut Errors) {
     if h.hold_days == 0 {
         errors.push(file, "hegemony.hold_days must be above 0");
     }
+    if h.strife_until_pct > h.end_pct {
+        errors.push(file, "hegemony needs strife_until_pct <= end_pct");
+    }
 }
 
 /// Influence thresholds fit inside `max`, and the gain percentages are %.
@@ -317,26 +330,35 @@ mod tests {
     }
 
     #[test]
-    fn strife_upkeep_is_plain_up_to_the_threshold() {
+    fn strife_at_end_pct_in_the_first_year_is_zero() {
         let h = real().hegemony;
-        assert_eq!(h.strife_upkeep(1000, 0), 1000);
-        assert_eq!(h.strife_upkeep(1000, h.threshold_pct), 1000);
+        assert_eq!(h.strife(h.end_pct, 0), 0);
+        assert_eq!(h.strife(0, 0), 0);
     }
 
     #[test]
-    fn strife_upkeep_rises_with_each_point_above() {
+    fn strife_rises_with_score_and_years() {
         let h = real().hegemony;
-        let per = u64::from(h.strife_pct_per_point);
         assert_eq!(
-            h.strife_upkeep(1000, h.threshold_pct + 10),
-            1000 + 10 * per * 10
+            h.strife(h.end_pct + 10, 7),
+            10 * h.strife_per_point + 7 * h.strife_per_year
         );
     }
 
     #[test]
-    fn strife_upkeep_does_not_overflow() {
+    fn tuning_strife_until_above_end_is_error() {
+        let text = TUNING.replace("strife_until_pct = 50", "strife_until_pct = 61");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("strife_until_pct"))
+        );
+    }
+
+    #[test]
+    fn strife_does_not_overflow() {
         let h = real().hegemony;
-        assert_eq!(h.strife_upkeep(u64::MAX, 100), u64::MAX / 100);
+        assert_eq!(h.strife(u32::MAX, u32::MAX), u32::MAX);
     }
 
     #[test]

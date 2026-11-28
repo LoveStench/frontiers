@@ -140,10 +140,25 @@ chokepoints = 15
 threshold_pct = 65
 end_pct = 60
 hold_days = 365
-# Internal strife (§8.1 slow decay): a faction's upkeep rises this % for
-# every point its score is above `threshold_pct` (at 80%, upkeep is 45%
-# higher), so dominance costs ever more to hold.
-strife_pct_per_point = 3
+# Internal strife (§8.1 slow decay): each week, every world the hegemon
+# holds outside its home region and hub system loses `strife_per_point`
+# influence for each point of score above `end_pct`, plus
+# `strife_per_year` for each full year it has been the hegemon. Worlds
+# settle back only 5 a week, so a dominant or long-lived hegemony sheds
+# its far worlds to independence until it falls below `end_pct`;
+# heartlands hold. (Strife as extra upkeep never bit: a hegemon's levy
+# was twice its upkeep and it banked the rest.)
+strife_per_point = 1
+strife_per_year = 1
+# Strife outlasts the hegemony: it ends only once the faction's score falls
+# below this (years keep counting), so a fallen hegemon declines for real
+# instead of dipping under `end_pct` and re-forming a year later.
+strife_until_pct = 50
+# A world strife breaks away (the hegemon's influence falls below `keep`)
+# secedes: that faction's influence there goes to 0 and it does not expand
+# into it again for this many days, so losses stick instead of being
+# retaken the next week.
+secession_days = 3650
 
 [coalitions]
 # Coalitions against a rising power (DESIGN.md §8.1). Each faction judges

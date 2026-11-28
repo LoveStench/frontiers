@@ -12,8 +12,9 @@ struct Fixture {
     cores: Vec<u8>,
     t: FactionTuning,
     wars: crate::war::Wars,
-    /// Each faction's true hegemony score.
+    /// Each faction's true hegemony score, and the hegemon.
     scores: Vec<u32>,
+    hegemon: Option<(u8, u32)>,
 }
 
 /// Seed 1 with homes claimed, on a day when no one decides and it is not
@@ -35,6 +36,7 @@ fn fixture() -> Fixture {
     let scores = vec![0; f.len()];
     Fixture {
         scores,
+        hegemon: None,
         e,
         f,
         control,
@@ -55,6 +57,7 @@ impl Fixture {
             tuning: &self.t,
             supply_reach: 72,
             hegemony: &scores,
+            hegemon: self.hegemon,
             chokepoints: &[],
         };
         daily(
@@ -139,21 +142,133 @@ fn daily_on_its_day_a_faction_acts_and_others_wait() {
     assert_eq!(x.f[2].rng, rngs[2]);
 }
 
+/// Fixture on a weekly day with faction 0 holding a world outside its
+/// home region (at 700); returns the fixture and that world.
+fn far_world_fixture() -> (Fixture, usize) {
+    let mut x = fixture();
+    x.e.day = 7;
+    let hub = x.f[0].hub;
+    let systems = x.e.world_systems().to_vec();
+    let w = (0..x.control.len())
+        .find(|&w| x.cores[w] == INDEPENDENT && systems[w] != hub)
+        .unwrap_or(0);
+    x.e.worlds[w].influence = vec![0; x.f.len()];
+    x.e.worlds[w].influence[0] = 700;
+    x.control[w] = 0;
+    (x, w)
+}
+
 #[test]
-fn daily_a_hegemon_pays_more_upkeep_for_strife() {
-    let mut plain = fixture();
-    let mut strong = fixture();
-    strong.scores[0] = strong.t.hegemony.threshold_pct + 20;
+fn daily_a_hegemon_far_worlds_wear_down_from_strife() {
+    let (mut plain, w) = far_world_fixture();
+    let (mut hegemon, _) = far_world_fixture();
+    let t = hegemon.t.hegemony;
+    hegemon.scores[0] = t.end_pct + 10;
+    hegemon.hegemon = Some((0, 7));
     plain.day();
-    strong.day();
-    assert!(
-        strong.f[0].treasury < plain.f[0].treasury,
-        "{} vs {}",
-        strong.f[0].treasury,
-        plain.f[0].treasury
-    );
+    hegemon.day();
+    let loss = t.strife(t.end_pct + 10, 0);
+    assert!(loss > 0);
     assert_eq!(
-        plain.f[1].treasury, strong.f[1].treasury,
-        "others unchanged"
+        u32::from(hegemon.e.worlds[w].influence[0]) + loss,
+        u32::from(plain.e.worlds[w].influence[0])
+    );
+}
+
+#[test]
+fn daily_strife_grows_with_years_as_hegemon() {
+    let (mut young, w) = far_world_fixture();
+    let (mut old, _) = far_world_fixture();
+    let end = young.t.hegemony.end_pct;
+    young.scores[0] = end;
+    old.scores[0] = end;
+    young.hegemon = Some((0, 0));
+    old.e.day = 7 * 53 * 10;
+    old.hegemon = Some((0, 0));
+    young.day();
+    old.day();
+    assert!(
+        old.e.worlds[w].influence[0] < young.e.worlds[w].influence[0],
+        "{} vs {}",
+        old.e.worlds[w].influence[0],
+        young.e.worlds[w].influence[0]
+    );
+}
+
+#[test]
+fn daily_strife_outlasts_the_hegemony_until_the_score_falls() {
+    // At `strife_until_pct` the score term is 0; two years in, the years
+    // term still bites.
+    let (mut x, w) = far_world_fixture();
+    let (mut plain, _) = far_world_fixture();
+    for y in [&mut x, &mut plain] {
+        y.e.day = 7 * 105;
+        y.scores[0] = y.t.hegemony.strife_until_pct;
+    }
+    x.f[0].strife_since = Some(0);
+    x.day();
+    plain.day();
+    assert!(
+        x.e.worlds[w].influence[0] < plain.e.worlds[w].influence[0],
+        "still in strife"
+    );
+    assert_eq!(x.f[0].strife_since, Some(0));
+}
+
+#[test]
+fn daily_strife_ends_below_strife_until_pct() {
+    let (mut x, w) = far_world_fixture();
+    x.f[0].strife_since = Some(0);
+    x.scores[0] = x.t.hegemony.strife_until_pct - 1;
+    let (mut plain, _) = far_world_fixture();
+    plain.scores[0] = x.scores[0];
+    x.day();
+    plain.day();
+    assert_eq!(x.f[0].strife_since, None);
+    assert_eq!(x.e.worlds[w].influence[0], plain.e.worlds[w].influence[0]);
+}
+
+#[test]
+fn daily_becoming_hegemon_starts_strife_from_that_day() {
+    let (mut x, _) = far_world_fixture();
+    x.scores[0] = x.t.hegemony.threshold_pct;
+    x.hegemon = Some((0, 5));
+    x.day();
+    assert_eq!(x.f[0].strife_since, Some(5));
+}
+
+#[test]
+fn daily_a_world_lost_to_strife_secedes_and_is_remembered() {
+    let (mut x, w) = far_world_fixture();
+    x.scores[0] = 100;
+    x.hegemon = Some((0, 7));
+    x.e.worlds[w].influence[0] = u16::try_from(x.t.influence.keep).unwrap_or(0);
+    x.day();
+    let world = u16::try_from(w).unwrap_or(0);
+    assert_eq!(x.f[0].seceded, vec![(world, 7)]);
+    assert_eq!(x.e.worlds[w].influence[0], 0);
+    assert_eq!(x.control[w], INDEPENDENT);
+}
+
+#[test]
+fn daily_a_secession_is_forgotten_after_secession_days() {
+    let (mut x, _) = far_world_fixture();
+    let days = x.t.hegemony.secession_days;
+    x.e.day = 7 * (days / 7 + 2);
+    x.f[0].seceded = vec![(5, 0), (6, x.e.day - 7)];
+    x.day();
+    assert_eq!(x.f[0].seceded, vec![(6, x.e.day - 7)]);
+}
+
+#[test]
+fn daily_without_a_hegemon_there_is_no_strife() {
+    let (mut plain, w) = far_world_fixture();
+    let (mut scored, _) = far_world_fixture();
+    scored.scores[0] = 100;
+    plain.day();
+    scored.day();
+    assert_eq!(
+        plain.e.worlds[w].influence[0],
+        scored.e.worlds[w].influence[0]
     );
 }

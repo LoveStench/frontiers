@@ -153,6 +153,33 @@ pub fn unrest(
     }
 }
 
+/// Internal strife in the hegemon (§8.1 slow decay): every world faction
+/// `f` holds outside its hub system and its home region (`cores`) loses
+/// `loss` influence. A world that falls below `keep` secedes: `f`'s
+/// influence there goes to 0. Returns the worlds that seceded. Heartlands
+/// hold.
+pub fn strife(
+    economy: &mut Economy,
+    (control, cores): (&[u8], &[u8]),
+    (f, hub): (u8, u16),
+    (loss, t): (u32, &FactionTuning),
+) -> Vec<u16> {
+    let fall = u16::try_from(loss).unwrap_or(u16::MAX);
+    let far: Vec<usize> = (0..control.len())
+        .filter(|&w| control[w] == f && cores[w] != f && economy.world_systems()[w] != hub)
+        .collect();
+    let mut seceded = Vec::new();
+    for w in far {
+        let inf = &mut economy.worlds[w].influence[usize::from(f)];
+        *inf = inf.saturating_sub(fall);
+        if u32::from(*inf) < t.influence.keep {
+            *inf = 0;
+            seceded.extend(u16::try_from(w).ok());
+        }
+    }
+    seceded
+}
+
 /// A day's levy from the worlds faction `f` (hub in `hub`) holds, and the
 /// day's upkeep.
 #[must_use]
@@ -280,6 +307,87 @@ mod tests {
         assert_eq!(e.worlds[far].influence[0], 700 - fall);
         assert_eq!(e.worlds[mid].influence[0], 700);
         assert_eq!(e.worlds[0].influence[0], 700);
+    }
+
+    /// Seed 1 with faction 0 holding world 0 (its hub), a far world and a
+    /// home-region world at 700: `(economy, control, cores, far, home)`.
+    fn strife_fixture() -> (Economy, Vec<u8>, Vec<u8>, usize, usize) {
+        let t = tuning();
+        let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+        let g = crate::galaxy::Galaxy::generate(&crate::GenConfig::with_seed(1), &c);
+        let mut e = Economy::new(&g, &c, 1);
+        for w in &mut e.worlds {
+            w.influence = vec![0];
+        }
+        let sys = e.world_systems().to_vec();
+        let mut outside = (1..sys.len()).filter(|&w| sys[w] != sys[0]);
+        let far = outside.next().unwrap_or(1);
+        let home = outside.next().unwrap_or(2);
+        for w in [0, far, home] {
+            e.worlds[w].influence = vec![700];
+        }
+        let control = e
+            .worlds
+            .iter()
+            .map(|w| controller(&w.influence, &t))
+            .collect();
+        let mut cores = vec![INDEPENDENT; sys.len()];
+        cores[home] = 0;
+        (e, control, cores, far, home)
+    }
+
+    #[test]
+    fn strife_wears_down_every_far_world_but_not_heartlands() {
+        let (mut e, control, cores, far, home) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let gone = strife(&mut e, (&control, &cores), (0, hub), (40, &tuning()));
+        assert!(gone.is_empty());
+        assert_eq!(e.worlds[far].influence[0], 660);
+        assert_eq!(e.worlds[home].influence[0], 700, "home region holds");
+        assert_eq!(e.worlds[0].influence[0], 700, "hub system holds");
+    }
+
+    #[test]
+    fn strife_zero_changes_nothing() {
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        strife(&mut e, (&control, &cores), (0, hub), (0, &tuning()));
+        assert_eq!(e.worlds[far].influence[0], 700);
+    }
+
+    #[test]
+    fn strife_beyond_a_world_influence_stops_at_zero() {
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        strife(&mut e, (&control, &cores), (0, hub), (u32::MAX, &tuning()));
+        assert_eq!(e.worlds[far].influence[0], 0);
+    }
+
+    #[test]
+    fn strife_below_keep_secedes_to_zero() {
+        let t = tuning();
+        let (mut e, control, cores, far, home) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let loss = 700 - t.influence.keep + 1;
+        let gone = strife(&mut e, (&control, &cores), (0, hub), (loss, &t));
+        assert_eq!(gone, vec![u16::try_from(far).unwrap_or(0)]);
+        assert_eq!(e.worlds[far].influence[0], 0);
+        assert_eq!(e.worlds[home].influence[0], 700);
+    }
+
+    #[test]
+    fn strife_down_to_exactly_keep_does_not_secede() {
+        let t = tuning();
+        let (mut e, control, cores, far, _) = strife_fixture();
+        let hub = e.world_systems()[0];
+        let gone = strife(
+            &mut e,
+            (&control, &cores),
+            (0, hub),
+            (700 - t.influence.keep, &t),
+        );
+        assert!(gone.is_empty());
+        assert_eq!(u32::from(e.worlds[far].influence[0]), t.influence.keep);
     }
 
     #[test]

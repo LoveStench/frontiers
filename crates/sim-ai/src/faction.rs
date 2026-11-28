@@ -89,6 +89,9 @@ pub struct Outlook<'a> {
     pub invaded: &'a [(u16, u32)],
     /// Hours from its worlds a fleet can still be supplied.
     pub supply_reach: u32,
+    /// Worlds that seceded from it in strife (its own records); it does
+    /// not expand into them (§8.1).
+    pub closed: &'a [u16],
     /// Its coalition, if any (§8.1).
     pub coalition: CoalitionView<'a>,
 }
@@ -190,6 +193,9 @@ fn expand_option(
     blocked: &mut Vec<(u8, i64)>,
 ) -> Option<Scored> {
     let world = u16::try_from(w).ok()?;
+    if o.closed.contains(&world) {
+        return None;
+    }
     let hours = reach(o, w)?;
     let cost = o.tuning.expand.cost + u64::from(hours) * o.tuning.expand.cost_per_hour;
     // Worth taking only if its levy (as well supplied as it was seen)

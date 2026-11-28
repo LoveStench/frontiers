@@ -65,6 +65,7 @@ pub(crate) struct Fixture {
     pub(crate) coalition: crate::coalition::CoalitionView<'static>,
     pub(crate) strength: u32,
     pub(crate) truces: Vec<u8>,
+    pub(crate) closed: Vec<u16>,
 }
 
 impl Fixture {
@@ -94,6 +95,7 @@ impl Fixture {
             coalition: crate::coalition::CoalitionView::default(),
             strength: 0,
             truces: Vec::new(),
+            closed: Vec::new(),
         }
     }
 
@@ -124,6 +126,7 @@ impl Fixture {
             truces: &self.truces,
             invaded: &[],
             supply_reach: 72,
+            closed: &self.closed,
             coalition: self.coalition,
         }
     }
@@ -140,6 +143,13 @@ fn decide_expands_into_a_known_world_within_reach() {
             .decide()
             .contains(&Action::Expand { world: 1 })
     );
+}
+
+#[test]
+fn decide_never_expands_into_a_world_that_seceded() {
+    let mut f = Fixture::new();
+    f.closed = vec![1];
+    assert!(!f.decide().contains(&Action::Expand { world: 1 }));
 }
 
 #[test]

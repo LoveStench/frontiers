@@ -69,6 +69,12 @@ pub struct Faction {
     pub coalition: Option<(u8, u32)>,
     /// The power of the last coalition it left, and the day it left.
     pub coalition_left: Option<(u8, u32)>,
+    /// The day its internal strife began (when it became the hegemon); it
+    /// lasts until its score falls below `strife_until_pct` (§8.1).
+    pub strife_since: Option<u32>,
+    /// Worlds that seceded from it in strife, with the day; it does not
+    /// expand into them for `secession_days`.
+    pub seceded: Vec<(u16, u32)>,
     pub rng: RngStream,
 }
 
@@ -137,6 +143,8 @@ fn new_faction(
         reserve: 0,
         coalition: None,
         coalition_left: None,
+        strife_since: None,
+        seceded: Vec::new(),
         rng,
     }
 }
@@ -224,6 +232,10 @@ impl Faction {
             .coalition_left
             .map_or((u64::MAX, 0), |(a, d)| (u64::from(a), d));
         h.write_u64(left << 32 | u64::from(day));
+        h.write_u64(self.strife_since.map_or(u64::MAX, u64::from));
+        for &(w, day) in &self.seceded {
+            h.write_u64(u64::from(w) << 32 | u64::from(day));
+        }
         self.rng.hash_into(h);
     }
 
