@@ -2,7 +2,6 @@
 
 ## Targets
 - Reference PC: RTX 3060 class, 6-8 core CPU, 16 GB RAM. 1440p60; 4K60 via render scaling.
-- Steam Deck: 800p at 30fps on low tiers.
 - Generation-time budget (provisional, DESIGN.md §16): new galaxy with 100 years of pre-history in ≤60 s on the reference CPU (stretch 30 s); 100-seed × 100-year sweep in ≤12 min on the dev PC (raised from 10 in Stage 6b). Measured in build-order Stage 6.
 
 ## Throttled profile
@@ -10,8 +9,8 @@ The dev PC (Ryzen 7 5800X3D, 8 cores / 16 threads) is faster than the reference,
 - **Cores:** `tools/throttle.ps1` runs a program pinned from launch to **6 physical cores** (one logical CPU per core, no SMT siblings), the low end of the reference CPU. Works for the headless runner and for Godot (`.\tools\throttle.ps1 $env:GODOT_BIN --path godot`).
 - **Per-core speed:** affinity cannot slow a core. Until we measure on reference-class hardware, assume the dev PC is **~1.3× faster per core** (provisional), so throttled results must beat a budget by 1.3× to count as passing on the reference CPU.
 - **Sim budget:** the generation budget (100 years in 60 s) means the strategic sim must run **≥14,600 game hours per real second** at full galaxy scale. `headless-runner bench` prints `PERF` lines against that number.
-- **Ship-sim budget:** **≤50 µs per ship tick** (one 20 Hz step) for a Skiff, so a fight with several ships plus the rest of the sim fits inside a Steam Deck frame. `headless-runner bench-ship` prints `PERF` lines against it. Larger classes get their own numbers when they exist.
-- **Frame budgets:** 16.6 ms at 60fps on the reference PC; 33.3 ms at 30fps on the Steam Deck. Probes (`godot/tests/perf/`) measure **wall-clock frame time with vsync and the FPS cap off**, and judge the 95th percentile. Do not use `Performance.TIME_PROCESS` inside gdUnit4's scene runner: it includes the test runner's own work (a paused, empty scene read 75 ms).
+- **Ship-sim budget:** **≤50 µs per ship tick** (one 20 Hz step) for a Skiff, so a fight with several ships plus the rest of the sim fits comfortably inside a reference-PC frame. `headless-runner bench-ship` prints `PERF` lines against it. Larger classes get their own numbers when they exist.
+- **Frame budgets:** 16.6 ms at 60fps on the reference PC. Probes (`godot/tests/perf/`) measure **wall-clock frame time with vsync and the FPS cap off**, and judge the 95th percentile. Do not use `Performance.TIME_PROCESS` inside gdUnit4's scene runner: it includes the test runner's own work (a paused, empty scene read 75 ms).
 - `$env:THROTTLE_CORES` changes the core count; every argument after the program is passed through untouched.
 
 ## Budgets and probe results
