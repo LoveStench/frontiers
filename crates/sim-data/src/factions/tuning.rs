@@ -20,6 +20,31 @@ pub struct FactionTuning {
     pub leaders: LeaderTuning,
     pub desperation: DesperationTuning,
     pub war: WarTuning,
+    pub hegemony: HegemonyTuning,
+}
+
+/// The hegemony score and who counts as the hegemon (DESIGN.md §8.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct HegemonyTuning {
+    /// Weights of each measure in the score.
+    pub people: u32,
+    pub strength: u32,
+    pub levy: u32,
+    pub chokepoints: u32,
+    /// A faction becomes the hegemon after `hold_days` in a row at
+    /// `threshold_pct` or more, and stays one until below `end_pct`.
+    pub threshold_pct: u32,
+    pub end_pct: u32,
+    pub hold_days: u32,
+}
+
+impl HegemonyTuning {
+    /// The weights in measure order: people, strength, levy, chokepoints.
+    #[must_use]
+    pub fn weights(&self) -> [u32; 4] {
+        [self.people, self.strength, self.levy, self.chokepoints]
+    }
 }
 
 /// When factions go to war and make peace, and what holding orbit does.
@@ -164,6 +189,20 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
     if t.desperation.reckless > 100 {
         errors.push(file, "desperation.reckless runs 0-100");
     }
+    check_hegemony(file, &t.hegemony, errors);
+}
+
+/// The weights add up to something and the thresholds are ordered %.
+fn check_hegemony(file: &str, h: &HegemonyTuning, errors: &mut Errors) {
+    if h.weights().iter().all(|&w| w == 0) {
+        errors.push(file, "hegemony weights must not all be 0");
+    }
+    if h.end_pct > h.threshold_pct || h.threshold_pct > 100 {
+        errors.push(file, "hegemony needs end_pct <= threshold_pct <= 100");
+    }
+    if h.hold_days == 0 {
+        errors.push(file, "hegemony.hold_days must be above 0");
+    }
 }
 
 /// Influence thresholds fit inside `max`, and the gain percentages are %.
@@ -234,6 +273,28 @@ mod tests {
         let t = parse_tuning(FACTION_TUNING_FILE, TUNING, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(t.map(|t| t.decide_every_days), Some(7));
+    }
+
+    #[test]
+    fn tuning_hegemony_with_all_weights_zero_is_error() {
+        let text = TUNING
+            .replace("people = 30", "people = 0")
+            .replace("strength = 30", "strength = 0")
+            .replace("levy = 25", "levy = 0")
+            .replace("chokepoints = 15", "chokepoints = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("weights")));
+    }
+
+    #[test]
+    fn tuning_hegemony_end_above_threshold_is_error() {
+        let text = TUNING.replace("end_pct = 60", "end_pct = 70");
+        assert!(messages(&text).iter().any(|m| m.contains("end_pct")));
+    }
+
+    #[test]
+    fn tuning_hegemony_zero_hold_days_is_error() {
+        let text = TUNING.replace("hold_days = 365", "hold_days = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("hold_days")));
     }
 
     #[test]

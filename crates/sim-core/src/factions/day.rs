@@ -36,7 +36,7 @@ pub fn daily(
     let today = economy.day;
     collect(factions, economy, control, t);
     if today.is_multiple_of(7) {
-        weekly(factions, economy, control, t, today);
+        weekly(factions, economy, (control, cores), t, today);
     }
     let w = World {
         economy,
@@ -72,14 +72,14 @@ fn collect(factions: &mut [Faction], economy: &Economy, control: &[u8], t: &Fact
 fn weekly(
     factions: &mut [Faction],
     economy: &mut Economy,
-    control: &[u8],
+    (control, cores): (&[u8], &[u8]),
     t: &FactionTuning,
     today: u32,
 ) {
     for (f, faction) in factions.iter().enumerate() {
         if faction.unpaid {
             let me = u8::try_from(f).unwrap_or(u8::MAX);
-            realm::unrest(economy, control, (me, faction.hub), t);
+            realm::unrest(economy, (control, cores), (me, faction.hub), t);
         }
     }
     for (world, &ruler) in economy.worlds.iter_mut().zip(control) {

@@ -77,11 +77,13 @@ static func summary(faction: Dictionary, names: Array[String]) -> String:
 	return "\n".join(
 		[
 			(
-				"%s: holds %d worlds (peak %d); %s; led by %s"
+				"%s: holds %d worlds (peak %d); hegemony %d%%%s; %s; led by %s"
 				% [
 					faction.get("name", "?"),
 					faction.get("held", 0),
 					faction.get("peak", 0),
+					faction.get("hegemony", 0),
+					" (the hegemon)" if faction.get("hegemon", false) else "",
 					TradeFormat.credits(faction.get("treasury", 0)),
 					faction.get("leader", "?"),
 				]
@@ -242,7 +244,7 @@ static func chronicle_line(entry: Dictionary, galaxy: Dictionary, names: Array[S
 	return day + military_line(entry, galaxy, a, b)
 
 
-## War and pirate headlines (no day), else the kind itself.
+## War, pirate and hegemony headlines (no day), else the kind itself.
 static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: String) -> String:
 	match entry["kind"]:
 		"war_declared":
@@ -265,4 +267,11 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			return "Pirate cell %d makes its haven at %s." % [entry.get("a", 0), haven]
 		"pirate_cell_gone":
 			return "Pirate cell %d loses its last ship." % entry.get("a", 0)
+		"hegemony_began":
+			return "%s becomes the galaxy's hegemon, with %d%% of its power." % [
+				a,
+				entry.get("b", 0),
+			]
+		"hegemony_ended":
+			return "%s's hegemony ends after %d days." % [a, entry.get("days", 0)]
 	return str(entry["kind"])

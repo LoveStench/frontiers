@@ -43,6 +43,9 @@ pub struct FactionView {
     /// Worlds held now, and the most ever held.
     pub held: u32,
     pub peak: u32,
+    /// Its true hegemony score, %, and whether it is the hegemon (§8.1).
+    pub hegemony: u32,
+    pub hegemon: bool,
     /// "Ines Varga, Cautious diplomat".
     pub leader: String,
     /// `(partner, until day)`.
@@ -63,7 +66,9 @@ pub struct FactionView {
 /// `note` the new leader), `war_declared` (`a` by, `b` on), `peace_made`
 /// (`a`, `b`; `days` the war's length), `battle_fought` (`a`, `b` the
 /// sides, `system`, `lost` each side's ships lost), `pirate_cell_formed`
-/// (`a` the cell, `world` its haven) or `pirate_cell_gone` (`a` the cell).
+/// (`a` the cell, `world` its haven), `pirate_cell_gone` (`a` the cell),
+/// `hegemony_began` (`a` the faction, `b` its score, %) or `hegemony_ended`
+/// (`a` the faction; `days` its length).
 /// Factions are indices, -1 for independence; `world` and `system` are -1
 /// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,6 +127,11 @@ fn faction_view(sim: &Sim, i: usize, f: &Faction) -> FactionView {
         treasury: f.treasury,
         held: u32::try_from(held).unwrap_or(u32::MAX),
         peak: f.peak_worlds,
+        hegemony: sim.hegemony().scores.get(i).copied().unwrap_or(0),
+        hegemon: sim
+            .hegemony()
+            .hegemon
+            .is_some_and(|(h, _)| usize::from(h) == i),
         leader: leader_text(f, f.leader.archetype, f.leader.name),
         pacts: f.pacts.iter().map(|p| (p.with, p.until_day)).collect(),
         influence: sim

@@ -38,8 +38,9 @@ levy = 40
 upkeep = 10
 upkeep_per_hour = 1
 # While a faction cannot pay its upkeep, the held world that costs it most
-# for what it pays (never one in its hub system) loses this much influence
-# a week (unrest), so an overstretched realm sheds worlds back to
+# for what it pays (never one in its hub system or its home region:
+# heartlands hold) loses this much influence a week (unrest), so an
+# overstretched realm sheds its conquests and expansions back to
 # independence one at a time.
 unrest_per_week = 100
 
@@ -118,3 +119,24 @@ truce_days = 1095
 occupy_gain = 40
 occupy_core_pct = 10
 occupy_munitions = 5
+
+[hegemony]
+# The hegemony score (DESIGN.md §8.1): each faction's weighted share of
+# the whole galaxy's people on held worlds, fleet strength, daily levy and
+# chokepoint systems held, as %. Independent worlds count in the totals
+# (their people, the levy they would pay, chokepoints no one holds), so a
+# faction's share is of the galaxy, not just of the factions. Each
+# faction judges the others' scores from its beliefs; the true score goes
+# to the chronicle and the sweep. Currency strength joins with currencies.
+people = 30
+strength = 30
+levy = 25
+chokepoints = 15
+# A faction becomes the hegemon after `hold_days` in a row at
+# `threshold_pct` or more of the score, and stays one until its score falls
+# below `end_pct` (so it does not flip on small changes). At 50% the
+# largest faction was the hegemon on most seeds (Stage 8d sweep: the median
+# seed's top score is 57%), so the line is set for real dominance.
+threshold_pct = 65
+end_pct = 60
+hold_days = 365

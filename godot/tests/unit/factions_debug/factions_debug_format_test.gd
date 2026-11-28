@@ -14,6 +14,8 @@ func _faction() -> Dictionary:
 		"heard": [{ }],
 		"held": 2,
 		"peak": 3,
+		"hegemony": 57,
+		"hegemon": false,
 		"treasury": 12500,
 		"leader": "Ines Varga, Cautious diplomat",
 		"pacts": [{ "with": 1, "until_day": 3650 }],
@@ -57,10 +59,30 @@ func test_side_name_minus_one_is_independence() -> void:
 
 func test_summary_shows_holdings_pacts_and_knowledge() -> void:
 	assert_str(FactionsDebugFormat.summary(_faction(), NAMES)).is_equal(
-		"Federation of Sol: holds 2 worlds (peak 3); 12,500 cr; "
+		"Federation of Sol: holds 2 worlds (peak 3); hegemony 57%; 12,500 cr; "
 		+ "led by Ines Varga, Cautious diplomat\n"
 		+ "Pacts: Merchants of the Glacier (to year 10)\n"
 		+ "Knows 2 of 3 worlds; 1 news items heard",
+	)
+
+
+func test_summary_marks_the_hegemon() -> void:
+	var f: Dictionary = _faction()
+	f["hegemon"] = true
+	assert_str(FactionsDebugFormat.summary(f, NAMES)).contains("hegemony 57% (the hegemon);")
+
+
+func test_chronicle_lines_for_hegemony() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	var began: Dictionary = _event("hegemony_began", 1, 70)
+	var ended: Dictionary = _event("hegemony_ended", 1, -1)
+	ended["days"] = 400
+	assert_str(FactionsDebugFormat.chronicle_line(began, g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier becomes the galaxy's hegemon, "
+		+ "with 70% of its power."
+	)
+	assert_str(FactionsDebugFormat.chronicle_line(ended, g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier's hegemony ends after 400 days."
 	)
 
 

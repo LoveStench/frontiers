@@ -13,6 +13,7 @@ mod hunger;
 mod lint;
 mod sweep;
 mod sweep_factions;
+mod sweep_hegemony;
 
 use std::process::ExitCode;
 

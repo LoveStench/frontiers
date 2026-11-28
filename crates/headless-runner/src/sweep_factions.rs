@@ -18,6 +18,10 @@ pub const LARGEST_MAX_PCT: u64 = 60;
 pub const INDEPENDENT_MIN_PCT: u64 = 5;
 /// At least this many pacts are signed in the run.
 pub const PACTS_MIN: u64 = 1;
+/// Pirates must not die out: at the end, a cell was alive within this many
+/// days (new cells form every three years, so a run can end between one
+/// dying and the next forming).
+pub const PIRATE_GAP_MAX_DAYS: u32 = 3 * 365;
 
 /// Goods whose prices show war demand (what shipyards and fleets buy).
 pub const WAR_GOODS: [&str; 3] = ["alloys", "ship_components", "munitions"];
@@ -74,6 +78,8 @@ pub struct FactionRow {
     pub raid_rate_x10: u64,
     /// Pirate cells and ships at the end.
     pub pirate_cells: u64,
+    /// Days at the end since a pirate cell was last alive (0 if one is).
+    pub pirate_gap_days: u32,
     pub pirate_ships: u64,
 }
 
@@ -85,6 +91,9 @@ pub struct WarWatch {
     days: [u64; 2],
     price_sum: [u64; 2],
     longest: u32,
+    /// The last day a pirate cell was alive, and the latest day seen.
+    pirates_seen: u32,
+    today: u32,
 }
 
 impl WarWatch {
@@ -105,6 +114,10 @@ impl WarWatch {
     pub fn daily(&mut self, sim: &Sim) {
         let e = sim.economy();
         let today = e.day;
+        self.today = today;
+        if !sim.pirates().cells.is_empty() {
+            self.pirates_seen = today;
+        }
         let at_war = usize::from(!sim.wars().wars.is_empty());
         for w in &sim.wars().wars {
             self.longest = self.longest.max(today.saturating_sub(w.since));
@@ -165,12 +178,13 @@ impl FactionRow {
             raids: count(sim, RAIDED),
             raid_rate_x10: raid_rate_x10(sim),
             pirate_cells: sim.pirates().cells.len() as u64,
+            pirate_gap_days: watch.today.saturating_sub(watch.pirates_seen),
             pirate_ships: u64::from(sim.pirates().ships()),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to pirate_ships).
+    /// order of its header (largest_faction_pct to pirate_gap_days).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -191,6 +205,7 @@ impl FactionRow {
             self.raid_rate_x10,
             self.pirate_cells,
             self.pirate_ships,
+            u64::from(self.pirate_gap_days),
         ]
         .iter()
         .map(u64::to_string)
@@ -217,8 +232,11 @@ impl FactionRow {
         if self.signed < PACTS_MIN {
             out.push("no pacts signed".to_owned());
         }
-        if self.pirate_cells == 0 {
-            out.push("pirates died out".to_owned());
+        if self.pirate_gap_days > PIRATE_GAP_MAX_DAYS {
+            out.push(format!(
+                "pirates died out ({} days without a cell; most {PIRATE_GAP_MAX_DAYS})",
+                self.pirate_gap_days
+            ));
         }
         if self.raid_rate_x10 > RAIDS_MAX_X10 {
             out.push(format!(
@@ -286,11 +304,31 @@ mod tests {
             largest_pct: LARGEST_MAX_PCT + 1,
             independent_pct: INDEPENDENT_MIN_PCT - 1,
             signed: 0,
-            pirate_cells: 0,
+            pirate_gap_days: PIRATE_GAP_MAX_DAYS + 1,
             raid_rate_x10: RAIDS_MAX_X10 + 1,
             ..row()
         };
         assert_eq!(r.failures().len(), 5);
+    }
+
+    #[test]
+    fn failures_no_cells_at_the_end_but_one_recently_passes() {
+        let r = FactionRow {
+            pirate_cells: 0,
+            pirate_gap_days: PIRATE_GAP_MAX_DAYS,
+            ..row()
+        };
+        assert!(r.failures().is_empty(), "{:?}", r.failures());
+    }
+
+    #[test]
+    fn failures_pirates_gone_too_long_fails() {
+        let r = FactionRow {
+            pirate_cells: 0,
+            pirate_gap_days: PIRATE_GAP_MAX_DAYS + 1,
+            ..row()
+        };
+        assert_eq!(r.failures().len(), 1);
     }
 
     #[test]

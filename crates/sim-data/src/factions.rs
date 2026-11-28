@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Errors;
 
-pub use tuning::{FACTION_TUNING_FILE, FactionTuning, WarTuning, parse_tuning};
+pub use tuning::{FACTION_TUNING_FILE, FactionTuning, HegemonyTuning, WarTuning, parse_tuning};
 
 mod tuning;
 

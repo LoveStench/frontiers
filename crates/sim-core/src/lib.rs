@@ -15,6 +15,7 @@ pub mod factions_view;
 pub mod famine;
 pub mod fleets;
 pub mod galaxy;
+pub mod hegemony;
 pub mod history;
 pub mod host;
 pub mod pirates;

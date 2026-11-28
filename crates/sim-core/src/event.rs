@@ -261,6 +261,17 @@ pub enum EventKind {
     PirateCellGone {
         cell: u16,
     },
+    /// Faction `faction` became the hegemon with a true score of `score` %
+    /// (DESIGN.md §8.1).
+    HegemonyBegan {
+        faction: u8,
+        score: u8,
+    },
+    /// Faction `faction`'s hegemony ended after `days`.
+    HegemonyEnded {
+        faction: u8,
+        days: u32,
+    },
 }
 
 impl EventKind {
@@ -411,7 +422,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 55..=57: pirate events.
+    /// Codes 55..=57: pirate events; 58..=59: hegemony.
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -427,6 +438,8 @@ impl EventKind {
                 value,
             ),
             E::PirateCellGone { cell } => (57, cell.into(), 0),
+            E::HegemonyBegan { faction, score } => (58, faction.into(), score.into()),
+            E::HegemonyEnded { faction, days } => (59, faction.into(), days.into()),
             _ => return None,
         })
     }

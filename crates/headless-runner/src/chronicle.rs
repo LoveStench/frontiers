@@ -165,6 +165,11 @@ fn kind_name(code: u64) -> String {
         52 => "wars declared".into(),
         53 => "peaces made".into(),
         54 => "battles".into(),
+        55 => "pirate cells formed".into(),
+        56 => "traders raided".into(),
+        57 => "pirate cells gone".into(),
+        58 => "hegemonies began".into(),
+        59 => "hegemonies ended".into(),
         other => format!("event {other}"),
     }
 }
@@ -180,32 +185,45 @@ Factions now"
         .iter()
         .filter(|&&c| c == sim_core::factions::INDEPENDENT)
         .count();
-    for (i, f) in sim.factions().iter().enumerate() {
-        let held = control.iter().filter(|&&c| usize::from(c) == i).count();
-        let pacts: Vec<&str> = f
-            .pacts
-            .iter()
-            .filter_map(|p| {
-                sim.factions()
-                    .get(usize::from(p.with))
-                    .map(|x| x.name.as_str())
-            })
-            .collect();
-        println!(
-            "  {}: {held} worlds (peak {}), {} credits, led by {}; pacts with {}",
-            f.name,
-            f.peak_worlds,
-            f.treasury,
-            f.leader.name(&f.leader_defs),
-            if pacts.is_empty() {
-                "no one".to_owned()
-            } else {
-                pacts.join(", ")
-            }
-        );
+    for i in 0..sim.factions().len() {
+        println!("{}", faction_line(sim, i));
         print_fleets(sim, u8::try_from(i).unwrap_or(u8::MAX));
     }
     println!("  independent: {independent} of {} worlds", control.len());
+}
+
+/// One faction's worlds, hegemony, treasury, leader and pacts.
+fn faction_line(sim: &Sim, i: usize) -> String {
+    let control = sim.control();
+    let f = &sim.factions()[i];
+    let held = control.iter().filter(|&&c| usize::from(c) == i).count();
+    let pacts: Vec<&str> = f
+        .pacts
+        .iter()
+        .filter_map(|p| {
+            sim.factions()
+                .get(usize::from(p.with))
+                .map(|x| x.name.as_str())
+        })
+        .collect();
+    let score = sim.hegemony().scores.get(i).copied().unwrap_or(0);
+    let hegemon = if sim.hegemony().hegemon.map(|(h, _)| usize::from(h)) == Some(i) {
+        " (the hegemon)"
+    } else {
+        ""
+    };
+    format!(
+        "  {}: {held} worlds (peak {}), hegemony {score}%{hegemon}, {} credits, led by {}; pacts with {}",
+        f.name,
+        f.peak_worlds,
+        f.treasury,
+        f.leader.name(&f.leader_defs),
+        if pacts.is_empty() {
+            "no one".to_owned()
+        } else {
+            pacts.join(", ")
+        }
+    )
 }
 
 /// Headlines about wars, in words.
@@ -256,6 +274,27 @@ fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
             )
         }
         EventKind::PirateCellGone { cell } => format!("Pirate cell {cell} loses its last ship."),
+        _ => return hegemony_headline(kind, sim),
+    })
+}
+
+/// Headlines about hegemony beginning and ending.
+fn hegemony_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "?".to_owned(), |x| x.name.clone())
+    };
+    Some(match *kind {
+        EventKind::HegemonyBegan { faction, score } => format!(
+            "{} becomes the galaxy's hegemon, with {score}% of its power.",
+            name(faction)
+        ),
+        EventKind::HegemonyEnded { faction, days } => format!(
+            "{}'s hegemony ends after {:.1} years.",
+            name(faction),
+            f64::from(days) / 365.0
+        ),
         _ => return None,
     })
 }

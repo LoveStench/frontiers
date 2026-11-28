@@ -24,6 +24,7 @@ use crate::famine::FamineWatch;
 use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
+use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
 use crate::pirates::Pirates;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
@@ -52,6 +53,8 @@ pub struct Sim {
     wars: Wars,
     /// Pirate cells and their havens.
     pirates: Pirates,
+    /// True hegemony scores and the hegemon (§8.1).
+    hegemony: HegemonyWatch,
     log: EventLog,
     history: History,
     famines: FamineWatch,
@@ -70,7 +73,10 @@ impl Sim {
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
         let cores = factions::cores(&galaxy, &factions);
+        let factions_len = factions.len();
         let pirates = Pirates::new(content, config.seed, economy.bases());
+        let hegemony =
+            HegemonyWatch::at_start((&galaxy, &economy), &control, factions_len, content);
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -91,6 +97,7 @@ impl Sim {
             military: Military::new(content, config.seed),
             wars: Wars::default(),
             pirates,
+            hegemony,
             log,
             history: History::default(),
             famines: FamineWatch::new(
@@ -304,6 +311,7 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.hegemony_day();
             self.military_day();
             self.pirate_day();
             self.compact_history();
@@ -346,6 +354,26 @@ impl Sim {
             &mut events,
         );
         self.log_all(events);
+    }
+
+    /// Today's true hegemony scores; the hegemon beginning or ending.
+    fn hegemony_day(&mut self) {
+        let strengths = self.strengths();
+        let all = hegemony::measures(
+            (&self.galaxy, &self.economy),
+            &self.control,
+            &strengths,
+            &self.faction_tuning,
+        );
+        let today = self.economy.day;
+        let events = self.hegemony.daily(&all, today, &self.faction_tuning);
+        self.log_all(events);
+    }
+
+    /// True hegemony scores and the hegemon.
+    #[must_use]
+    pub fn hegemony(&self) -> &HegemonyWatch {
+        &self.hegemony
     }
 
     /// Each faction's own fleet strength.
@@ -539,6 +567,7 @@ impl Sim {
         self.military.hash_into(&mut h);
         self.wars.hash_into(&mut h);
         self.pirates.hash_into(&mut h);
+        self.hegemony.hash_into(&mut h);
         self.log.hash_into(&mut h);
         // Written only when open, so runs without a bubble keep their hash.
         if let Some(bubble) = &self.bubble {
@@ -598,6 +627,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::BattleFought { .. }
             | EventKind::PirateCellFormed { .. }
             | EventKind::PirateCellGone { .. }
+            | EventKind::HegemonyBegan { .. }
+            | EventKind::HegemonyEnded { .. }
             | EventKind::FamineBegan {
                 recurring: false,
                 ..
