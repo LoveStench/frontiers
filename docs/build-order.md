@@ -71,7 +71,7 @@ Phases at a glance:
 - Minimal galaxy map and market screen, whiteboarded and approved first; belief versus live prices shown differently.
 - Exit: **you can trade your way around a living economy** and see prices move from other ships' trade.
 
-### Stage 8: Factions v1 and beliefs (split into 8a-8d, each a stage and a playtest point)
+### Stage 8: Factions v1 and beliefs (split into 8a-8e, each a stage and a playtest point)
 Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged: hegemony and coalition cycles appear in the sweep; AI code cannot reach ground truth; a readable chronicle.
 
 #### Stage 8a: Beliefs and news
@@ -90,10 +90,22 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Exit: wars start, run on supply and end; war demand shows in prices; parity holds.
 - As built (DESIGN.md §7b "As built: fleets, war and pirates", Draft 56): three placeholder warship classes as full ships; shipyards buying from the market with what they still need on order (prices rise at the yard); supply, blockades and starvation; war and peace from beliefs on goals, defence of invaded systems, battles of paired duels, occupation; basic pirate cells (havens, raids, fencing, upkeep, respawn) with raided traders avoiding the system. Sweep 100/100: wars in 86% of seeds, war goods at yards 122% of peace prices, majors fall in 6% of seeds (cap 15%), pirates neither die out nor take over. The Factions tab shows wars, fleets, pirate cells and war headlines. The player gets a raid notice (banner, `raided` cue, traffic line, map ring) from the approved mock-up. Not in 8c: pirates fighting or being hunted, clans and tolls, fighting back (Stage 14).
 
-#### Stage 8d: The four majors, hegemony and coalitions
-- Federation restraint and deterrence, Merchants supplying both sides, Cromdar's war need, pirate clans, cells and tolls; hegemony score, coalitions and stickiness; §4 criteria 3 and 4 in the sweep.
+#### Stage 8d: Hegemony, coalitions, Federation and Cromdar (split from the old 8d on 2026-11-28)
+- **Hegemony score** from people on held worlds, fleet strength, levy income and chokepoints held (currency waits for currencies). Each faction judges others' scores from beliefs; the true score feeds the chronicle and sweep. A faction is **the hegemon** while its true share is at least 50% for a year.
+- **Coalitions:** willingness rises with believed hegemony, threat proximity, affinity and desperation. Members fight the hegemon together, do not contest each other, share beliefs and defend each other's invaded systems. Stickiness: a coalition lasts at least 2 years and dissolves only when the believed score falls well below the level that formed it. Embargoes and market closures come later.
+- **Hegemon upkeep:** upkeep rises faster for a faction above the hegemony threshold (internal strife; §8.1 slow decay).
+- **Federation:** provocation from attacks on its fleets, worlds and pact partners; above a threshold, 30-60 days of mobilisation before its fleets move; its reserve counts as deterrence in others' believed forces. Credit confidence waits for currencies.
+- **Cromdar:** war-dependence rising with peace and feeding desperation; targets by plunder value and weakness; manpower (cheaper, weaker ships, bigger fleets); occupation costs (welfare and unrest on occupied worlds); succession by challenge after a lost war or a long weak spell, with leader tilt clamped. War Scrip waits for currencies.
+- **Home-region balance** (carried over from 8b: Cromdar 34 worlds to 6 in two years on some seeds): unrest never sheds a home-region world (decided 2026-11-28).
+- **Sweep:** §4 criterion 3 (hegemony ends within 20-40 years in at least 80% of seeds where it occurs) and criterion 4 (wars, broken pacts and coalitions per decade inside an agreed band, measured first). A dev-only **test lever** (`sweep --lever hegemon=<faction>`) gives one faction a strong start so criterion 3 is also checked where hegemony is forced; off by default, not part of the seed.
+- Factions tab and chronicle show hegemony and coalitions (dev-only).
+- Exit: criteria 3 and 4 pass, on natural and levered seeds; AI still cannot reach ground truth; every earlier sweep criterion still passes.
+
+#### Stage 8e: Pirate clans, fates and the Merchants
+- Pirate clans (cells merge on contact; winners absorb losers), tolls (pay-and-pass; player-facing, so mock-up first), factions hunting pirate havens.
+- Fates: a beaten major breaks into remnant pirate cells that remember their origin (§7b).
+- Merchants supplying both sides of a war and their growth compulsion; the Merchants-Cromdar investment loop waits for currencies.
 - Exit: the Stage 8 exit above.
-- Balance carried over from 8b: on some seeds a faction whose home region costs more to run than it pays sheds most of it within a few years (seen: Cromdar 34 worlds to 6 in two years). Options are protecting home regions from unrest or making small worlds cheaper to hold; deferred until the other factions exist, since they will shift the balance anyway (decided 2026-11-27).
 
 ### Stage 9: Reputation, contracts and crews
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
