@@ -8,8 +8,6 @@
 
 use std::sync::OnceLock;
 
-use rayon::prelude::*;
-
 use sim_data::economy::{MarketTuning, TraderTuning};
 
 use super::routes::Routes;
@@ -25,13 +23,9 @@ const MAX_THREADS: usize = 4;
 impl Economy {
     /// Phases 2 and 3: plan (in parallel if `parallel`), then act in order.
     pub(crate) fn step_plans(&mut self, hour: u64) {
-        let plans = if self.parallel {
-            match pool() {
-                Some(pool) => pool.install(|| self.make_plans(hour, true)),
-                None => self.make_plans(hour, false),
-            }
-        } else {
-            self.make_plans(hour, false)
+        let plans = match pool().filter(|_| self.parallel) {
+            Some(pool) => self.make_plans_pooled(hour, pool),
+            None => self.make_plans(hour),
         };
         for (i, made) in plans.into_iter().enumerate() {
             if let Some((system, plan)) = made {
@@ -41,42 +35,54 @@ impl Economy {
     }
 
     /// Each trader's plan (`None` if it is not due), in trader order.
-    fn make_plans(&mut self, hour: u64, parallel: bool) -> Vec<Option<(u16, Plan)>> {
+    fn make_plans(&mut self, hour: u64) -> Vec<Option<(u16, Plan)>> {
         let (traders, inputs) = self.split_for_planning();
-        let plan_one = |t: &mut Trader| -> Option<(u16, Plan)> {
-            let Place::Docked { system, until } = t.place else {
-                return None;
-            };
-            if t.pilot != Pilot::Planner || hour < until {
-                return None;
-            }
-            Some((system, inputs.plan(t, system)))
-        };
-        if parallel {
-            // Only the few traders due this hour go to the pool, split one
-            // each, so the threads share the real work evenly.
-            let n = traders.len();
-            let due: Vec<(usize, &mut Trader)> = traders
-                .iter_mut()
-                .enumerate()
-                .filter(|(_, t)| {
-                    matches!(t.place, Place::Docked { until, .. } if hour >= until)
-                        && t.pilot == Pilot::Planner
-                })
-                .collect();
-            let made: Vec<(usize, Option<(u16, Plan)>)> = due
-                .into_par_iter()
-                .with_max_len(1)
-                .map(|(i, t)| (i, plan_one(t)))
-                .collect();
-            let mut out = vec![None; n];
-            for (i, plan) in made {
-                out[i] = plan;
-            }
-            out
-        } else {
-            traders.iter_mut().map(plan_one).collect()
+        traders
+            .iter_mut()
+            .map(|t| due(t, hour).then(|| inputs.plan_docked(t)).flatten())
+            .collect()
+    }
+
+    /// As `make_plans`, on the pool. The traders due this hour are dealt
+    /// round-robin into one lane per pool thread plus one this thread works
+    /// itself while the pool does the rest (handing the whole job to the
+    /// pool cost more in waking and waiting than the planning saved).
+    /// Results go back by trader index, so they match `make_plans` exactly.
+    fn make_plans_pooled(
+        &mut self,
+        hour: u64,
+        pool: &rayon::ThreadPool,
+    ) -> Vec<Option<(u16, Plan)>> {
+        let (traders, inputs) = self.split_for_planning();
+        let n = traders.len();
+        let lanes = pool.current_num_threads() + 1;
+        let mut parts: Vec<Vec<(usize, &mut Trader)>> = (0..lanes).map(|_| Vec::new()).collect();
+        let due_now = traders.iter_mut().enumerate().filter(|(_, t)| due(t, hour));
+        for (k, d) in due_now.enumerate() {
+            parts[k % lanes].push(d);
         }
+        let mut made: Vec<Vec<Made>> = (0..lanes).map(|_| Vec::new()).collect();
+        let work = |part: Vec<(usize, &mut Trader)>| -> Vec<Made> {
+            part.into_iter()
+                .map(|(i, t)| (i, inputs.plan_docked(t)))
+                .collect()
+        };
+        let work = &work;
+        pool.in_place_scope(|s| {
+            let mut jobs = parts.into_iter().zip(made.iter_mut());
+            let mine = jobs.next();
+            for (part, slot) in jobs.filter(|(p, _)| !p.is_empty()) {
+                s.spawn(move |_| *slot = work(part));
+            }
+            if let Some((part, slot)) = mine {
+                *slot = work(part);
+            }
+        });
+        let mut out = vec![None; n];
+        for (i, plan) in made.into_iter().flatten() {
+            out[i] = plan;
+        }
+        out
     }
 
     /// The planner's next run for docked trader `i`, without acting on it
@@ -105,6 +111,14 @@ impl Economy {
     }
 }
 
+/// A trader's index and its plan (with the system it is docked in).
+type Made = (usize, Option<(u16, Plan)>);
+
+/// Whether trader `t` plans this hour: a planner docked and done waiting.
+fn due(t: &Trader, hour: u64) -> bool {
+    t.pilot == Pilot::Planner && matches!(t.place, Place::Docked { until, .. } if hour >= until)
+}
+
 /// What a planner reads: the markets as they stand and the public rules.
 struct PlanInputs<'a> {
     worlds: &'a [WorldEconomy],
@@ -122,6 +136,14 @@ struct PlanInputs<'a> {
 impl PlanInputs<'_> {
     /// Trader `t`'s plan, docked at `system`, from the local markets and its
     /// own memory only (beliefs only, §16 item 3).
+    /// A docked trader's plan, with the system it is docked in.
+    fn plan_docked(&self, t: &mut Trader) -> Option<(u16, Plan)> {
+        let Place::Docked { system, .. } = t.place else {
+            return None;
+        };
+        Some((system, self.plan(t, system)))
+    }
+
     fn plan(&self, t: &mut Trader, system: u16) -> Plan {
         let here = &self.system_worlds[usize::from(system)];
         let local = local_markets(self.worlds, self.short, here);

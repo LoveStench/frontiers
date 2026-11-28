@@ -114,7 +114,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Exit: **you can play a full contract loop.**
 
 ### Stage 14: Combat in the galaxy
-- Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back.
+- Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back. Pirate raids (a roll since 8c) become fights for every trader: abstract duels for NPCs, the bubble for the player, so the player can fight back.
 - Bubble parity: the same seed with and without a bubble matches across many seeds.
 - Exit: you fight sim-generated encounters; bubble parity passes.
 
