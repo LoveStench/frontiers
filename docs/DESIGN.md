@@ -405,6 +405,13 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
   - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
   - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
+- **The toll demand on screen** [Draft 63; layout approved as a grey-box mock-up]:
+  - A **side panel**, with the map still usable: you can pan, zoom and inspect, but not trade, set a course or unpause until you answer. The pause cannot be switched off.
+  - Two choices, **Pay** and **Refuse**. With too little money, or an empty hold, **Refuse is the only option**.
+  - Paying protects you from that clan's demands for **3 days**.
+  - The risk of a raid is given in **plain, vague words** ("Raid likely"), not odds.
+  - Later: negotiating the price down, or offering cargo instead of money.
+  - [OPEN] Whether a forced refusal (too little money) hurts standing as much as a chosen one; what an empty-handed refusal risks and whether it counts.
 - **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
 
 ### Information & beliefs [DECIDED]
@@ -754,6 +761,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 63 — Toll demand screen (§7b): side panel with a usable map, forced pause, Pay or Refuse (Refuse only when broke or empty), 3 days' protection after paying, vague risk wording.
 - Draft 62 — Pirate tolls (§7b): a demand pauses; refusing means ship combat; paying earns no standing, refusing loses it, and bad enough standing means attack without a demand; tolls are usually cheap; repeated refusals build a per-clan grudge that fades slowly; a refusal is far likelier to end in a raid than an ambush is; in Stage 8e a refusal uses the raid roll and standing is a per-clan refusal count. A crew can be given network information or, with high standing, join the network. Long-range communications direction noted, still [OPEN] (§15b).
 - Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Live information covers the whole system you are in; warship yards unchanged. Long-range communications added to the later pile as [OPEN] (§15b). Not built yet (Stage 8f).
 - Draft 60 — Hunger over 100 years (§5b-3): a world grows only while food and water are at the full wanted stock (`grow_with_cover_pct` 50 to 100). Seed 93's world 187 starved because big worlds kept growing on half-empty larders.
