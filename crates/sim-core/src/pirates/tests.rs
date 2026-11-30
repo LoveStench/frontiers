@@ -449,6 +449,28 @@ fn the_first_clans_have_different_temperaments_and_grudges() {
     assert_eq!(against, vec![Some(0), Some(1), Some(2)]);
 }
 
+#[test]
+fn a_clan_stays_where_it_takes_twice_its_upkeep() {
+    let mut s = formed();
+    let stay = s.p.tuning.stay_days;
+    let cost = u64::from(s.p.cells[0].size()) * s.p.tuning.upkeep_per_ship * u64::from(stay);
+    s.p.cells[0].takings = 2 * cost;
+    assert!(s.p.stays(0, 50));
+    assert_eq!(s.p.cells[0].move_day, 50 + stay);
+    assert_eq!(s.p.cells[0].takings, 0, "judged afresh each stay");
+    s.p.cells[0].takings = 2 * cost - 1;
+    assert!(!s.p.stays(0, 57));
+}
+
+#[test]
+fn tolls_and_loot_count_as_takings() {
+    let mut s = asking();
+    departing(&mut s);
+    s.e.traders[0].credits = 100_000;
+    s.raid_hour(5);
+    assert!(s.p.cells[0].takings > 0);
+}
+
 /// Clans 0 (raiders) and 1 (privateers) waiting in one system, with these
 /// many ships; clan 2 far from them.
 fn met(a: usize, b: usize) -> Setup {
@@ -613,6 +635,29 @@ fn a_known_haven_is_sacked_and_the_survivors_scatter() {
             .iter()
             .any(|e| matches!(e, EventKind::ClanScattered { faction: 0, .. }))
     );
+}
+
+#[test]
+fn a_lone_ship_at_a_sacked_haven_escapes() {
+    let mut s = haven_found(1, true);
+    hunted(&mut s);
+    assert_eq!(s.p.cells[0].size(), 1);
+    assert_eq!(s.p.cells[0].credits, 0);
+}
+
+#[test]
+fn a_rearguard_that_beats_the_fleet_saves_the_haven() {
+    let mut s = haven_found(24, true);
+    let haven = s.p.cells[0].haven_system;
+    for f in &mut s.m.fleets {
+        f.ships.truncate(1);
+    }
+    let old = s.p.cells[0].haven;
+    hunted(&mut s);
+    assert!(s.m.fleets.is_empty(), "twelve corvettes beat one cruiser");
+    assert_eq!(s.p.cells[0].haven, old);
+    assert_eq!(s.p.cells[0].credits, 50_000);
+    assert!(s.factions[0].beliefs.havens.contains(&haven));
 }
 
 #[test]

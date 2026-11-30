@@ -158,12 +158,12 @@ impl Pirates {
         let trader = &mut economy.traders[i];
         if trader.credits >= toll {
             trader.credits -= toll;
-            cell.credits += toll;
+            cell.take(toll);
             return;
         }
         let taken = trader.lose_share(self.tuning.toll_pct);
         let value = fence(cell.haven, &taken, economy);
-        cell.credits += value * u64::from(self.tuning.fence_pct) / 100;
+        cell.take(value * u64::from(self.tuning.fence_pct) / 100);
     }
 
     /// How many refusals by `trader` clan `c` still holds against it: one

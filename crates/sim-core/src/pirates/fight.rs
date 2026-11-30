@@ -108,13 +108,17 @@ impl Pirates {
         let knows = factions
             .get(usize::from(owner))
             .is_some_and(|f| f.beliefs.havens.contains(&system));
-        let Some(rounds) = self.engagement(c, (owner, system, home && knows), m) else {
+        // A haven its faction knows of is sacked instead (`sacked`).
+        if home && knows {
+            return;
+        }
+        let Some(rounds) = self.engagement(c, (owner, system), m) else {
             if !home {
                 self.flee(c, today);
             }
             return;
         };
-        let lost = self.fight_fleets(c, owner, m, rounds);
+        let lost = self.fight_fleets(c, (owner, system), m, rounds);
         self.flee(c, today);
         if lost[0] > 0
             && let Some(f) = factions.get_mut(usize::from(owner))
@@ -131,20 +135,15 @@ impl Pirates {
     }
 
     /// How many rounds clan `c` fights faction `owner`'s fleets in
-    /// `system`: to the end if cornered at its haven or at least as strong,
-    /// one if caught running, none if it slips away.
-    fn engagement(
-        &mut self,
-        c: usize,
-        (owner, system, cornered): (u8, u16, bool),
-        m: &Military,
-    ) -> Option<usize> {
+    /// `system`: to the end if at least as strong, one if caught running,
+    /// none if it slips away.
+    fn engagement(&mut self, c: usize, (owner, system): (u8, u16), m: &Military) -> Option<usize> {
         let fleets = m.fleets.iter().filter(|f| f.owner == owner);
         let theirs: u32 = fleets
             .filter(|f| f.system() == Some(system))
             .map(|f| power(&f.ships, m))
             .sum();
-        if cornered || power(&self.cells[c].ships, m) >= theirs {
+        if power(&self.cells[c].ships, m) >= theirs {
             return Some(battle::ROUNDS);
         }
         let caught = self.rng.below(100) < u64::from(self.tuning.caught_pct);
@@ -155,12 +154,14 @@ impl Pirates {
     fn flee(&mut self, c: usize, today: u32) {
         let cell = &mut self.cells[c];
         cell.system = cell.haven_system;
+        cell.takings = 0;
         cell.move_day = today + self.tuning.stay_days;
     }
 
     /// A fleet at clan `c`'s haven, whose faction knows it is there, sacks
-    /// it (after beating any ships at home): the clan loses its money and
-    /// half its ships and finds a new haven.
+    /// it: half the clan's ships cover the escape of the rest (a lone ship
+    /// just runs), and it loses its money and finds a new haven. A rearguard
+    /// that beats the fleet saves the haven.
     fn sacked(
         &mut self,
         c: usize,
@@ -178,16 +179,24 @@ impl Pirates {
         if !knows {
             return;
         }
-        if let Some(f) = factions.get_mut(usize::from(owner)) {
-            f.beliefs.forget_haven(haven);
-        }
         let Some(next) = self.find_haven(economy, control) else {
             return;
         };
+        let half = self.cells[c].ships.len().div_ceil(2);
+        let rear = self.cells[c].ships.len() - half;
+        let escaped = self.cells[c].ships.split_off(rear);
+        self.fight_fleets(c, (owner, haven), m, battle::ROUNDS);
+        let beaten = Self::hunter(m, haven) == Some(owner);
         let reach = self.tuning.raid_reach_hours;
         let cell = &mut self.cells[c];
-        let keep = cell.ships.len().div_ceil(2);
-        cell.ships.truncate(keep);
+        if !beaten {
+            cell.ships.extend(escaped);
+            return;
+        }
+        if let Some(f) = factions.get_mut(usize::from(owner)) {
+            f.beliefs.forget_haven(haven);
+        }
+        cell.ships = escaped;
         cell.credits = 0;
         cell.hungry_days = 0;
         settle(cell, next, reach, economy);
@@ -199,10 +208,15 @@ impl Pirates {
         });
     }
 
-    /// Clan `c` against faction `owner`'s fleets in its system; returns
+    /// Clan `c` against faction `owner`'s fleets in `system`; returns
     /// the ships each lost.
-    fn fight_fleets(&mut self, c: usize, owner: u8, m: &mut Military, rounds: usize) -> [usize; 2] {
-        let system = self.cells[c].system;
+    fn fight_fleets(
+        &mut self,
+        c: usize,
+        (owner, system): (u8, u16),
+        m: &mut Military,
+        rounds: usize,
+    ) -> [usize; 2] {
         let mut clan = std::mem::take(&mut self.cells[c].ships);
         let mut lost = [0, 0];
         for f in 0..m.fleets.len() {

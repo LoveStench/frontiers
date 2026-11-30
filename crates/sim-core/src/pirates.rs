@@ -52,6 +52,8 @@ pub struct Cell {
     /// Where it lies in wait, and until which day.
     pub system: u16,
     pub move_day: u32,
+    /// Credits taken since it came to lie in wait here.
+    pub takings: u64,
     pub ships: Vec<FleetShip>,
     pub credits: u64,
     /// Days in a row it could not pay its ships.
@@ -67,6 +69,12 @@ impl Cell {
     #[must_use]
     pub fn size(&self) -> u32 {
         u32::try_from(self.ships.len()).unwrap_or(u32::MAX)
+    }
+
+    /// Takes in `credits` from a ship it stopped.
+    fn take(&mut self, credits: u64) {
+        self.credits += credits;
+        self.takings += credits;
     }
 }
 
@@ -215,7 +223,7 @@ impl Pirates {
             (today, today + t.avoid_days),
         );
         let value = fence(cell.haven, &taken, economy);
-        cell.credits += value * u64::from(t.fence_pct) / 100;
+        cell.take(value * u64::from(t.fence_pct) / 100);
         value
     }
 
@@ -227,12 +235,26 @@ impl Pirates {
         let today = g.economy.day;
         for c in 0..self.cells.len() {
             self.upkeep(c, m);
-            if today >= self.cells[c].move_day {
+            if today >= self.cells[c].move_day && !self.stays(c, today) {
                 self.move_on(c, g, today);
             }
         }
         self.meet(g, m, events);
         self.bury(events);
+    }
+
+    /// Clan `c` waits on where it is if its takings there paid its ships
+    /// twice over.
+    fn stays(&mut self, c: usize, today: u32) -> bool {
+        let stay = u64::from(self.tuning.stay_days);
+        let cell = &mut self.cells[c];
+        let cost = u64::from(cell.size()) * self.tuning.upkeep_per_ship * stay;
+        let pays = cell.takings >= 2 * cost && cost > 0;
+        if pays {
+            cell.move_day = today + self.tuning.stay_days;
+        }
+        cell.takings = 0;
+        pays
     }
 
     /// Clan `c` goes to lie in wait somewhere else.
@@ -332,6 +354,7 @@ impl Pirates {
             haven_system: 0,
             system: 0,
             move_day: g.economy.day,
+            takings: 0,
             ships,
             credits: self.ship_price,
             hungry_days: 0,
@@ -375,6 +398,7 @@ impl Pirates {
             h.write_u64(u64::from(c.temper) << 32 | u64::from(c.hungry_days));
             h.write_u64(c.credits);
             h.write_u64(u64::from(c.move_day));
+            h.write_u64(c.takings);
             for r in &c.refusals {
                 h.write_u64(u64::from(r.trader) << 32 | u64::from(r.count));
                 h.write_u64(u64::from(r.last));

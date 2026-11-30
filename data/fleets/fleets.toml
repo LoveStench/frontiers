@@ -91,8 +91,9 @@ respawn_days = 1095
 # A trade ship avoids a system for this many days after being raided there.
 avoid_days = 90
 # A clan outmatched by a fleet that finds it slips away to its haven; with
-# this chance (%) it is caught first, and loses one round of duels. It fights
-# to the end only at its haven. One at least as strong stands and fights.
+# this chance (%) it is caught first, and fights one round of duels. One at
+# least as strong stands and fights. At a haven that is found, half its ships
+# cover the rest's escape; it loses its money and finds a new haven.
 caught_pct = 25
 
 # Clan names, given in turn.
