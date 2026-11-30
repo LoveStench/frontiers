@@ -341,6 +341,16 @@ pub fn fall_verdict(runs: &[SeedRun]) -> Result<(), String> {
 /// faction a dev-only test lever makes the hegemon at the start.
 #[must_use]
 pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -> SeedRun {
+    run_judged_at(MID_YEARS, (seed, years), content, lever)
+}
+
+/// As `run_seed`, also keeping the run as it stood after `mid` years.
+fn run_judged_at(
+    mid: u64,
+    (seed, years): (u64, u64),
+    content: &Content,
+    lever: Option<&str>,
+) -> SeedRun {
     let start = Instant::now();
     let mut run = SeedRun::empty(seed);
     let Some(mut sim) = start_sim(seed, content, lever) else {
@@ -357,10 +367,10 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -
             (&mut watch, &mut run.hegemony),
         );
         run.years.push(row);
-        if year + 1 == MID_YEARS && years > MID_YEARS {
-            let mut mid = run.clone();
-            mid.conclude(&sim, (&daily, &hungry_days), &watch);
-            run.mid = Some(Box::new(mid));
+        if year + 1 == mid && years > mid {
+            let mut then = run.clone();
+            then.conclude(&sim, (&daily, &hungry_days), &watch);
+            run.mid = Some(Box::new(then));
         }
     }
     run.conclude(&sim, (&daily, &hungry_days), &watch);
@@ -645,8 +655,8 @@ mod tests {
     #[test]
     fn run_seed_mid_matches_a_run_that_stops_there() {
         let content = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
-        let long = run_seed(1, MID_YEARS + 1, &content, None);
-        let mut short = run_seed(1, MID_YEARS, &content, None);
+        let long = run_judged_at(1, (1, 2), &content, None);
+        let mut short = run_seed(1, 1, &content, None);
         short.millis = 0;
         assert_eq!(long.mid.as_deref(), Some(&short));
     }
