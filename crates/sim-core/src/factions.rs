@@ -32,6 +32,7 @@ mod politics;
 mod react;
 pub(crate) mod realm;
 mod strife;
+pub mod supply;
 mod temper;
 
 /// RNG subsystem tag for factions (never reuse or renumber).
@@ -218,8 +219,11 @@ impl Faction {
 
     /// Its drives with its leader's tilt, each held to 0-100.
     #[must_use]
-    pub fn effective_drives(&self) -> [i32; 3] {
+    pub fn effective_drives(&self, today: u32) -> [i32; 3] {
         let mut d = self.drives;
+        if let Some(g) = self.temper.stalled(&self.traits, today) {
+            d[0] += g.expand;
+        }
         for (v, t) in d.iter_mut().zip(self.leader.tilt) {
             *v = (*v + t).clamp(0, 100);
         }

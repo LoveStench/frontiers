@@ -85,7 +85,10 @@ impl Economy {
         };
     }
 
-    fn sell_all(&mut self, i: usize, world: u16, hour: u64) {
+    pub(super) fn sell_all(&mut self, i: usize, world: u16, hour: u64) {
+        if self.blockaded(i, world) {
+            return;
+        }
         let lots = self.traders[i].hold.clone();
         for c in lots {
             if self.sells_at(world, c) {
@@ -107,6 +110,7 @@ impl Economy {
     /// the credits earned. The caller has checked the world buys it.
     pub(crate) fn sell(&mut self, i: usize, w: u16, good: u8, qty: u32, hour: u64) -> u64 {
         let g = usize::from(good);
+        let paid = self.traders[i].paid_for(good);
         let world = &mut self.worlds[usize::from(w)];
         let before = world.price[g];
         let earned = market::sell_value(
@@ -122,6 +126,7 @@ impl Economy {
         self.traders[i].unload(good, qty);
         self.stats.traded_today += u64::from(qty);
         self.note(i, w, (good, qty, true), (before, after), hour);
+        self.settle_hire(i, (w, good), (qty, paid, earned));
         earned
     }
 
@@ -237,7 +242,10 @@ impl Economy {
             }
             Plan::Fetch { world, system: to } => Some((to, world)),
             Plan::Explore { system: to } => Some((to, NO_WORLD)),
-            Plan::Wait => None,
+            Plan::Wait => {
+                self.unload_hire(i, hour);
+                None
+            }
         };
         if !dest.is_some_and(|d| self.set_off(i, system, d, hour)) {
             let wait = hour + u64::from(self.trading.dock_hours.max(1));

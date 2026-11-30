@@ -216,3 +216,23 @@ fn weekly_forgets_conquests_lost_or_done_resisting() {
     assert!(t.conquests.is_empty(), "{:?}", t.conquests);
     assert_eq!(e.worlds[3].influence[0], 700);
 }
+
+#[test]
+fn stalled_after_the_stall_days_without_a_new_world() {
+    let growth = sim_data::factions::Growth {
+        stall_days: 730,
+        expand: 20,
+        pact: 10,
+    };
+    let traits = Traits {
+        growth: Some(growth),
+        ..Traits::default()
+    };
+    let t = Temper {
+        grown_on: 100,
+        ..Temper::new(3)
+    };
+    assert_eq!(t.stalled(&traits, 829), None);
+    assert_eq!(t.stalled(&traits, 830), Some(growth));
+    assert_eq!(t.stalled(&Traits::default(), 9000), None, "no trait");
+}

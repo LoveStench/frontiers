@@ -38,6 +38,11 @@
 #     the goods, and its fleets take `extra_ships` more ships.
 #   challenge: a leader who loses a war or leads a weak spell is overthrown
 #     by the fiercest rival.
+#   supplier: hires up to `freighters` trade ships for each side of other
+#     factions' wars to take war goods to their yards; it takes `share_pct` %
+#     of the profit, and a hire lasts at most `hire_days`.
+#   growth: after `stall_days` without gaining a world, `expand` is added to
+#     its drive and `pact` to how it values any pact, until it gains one.
 
 [factions.federation]
 name = "Federation of Sol"
@@ -83,6 +88,10 @@ tilt = { expand = 20, consolidate = -10 }
 archetype = "Careful broker"
 names = ["Sigrun Kald", "Eskil Thaw", "Ylva Rimeholt"]
 tilt = { pact = 15, expand = -5 }
+
+[factions.merchants.traits]
+supplier = { freighters = 2, share_pct = 80, hire_days = 120 }
+growth = { stall_days = 730, expand = 20, pact = 20 }
 
 [factions.cromdar]
 name = "The Brutal Regime of Cromdar"

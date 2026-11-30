@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::Errors;
 
 pub use traits::{
-    ChallengeTuning, ConquestTuning, Manpower, ProvocationTuning, Restraint, Traits, WarNeed,
+    ChallengeTuning, ConquestTuning, Growth, Manpower, ProvocationTuning, Restraint, Supplier,
+    Traits, WarNeed,
 };
 pub use tuning::{
     CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, FateTuning, FavourTuning, HegemonyTuning,

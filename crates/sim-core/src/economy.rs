@@ -5,6 +5,7 @@
 //! the trader's own sightings (beliefs only, §16 item 3).
 
 pub use sim_beliefs::{chart, market};
+mod hire;
 pub mod orders;
 mod planning;
 mod player;
@@ -24,6 +25,7 @@ use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 use chart::Chart;
+pub use hire::{Delivery, Hire};
 pub use routes::{Routes, routes_of};
 use trader::{LocalMarket, Pilot, Place, Trader};
 use trading::TradeNote;
@@ -92,6 +94,9 @@ pub struct Economy {
     /// left (pirates there may raid them).
     #[serde(skip)]
     pub(crate) departures: Vec<(usize, u16)>,
+    /// War goods hired freighters delivered, for the supply day to pay.
+    #[serde(default)]
+    pub(crate) deliveries: Vec<Delivery>,
     /// Work out the hour's plans on several threads. Results are identical
     /// either way (plans read only start-of-phase state); the headless
     /// sweep leaves it off because it already runs a sim per core.
@@ -132,6 +137,7 @@ impl Economy {
             events: Vec::new(),
             arrivals: Vec::new(),
             departures: Vec::new(),
+            deliveries: Vec::new(),
             parallel: false,
         };
         let bases = economy.bases.clone();
@@ -164,6 +170,7 @@ impl Economy {
                 memory_cap: self.trading.memory,
                 avoid: Vec::new(),
                 last_raid: None,
+                hire: None,
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
             };

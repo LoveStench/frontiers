@@ -192,6 +192,13 @@ fn kind_name(code: u64) -> String {
         61 => "coalitions left".into(),
         62 => "favours begun".into(),
         63 => "favours failed".into(),
+        _ => late_kind_name(code),
+    }
+}
+
+/// As `kind_name`, for tolls, clans, fates and war supply.
+fn late_kind_name(code: u64) -> String {
+    match code {
         64 => "tolls demanded of the player".into(),
         65 => "tolls paid".into(),
         66 => "tolls refused".into(),
@@ -201,6 +208,7 @@ fn kind_name(code: u64) -> String {
         70 => "factions absorbed".into(),
         71 => "factions collapsed".into(),
         72 => "factions returned".into(),
+        73 => "war goods deliveries".into(),
         other => format!("event {other}"),
     }
 }

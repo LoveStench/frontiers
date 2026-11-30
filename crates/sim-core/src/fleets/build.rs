@@ -55,6 +55,15 @@ impl Military {
         });
     }
 
+    /// Every good ships are built from, in good order.
+    #[must_use]
+    pub fn war_goods(&self) -> Vec<u8> {
+        let mut goods: Vec<u8> = self.builds.iter().flatten().map(|b| b.0).collect();
+        goods.sort_unstable();
+        goods.dedup();
+        goods
+    }
+
     /// What yard `yard` needs of each build good: (good, units).
     #[must_use]
     pub fn yard_needs(&self, yard: &Yard) -> Vec<(u8, u32)> {

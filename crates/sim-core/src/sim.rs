@@ -319,6 +319,7 @@ impl Sim {
             self.watch_hubs();
             self.faction_day();
             self.fate_day();
+            self.supply_day(hour);
             self.hegemony_day();
             self.military_day();
             self.pirate_day();
@@ -382,6 +383,19 @@ impl Sim {
             tuning: &self.faction_tuning,
         };
         fates::daily(&mut realm, &mut events);
+        self.log_all(events);
+    }
+
+    /// Suppliers' hired freighters (after the factions have acted).
+    fn supply_day(&mut self, hour: u64) {
+        let mut events = Vec::new();
+        let front = factions::supply::Front {
+            wars: &self.wars,
+            military: &self.military,
+            hour,
+        };
+        let economy = &mut self.economy;
+        factions::supply::daily(&mut self.factions, economy, &front, &mut events);
         self.log_all(events);
     }
 

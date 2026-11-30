@@ -22,6 +22,10 @@ pub struct Traits {
     /// rival.
     #[serde(default)]
     pub challenge: bool,
+    #[serde(default)]
+    pub supplier: Option<Supplier>,
+    #[serde(default)]
+    pub growth: Option<Growth>,
 }
 
 /// Restraint and deterrence (the Federation): it goes to war only once
@@ -64,6 +68,31 @@ pub struct Manpower {
     pub goods_pct: u32,
     /// Extra ships each of its fleets can hold.
     pub extra_ships: u32,
+}
+
+/// War supply (the Merchants): it hires freighters to take war goods to
+/// both sides of other factions' wars, and takes most of the profit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Supplier {
+    /// Freighters on hire at once for each side.
+    pub freighters: u32,
+    /// % of a run's profit it takes (the freighter keeps the rest).
+    pub share_pct: u32,
+    /// A hire that has not delivered by then is over.
+    pub hire_days: u32,
+}
+
+/// Growth compulsion (the Merchants): after `stall_days` without gaining a
+/// world it expands harder and signs pacts it would not have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Growth {
+    pub stall_days: u32,
+    /// Added to its expand drive while stalled.
+    pub expand: i32,
+    /// Added to how it values any pact while stalled.
+    pub pact: i32,
 }
 
 /// What provokes a restrained faction (DESIGN.md §7b Federation).
@@ -157,12 +186,36 @@ pub fn check_traits(file: &str, id: &str, t: &Traits, errors: &mut Errors) {
             ),
         );
     }
+    check_supply(file, id, t, errors);
     if let Some(m) = t.manpower
         && !(1..=100).contains(&m.goods_pct)
     {
         errors.push(
             file,
             format!("[factions.{id}.traits] manpower.goods_pct runs 1-100"),
+        );
+    }
+}
+
+/// Faction `id`'s supply and growth traits are in range.
+fn check_supply(file: &str, id: &str, t: &Traits, errors: &mut Errors) {
+    if let Some(s) = t.supplier
+        && (s.share_pct > 100 || s.hire_days == 0)
+    {
+        errors.push(
+            file,
+            format!("[factions.{id}.traits] supplier needs share_pct 0-100 and hire_days above 0"),
+        );
+    }
+    if let Some(g) = t.growth
+        && (g.stall_days == 0 || g.expand < 0 || g.pact < 0)
+    {
+        errors.push(
+            file,
+            format!(
+                "[factions.{id}.traits] growth needs stall_days above 0, \
+                 expand and pact at least 0"
+            ),
         );
     }
 }
@@ -200,6 +253,46 @@ mod tests {
             urgent: 60,
             plunder: 30,
         }
+    }
+
+    fn supplier() -> Supplier {
+        Supplier {
+            freighters: 2,
+            share_pct: 80,
+            hire_days: 120,
+        }
+    }
+
+    fn growth() -> Growth {
+        Growth {
+            stall_days: 730,
+            expand: 20,
+            pact: 20,
+        }
+    }
+
+    #[test]
+    fn check_traits_bad_supplier_is_error() {
+        let t = Traits {
+            supplier: Some(Supplier {
+                share_pct: 101,
+                ..supplier()
+            }),
+            ..Traits::default()
+        };
+        assert_eq!(errors_for(&t), 1);
+    }
+
+    #[test]
+    fn check_traits_bad_growth_is_error() {
+        let t = Traits {
+            growth: Some(Growth {
+                stall_days: 0,
+                ..growth()
+            }),
+            ..Traits::default()
+        };
+        assert_eq!(errors_for(&t), 1);
     }
 
     fn errors_for(t: &Traits) -> usize {
@@ -253,6 +346,8 @@ mod tests {
                 extra_ships: 2,
             }),
             challenge: true,
+            supplier: Some(supplier()),
+            growth: Some(growth()),
         };
         assert_eq!(errors_for(&t), 0);
     }

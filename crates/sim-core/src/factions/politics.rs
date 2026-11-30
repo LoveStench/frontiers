@@ -117,7 +117,7 @@ impl Records {
             routes: w.economy.routes(),
             pacts: &self.pacts,
             affinity: &self.feelings,
-            drives: faction.effective_drives(),
+            drives: faction.effective_drives(w.today),
             principle: faction.principle,
             aggression: faction.aggression,
             desperation: desperation(faction, self.realm, w.tuning),
@@ -128,7 +128,7 @@ impl Records {
             invaded: &self.invaded,
             supply_reach: w.supply_reach,
             closed: &self.closed,
-            temper: temper_view(faction, &self.deterrence),
+            temper: temper_view(faction, &self.deterrence, w.today),
             coalition: CoalitionView {
                 pledge: faction.coalition,
                 left: faction.coalition_left,
@@ -190,13 +190,15 @@ fn deterrence(factions: &[Faction]) -> Vec<u32> {
 }
 
 /// What `faction`'s traits bring to its war decisions.
-fn temper_view<'a>(faction: &'a Faction, deterrence: &'a [u32]) -> TemperView<'a> {
+fn temper_view<'a>(faction: &'a Faction, deterrence: &'a [u32], today: u32) -> TemperView<'a> {
+    let stalled = faction.temper.stalled(&faction.traits, today);
     TemperView {
         restraint: faction.traits.restraint,
         provocation: &faction.temper.provocation,
         war_need: faction.traits.war_need,
         need: faction.temper.war_need(&faction.traits),
         deterrence,
+        pact_lean: stalled.map_or(0, |g| g.pact),
     }
 }
 

@@ -99,6 +99,9 @@ fn changed_hands(
     (world, from, to): (u16, u8, u8),
     s: &Scene,
 ) {
+    if let Some(f) = factions.get_mut(usize::from(to)) {
+        f.temper.grown_on = economy.day;
+    }
     if from == INDEPENDENT || to == INDEPENDENT {
         return;
     }

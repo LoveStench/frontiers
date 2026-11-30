@@ -5,7 +5,7 @@
 //! challenge). Events feed it (`react`); it moves daily and weekly.
 
 use serde::{Deserialize, Serialize};
-use sim_data::factions::{FactionTuning, Traits};
+use sim_data::factions::{FactionTuning, Growth, Traits};
 
 use crate::economy::Economy;
 use crate::hash::StateHasher;
@@ -29,6 +29,8 @@ pub struct Temper {
     pub weak_days: u32,
     /// It lost a war; its leader faces a challenge.
     pub lost_war: bool,
+    /// The day it last gained a world (growth).
+    pub grown_on: u32,
 }
 
 impl Temper {
@@ -50,6 +52,13 @@ impl Temper {
     #[must_use]
     pub fn mobilising(&self, today: u32) -> bool {
         today < self.mobilised_on
+    }
+
+    /// Its growth compulsion, if it has stalled by `today`.
+    #[must_use]
+    pub fn stalled(&self, traits: &Traits, today: u32) -> Option<Growth> {
+        let days = today.saturating_sub(self.grown_on);
+        traits.growth.filter(|g| days >= g.stall_days)
     }
 
     /// Adds `amount` provocation toward faction `by`.
@@ -150,6 +159,7 @@ impl Temper {
             h.write_u64(u64::from(e) << 32 | u64::from(n.unsigned_abs()) << 1 | u64::from(n < 0));
         }
         h.write_u64(u64::from(self.weak_days) << 1 | u64::from(self.lost_war));
+        h.write_u64(u64::from(self.grown_on));
     }
 }
 

@@ -316,6 +316,13 @@ pub enum EventKind {
         faction: u8,
         world: u16,
     },
+    /// A freighter hired by `by` sold `qty` of `good` to `to`'s yard.
+    WarGoodsDelivered {
+        by: u8,
+        to: u8,
+        good: u8,
+        qty: u32,
+    },
     /// Faction `faction` became the hegemon with a true score of `score` %
     /// (DESIGN.md §8.1).
     HegemonyBegan {
@@ -533,7 +540,7 @@ impl EventKind {
         })
     }
 
-    /// Codes 70..=72: factions beaten and back.
+    /// Codes 70..=72: factions beaten and back; 73: war supply.
     fn fate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -542,6 +549,11 @@ impl EventKind {
             }
             E::FactionCollapsed { faction, cells } => (71, faction.into(), cells.into()),
             E::FactionReturned { faction, world } => (72, faction.into(), world.into()),
+            E::WarGoodsDelivered { by, to, good, qty } => (
+                73,
+                u64::from(by) << 16 | u64::from(to) << 8 | u64::from(good),
+                qty.into(),
+            ),
             _ => return None,
         })
     }
