@@ -136,7 +136,7 @@ fn military_entry_battle_carries_system_and_losses() {
         lost_a: 1,
         lost_b: 3,
     };
-    let e = military::entry(blank, &kind).unwrap_or_else(|| panic!("no entry"));
+    let e = military::entry(blank, &kind, &sim()).unwrap_or_else(|| panic!("no entry"));
     assert_eq!(
         (e.kind, e.a, e.b, e.system, e.lost),
         ("battle_fought", 0, 2, 7, [1, 3])
@@ -156,5 +156,5 @@ fn military_entry_other_kinds_are_none() {
         system: -1,
         lost: [0, 0],
     };
-    assert!(military::entry(blank, &EventKind::BubbleOpened).is_none());
+    assert!(military::entry(blank, &EventKind::BubbleOpened, &sim()).is_none());
 }

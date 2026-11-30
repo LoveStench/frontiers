@@ -10,11 +10,16 @@ use super::Faction;
 use super::politics::{Records, World};
 use crate::fleets::Military;
 
+/// Days a raid report counts when deciding where to hunt pirates.
+const RAID_NEWS_DAYS: u32 = 90;
+
 /// Each faction whose decision day it is orders ships and stations fleets.
 pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
     let every = w.tuning.decide_every_days.max(1);
     for f in 0..factions.len() {
-        if w.today % every != u32::try_from(f).unwrap_or(0) % every {
+        if w.today % every != u32::try_from(f).unwrap_or(0) % every
+            || factions[f].fate.fallen.is_some()
+        {
             continue;
         }
         let records = Records::of(factions, f, w);
@@ -28,11 +33,19 @@ pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
         if factions[f].temper.mobilising(w.today) {
             continue;
         }
-        station(
-            military,
-            (me, factions[f].hub),
-            &sim_ai::war::stations(&o, military.fleets_of(me).count()),
-        );
+        let mut stations = sim_ai::war::stations(&o, military.fleets_of(me).count());
+        let raids = factions[f]
+            .beliefs
+            .raided_since(w.today.saturating_sub(RAID_NEWS_DAYS));
+        let hunt = navy::HuntOutlook {
+            havens: &factions[f].beliefs.havens,
+            raids: &raids,
+        };
+        // At peace, the strongest fleet hunts pirates.
+        if let (Some(first), Some(target)) = (stations.first_mut(), navy::hunt(&o, &hunt)) {
+            *first = target;
+        }
+        station(military, (me, factions[f].hub), &stations);
     }
 }
 

@@ -322,3 +322,14 @@ fn reach_table_is_hours_from_the_nearest_held_system() {
         vec![NO_ROUTE; 3]
     );
 }
+
+#[test]
+fn pact_score_stalled_growth_leans_into_pacts() {
+    let mut f = Fixture::new();
+    f.affinity = vec![0, 10];
+    f.desperation = 0;
+    let mut o = f.outlook();
+    let plain = pact_score(&o, 1);
+    o.temper.pact_lean = 20;
+    assert_eq!(pact_score(&o, 1), plain + 20);
+}

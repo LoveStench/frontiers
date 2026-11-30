@@ -22,7 +22,9 @@ use crate::fleets::{FleetShip, Military};
 /// Seconds a duel may last before it is a draw (as in Stage 3).
 const DUEL_LIMIT_S: u32 = 900;
 /// Rounds of duels a battle may fight in one hour.
-const ROUNDS: usize = 12;
+pub(crate) const ROUNDS: usize = 12;
+/// Keeps clashes' random streams apart from the wars' (never change).
+const CLASH_SEED: u64 = 0x5069_7261_7465_7321;
 /// Range the duels open at, m.
 const RANGE_M: f64 = 4000.0;
 
@@ -83,14 +85,14 @@ fn fight(
     }
     let strengths: Vec<u32> = m.classes.iter().map(|c| c.strength).collect();
     let mut lost: [Vec<u16>; 2] = [Vec::new(), Vec::new()];
-    for _ in 0..ROUNDS {
-        if side_a.is_empty()
-            || side_b.is_empty()
-            || !round(&mut side_a, &mut side_b, &strengths, wars, seed, &mut lost)
-        {
-            break;
-        }
-    }
+    rounds(
+        &mut side_a,
+        &mut side_b,
+        &strengths,
+        (&mut wars.duels, seed),
+        &mut lost,
+        ROUNDS,
+    );
     if lost[0].is_empty() && lost[1].is_empty() {
         let power = |side: &Side| {
             side.iter()
@@ -139,14 +141,32 @@ fn record(
     });
 }
 
+/// Up to `most` rounds of duels, until one side is gone or a round decides nothing.
+fn rounds(
+    side_a: &mut Side,
+    side_b: &mut Side,
+    strengths: &[u32],
+    (duels, seed): (&mut u64, u64),
+    lost: &mut [Vec<u16>; 2],
+    most: usize,
+) {
+    for _ in 0..most {
+        if side_a.is_empty()
+            || side_b.is_empty()
+            || !round(side_a, side_b, strengths, (duels, seed), lost)
+        {
+            break;
+        }
+    }
+}
+
 /// One round of paired duels; beaten ships are removed and their classes
 /// added to `lost`. Returns whether any ship was lost.
 fn round(
     side_a: &mut Side,
     side_b: &mut Side,
     strengths: &[u32],
-    wars: &mut Wars,
-    seed: u64,
+    (duels, seed): (&mut u64, u64),
     lost: &mut [Vec<u16>; 2],
 ) -> bool {
     let strength =
@@ -156,8 +176,8 @@ fn round(
     let pairs = side_a.len().min(side_b.len());
     let mut beaten = [Vec::new(), Vec::new()];
     for k in 0..pairs {
-        wars.duels += 1;
-        match duel(&mut side_a[k].1, &mut side_b[k].1, seed, wars.duels) {
+        *duels += 1;
+        match duel(&mut side_a[k].1, &mut side_b[k].1, seed, *duels) {
             Some(Outcome::Won(0)) => beaten[1].push(k),
             Some(Outcome::Won(_)) => beaten[0].push(k),
             _ => {}
@@ -173,6 +193,35 @@ fn round(
         }
     }
     any
+}
+
+/// Two groups of ships fight, as in a battle: up to `most` rounds of paired
+/// duels until one side is gone or a round decides nothing. Beaten ships are
+/// removed; returns how many each side lost. (Pirates fight this way too;
+/// `duels` counts the caller's own duels, kept apart from the wars' by a
+/// stream of its own.)
+pub(crate) fn clash(
+    a: &mut Vec<FleetShip>,
+    b: &mut Vec<FleetShip>,
+    m: &Military,
+    (duels, seed): (&mut u64, u64),
+    most: usize,
+) -> [usize; 2] {
+    let strengths: Vec<u32> = m.classes.iter().map(|c| c.strength).collect();
+    let mut left: Side = a.drain(..).map(|s| (0, s)).collect();
+    let mut right: Side = b.drain(..).map(|s| (0, s)).collect();
+    let mut lost: [Vec<u16>; 2] = [Vec::new(), Vec::new()];
+    rounds(
+        &mut left,
+        &mut right,
+        &strengths,
+        (duels, seed ^ CLASH_SEED),
+        &mut lost,
+        most,
+    );
+    a.extend(left.into_iter().map(|s| s.1));
+    b.extend(right.into_iter().map(|s| s.1));
+    [lost[0].len(), lost[1].len()]
 }
 
 /// An abstract duel between two ships, stepped a second at a time until

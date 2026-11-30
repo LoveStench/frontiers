@@ -9,11 +9,12 @@ use serde::{Deserialize, Serialize};
 use crate::error::Errors;
 
 pub use traits::{
-    ChallengeTuning, ConquestTuning, Manpower, ProvocationTuning, Restraint, Traits, WarNeed,
+    ChallengeTuning, ConquestTuning, Growth, Manpower, ProvocationTuning, Restraint, Supplier,
+    Traits, WarNeed,
 };
 pub use tuning::{
-    CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, FavourTuning, HegemonyTuning, WarTuning,
-    parse_tuning,
+    CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, FateTuning, FavourTuning, HegemonyTuning,
+    WarTuning, parse_tuning,
 };
 
 mod traits;
@@ -45,12 +46,29 @@ pub struct FactionDef {
     /// How it feels about each other faction (-100 to 100), by id.
     #[serde(default)]
     pub affinity: BTreeMap<String, i32>,
+    /// What becomes of it when beaten (§7b fates).
+    #[serde(default)]
+    pub piracy: PiracyDef,
     /// The archetypes its leaders are drawn from (at least one).
     pub leaders: Vec<LeaderDef>,
     /// Restraint, war need, manpower, succession by challenge (Stage 8d);
     /// none unless given.
     #[serde(default)]
     pub traits: Traits,
+}
+
+/// What becomes of a beaten faction (DESIGN.md §7b fates).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PiracyDef {
+    /// How likely (0-100) it turns pirate rather than joining a friend.
+    pub chance: u32,
+    /// Clans it forms when it does, and their temperament (an id in
+    /// `fleets.toml`).
+    pub cells: u32,
+    pub temper: String,
+    /// Clans of deserters left behind when it joins a friend.
+    pub deserters: u32,
 }
 
 /// Weights on the shared actions (DESIGN.md §7b decision-making).
@@ -157,6 +175,7 @@ fn check_character(
         || f.navy > 100
         || f.aggression > 100
         || f.favours > 100
+        || f.piracy.chance > 100
     {
         errors.push(
             file,

@@ -199,13 +199,20 @@ fn hunger_medians(runs: &[SeedRun]) -> (u64, u64) {
 pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
     let content = Arc::new(Content::embedded().map_err(|e| format!("{e:?}"))?);
     if let Some(id) = &args.lever {
-        lever_faction(&content, id)?;
-        println!("lever    {id} starts as the hegemon (dev-only test lever)");
+        lever_of(&content, id)?;
+        println!("lever    {}", lever_text(id));
     }
     let start = Instant::now();
     let runs = run_all(args, &content);
     write_tables(&runs)?;
     report(&runs, start.elapsed().as_secs())?;
+    if args
+        .lever
+        .as_deref()
+        .is_some_and(|l| l.starts_with("fall:"))
+    {
+        return fall_verdict(&runs);
+    }
     verdict(&runs, args.lever.is_some())
 }
 
@@ -251,6 +258,42 @@ pub fn lever_faction(content: &Content, id: &str) -> Result<u8, String> {
         })
 }
 
+/// The lever an argument names (`fall:<faction>`, else the hegemon's id).
+pub fn lever_of(content: &Content, text: &str) -> Result<Lever, String> {
+    Ok(match text.strip_prefix("fall:") {
+        Some(id) => Lever::Fall {
+            faction: lever_faction(content, id)?,
+        },
+        None => Lever::Hegemon {
+            faction: lever_faction(content, text)?,
+        },
+    })
+}
+
+/// What a lever does, in words.
+#[must_use]
+pub fn lever_text(text: &str) -> String {
+    match text.strip_prefix("fall:") {
+        Some(id) => format!("{id} starts with no world (dev-only test lever)"),
+        None => format!("{text} starts as the hegemon (dev-only test lever)"),
+    }
+}
+
+/// Under the fall lever, a seed's faction must meet a fate in at least
+/// this % of seeds (it may win a world back first).
+pub const FALL_FATES_MIN_PCT: u64 = 90;
+
+/// Whether the fall lever's runs pass: enough of them saw a fate.
+pub fn fall_verdict(runs: &[SeedRun]) -> Result<(), String> {
+    let met = runs.iter().filter(|r| r.hegemony.fates > 0).count() as u64;
+    match (met * 100).checked_div(runs.len() as u64) {
+        Some(pct) if pct < FALL_FATES_MIN_PCT => Err(format!(
+            "a faction met its fate in {pct}% of seeds (least {FALL_FATES_MIN_PCT}%)"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Runs one seed day by day, recording each day's trade; `lever` names a
 /// faction a dev-only test lever makes the hegemon at the start.
 #[must_use]
@@ -292,8 +335,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -
 fn start_sim(seed: u64, content: &Content, lever: Option<&str>) -> Option<Sim> {
     let mut sim = Sim::new(GenConfig::with_seed(seed), content).ok()?;
     if let Some(id) = lever {
-        let faction = lever_faction(content, id).ok()?;
-        sim.apply_lever(Lever::Hegemon { faction }, content).ok()?;
+        sim.apply_lever(lever_of(content, id).ok()?, content).ok()?;
     }
     Some(sim)
 }
@@ -375,7 +417,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
          war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,hegemonies,hegemony_on_time,\
-         hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,churn_mean_x10,churn_quietest,\
+         hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );
     for r in runs {

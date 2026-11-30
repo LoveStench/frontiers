@@ -20,6 +20,10 @@
 # leaders: the archetypes its leaders are drawn from (§14c). A leader's
 #   tilt is added to the drives while they rule; each new leader draws
 #   every tilt between 0 and the value given (keeping its sign).
+# piracy (§7b fates): what becomes of it when beaten. `chance` (0-100): how
+#   likely it turns pirate, as `cells` clans of temperament `temper`
+#   (fleets.toml) that share its last ships and money; otherwise it joins the
+#   living faction it likes best, leaving `deserters` clans behind.
 # traits (Stage 8d; any faction may carry any of them, numbers shared in
 #   tuning.toml):
 #   restraint: goes to war on a faction only once that faction's
@@ -34,12 +38,18 @@
 #     the goods, and its fleets take `extra_ships` more ships.
 #   challenge: a leader who loses a war or leads a weak spell is overthrown
 #     by the fiercest rival.
+#   supplier: hires up to `freighters` trade ships for each side of other
+#     factions' wars to take war goods to their yards; it takes `share_pct` %
+#     of the profit, and a hire lasts at most `hire_days`.
+#   growth: after `stall_days` without gaining a world, `expand` is added to
+#     its drive and `pact` to how it values any pact, until it gains one.
 
 [factions.federation]
 name = "Federation of Sol"
 home = "home_central"
 drives = { expand = 35, consolidate = 55, pact = 75 }
 principle = 90
+piracy = { chance = 0, cells = 1, temper = "privateers", deserters = 1 }
 navy = 50
 aggression = 10
 favours = 60
@@ -63,6 +73,7 @@ name = "Merchants of the Glacier"
 home = "home_edge"
 drives = { expand = 65, consolidate = 35, pact = 60 }
 principle = 30
+piracy = { chance = 50, cells = 1, temper = "smugglers", deserters = 0 }
 navy = 20
 aggression = 25
 favours = 100
@@ -78,11 +89,16 @@ archetype = "Careful broker"
 names = ["Sigrun Kald", "Eskil Thaw", "Ylva Rimeholt"]
 tilt = { pact = 15, expand = -5 }
 
+[factions.merchants.traits]
+supplier = { freighters = 2, share_pct = 80, hire_days = 120 }
+growth = { stall_days = 730, expand = 20, pact = 10 }
+
 [factions.cromdar]
 name = "The Brutal Regime of Cromdar"
 home = "home_edge"
 drives = { expand = 70, consolidate = 60, pact = 20 }
 principle = 15
+piracy = { chance = 100, cells = 2, temper = "raiders", deserters = 0 }
 navy = 80
 aggression = 80
 favours = 30

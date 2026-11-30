@@ -70,6 +70,11 @@ What a final version needs:
 - **A warning icon** for the banner (the "!" is a stand-in) that reads as danger without looking like an error dialog.
 - **The pirate mark on the map** distinct from route, selection and live marks, colour-blind safe (it must not rely on red alone).
 
+### Toll demand (Stage 8e)
+Placeholder: a dark card with a yellow border over the trade screen's right panel, "Toll demand · game paused" in yellow, the clan's name and toll as its heading, what is at stake in plain lines, and two buttons ("Pay 480 cr", "Refuse and fly on"). Built in `godot/scenes/trade/toll_card.tscn`. Mock-up approved in the Stage 8 decisions form (card on the right).
+
+What a final version needs: the clan's emblem or face, and a frame that reads as a challenge rather than an alarm (the raid notice is the alarm).
+
 ### Market screen (Stage 7, player-facing)
 Placeholder: Godot default theme. A row of world tabs; a green "LIVE" badge while docked; a table of goods (for sale, will buy, live price, change since your last visit with ▲ orange and ▼ blue, the best price you remember elsewhere in grey with its age, units in your hold), shortages in red; a traffic list of recent trades here; a trade panel with buy/sell toggle, quantity, a preview (total, average, price after, profit on what you paid, hold after), a confirm button and an orange refusal line. Built in `godot/scenes/trade/market_view.tscn`. Mock-up: Market screen artboard on the same canvas.
 

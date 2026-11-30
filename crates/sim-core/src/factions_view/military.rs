@@ -20,9 +20,11 @@ pub struct FleetLine {
 }
 
 /// One pirate cell as the dev view shows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellLine {
     pub id: u16,
+    /// The clan's name.
+    pub clan: String,
     /// Its haven world, and the system where it lies in wait.
     pub haven: u16,
     pub system: u16,
@@ -82,16 +84,18 @@ pub(super) fn cells(sim: &Sim) -> Vec<CellLine> {
         .iter()
         .map(|c| CellLine {
             id: c.id,
+            clan: sim.pirates().clan_name(c.id).to_owned(),
             haven: c.haven,
             system: c.system,
-            ships: c.ships,
+            ships: c.size(),
             credits: c.credits,
         })
         .collect()
 }
 
 /// War and pirate headlines, then hegemony's (fields as described on `ChronicleEntry`).
-pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
+pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind, sim: &Sim) -> Option<ChronicleEntry> {
+    e.note = clan_note(kind, sim);
     match *kind {
         EventKind::WarDeclared { by, on } => {
             (e.kind, e.a, e.b) = ("war_declared", by.into(), on.into());
@@ -113,9 +117,51 @@ pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<Chronicle
             (e.kind, e.a, e.world) = ("pirate_cell_formed", cell.into(), haven.into());
         }
         EventKind::PirateCellGone { cell } => (e.kind, e.a) = ("pirate_cell_gone", cell.into()),
+        EventKind::ClanAbsorbed { winner, loser } => {
+            (e.kind, e.a, e.b) = ("clan_absorbed", winner.into(), loser.into());
+        }
+        EventKind::ClanScattered {
+            cell,
+            faction,
+            haven,
+        } => {
+            (e.kind, e.a, e.b) = ("clan_scattered", faction.into(), cell.into());
+            e.world = haven.into();
+        }
+        _ => return fate_entry(e, kind),
+    }
+    Some(e)
+}
+
+/// Fates' headlines, then hegemony's.
+fn fate_entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
+    match *kind {
+        EventKind::FactionAbsorbed { faction, by, .. } => {
+            (e.kind, e.a, e.b) = ("faction_absorbed", faction.into(), by.into());
+        }
+        EventKind::FactionCollapsed { faction, .. } => {
+            (e.kind, e.a) = ("faction_collapsed", faction.into());
+        }
+        EventKind::FactionReturned { faction, world } => {
+            (e.kind, e.a, e.world) = ("faction_returned", faction.into(), world.into());
+        }
         _ => return hegemony_entry(e, kind),
     }
     Some(e)
+}
+
+/// The clan a pirate headline names (both, when one absorbs another).
+fn clan_note(kind: &EventKind, sim: &Sim) -> String {
+    let clan = |id: u16| sim.pirates().clan_name(id).to_owned();
+    match *kind {
+        EventKind::PirateCellFormed { cell, .. }
+        | EventKind::PirateCellGone { cell }
+        | EventKind::ClanScattered { cell, .. } => clan(cell),
+        EventKind::ClanAbsorbed { winner, loser } => {
+            format!("The {} clan beats the {} clan", clan(winner), clan(loser))
+        }
+        _ => String::new(),
+    }
 }
 
 /// Hegemony, favours and coalition headlines.

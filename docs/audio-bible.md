@@ -23,5 +23,8 @@ Brief for audio specialists. All current audio is **placeholder** (synthesised b
 | `arrive` | `Arrived` (the player's ship) | Docking at the end of a route: the reverse of departure, settling. | Falling 180→90 Hz sweep |
 | `trade_refused` | An order refused (the UI's `command_failed` on the trade screen) | A soft "no": noticeable but never harsh, since refusals are common while learning the markets. | Falling 200→160 Hz tone |
 | `raided` | `TraderRaided` (the player's ship; Stage 8c) | Pirates hit you on the way out of a system and are gone before you can react: a jolt of alarm and loss, clearly worse than a refusal but not the end of the world (you keep your ship). Should cut through fast-forward. | Falling 140→60 Hz noise burst, 220 ms decay |
+| `toll_demand` | `TollDemanded` (the player's ship; Stage 8e) | A clan has stopped you and the game has paused for your answer: a low, level challenge, a voice across an open channel rather than an attack. Must be heard over fast-forward. | Falling 330→220 Hz tone, 300 ms decay |
+| `toll_paid` | `TollPaid` (the player's ship; Stage 8e) | You paid and may pass: money gone, a small sour release. | Falling 440→330 Hz tone, 140 ms decay |
+| `toll_refused` | `TollRefused` (the player's ship; Stage 8e) | You refused and are running for it: tension rising into whatever comes next (a raid has its own cue). | Rising 220→400 Hz sweep, 160 ms decay |
 
 Recipes live in `tools/gen_sounds.ps1` (deterministic; regenerate with `.\tools\gen_sounds.ps1`). Cues are mapped from sim events in `godot/scripts/boarding_debug/boarding_audio.gd`. Still to brief: venting and fire ambience, footsteps, doors opening, alarms (need events or room-state sampling first).

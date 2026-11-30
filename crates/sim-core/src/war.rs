@@ -140,6 +140,12 @@ impl Wars {
             .collect()
     }
 
+    /// Faction `f` is no more: its wars and truces end.
+    pub fn forget(&mut self, f: u8) {
+        self.wars.retain(|w| w.a != f && w.b != f);
+        self.truces.retain(|t| t.0 != f && t.1 != f);
+    }
+
     pub fn hash_into(&self, h: &mut StateHasher) {
         h.write_u64(self.duels);
         for w in &self.wars {

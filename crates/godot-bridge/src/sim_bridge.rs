@@ -549,6 +549,18 @@ impl SimBridge {
         });
     }
 
+    /// The toll demand waiting for the player's answer (`{}` if none).
+    #[func]
+    fn toll_demand(&self) -> VarDictionary {
+        self.read(|s| player_dict::toll(s.toll.as_ref()))
+    }
+
+    /// Answer the waiting toll demand.
+    #[func]
+    fn answer_toll(&self, pay: bool) {
+        self.send(Request::Command(Command::Toll { pay }));
+    }
+
     /// Stop at the next system on the route.
     #[func]
     fn stop_travel(&self) {

@@ -10,6 +10,7 @@ pub use sim_ai::trader::{Me, Outlook, Plan};
 pub use sim_beliefs::observe::{Cargo, LocalMarket, Sighting, expected_left, price_at, trust_pct};
 
 use super::chart::Chart;
+use super::hire::Hire;
 use crate::hash::StateHasher;
 use crate::rng::RngStream;
 
@@ -76,6 +77,9 @@ pub struct Trader {
     /// The last raid on it, if any.
     #[serde(default)]
     pub last_raid: Option<RaidNote>,
+    /// The faction run it is hired for, if any.
+    #[serde(default)]
+    pub hire: Option<Hire>,
     pub chart: Chart,
     pub rng: RngStream,
 }
@@ -85,6 +89,13 @@ impl Trader {
     /// `memory` sightings.
     pub fn observe(&mut self, here: u16, day: u32, local: &[LocalMarket], memory: u32) {
         sim_beliefs::observe::remember(&mut self.memory, here, day, local, memory);
+    }
+
+    /// Credits paid per unit of `good` in the hold.
+    #[must_use]
+    pub fn paid_for(&self, good: u8) -> u32 {
+        let lot = self.hold.iter().find(|c| c.good == good);
+        lot.map_or(0, |c| c.paid)
     }
 
     /// Units in the hold, all goods together.
@@ -170,6 +181,16 @@ impl Trader {
         taken
     }
 
+    /// Where and when it remembers being raided, as (system, day);
+    /// `memory` is how many days a raid is remembered.
+    #[must_use]
+    pub fn raid_reports(&self, memory: u32) -> Vec<(u16, u32)> {
+        self.avoid
+            .iter()
+            .map(|&(s, until)| (s, until.saturating_sub(memory)))
+            .collect()
+    }
+
     /// Steers clear of `system` until day `until` (forgetting expired
     /// ones; at most `AVOID_MAX` kept, the oldest dropped).
     pub fn avoid_until(&mut self, system: u16, today: u32, until: u32) {
@@ -219,10 +240,7 @@ impl Trader {
                 h.write_u64(rest.len() as u64);
             }
         }
-        for c in &self.hold {
-            h.write_u64(u64::from(c.good) << 48 | u64::from(c.qty) << 16 | u64::from(c.sell_at));
-            h.write_u64(u64::from(c.paid));
-        }
+        self.hash_hold(h);
         h.write_u64(self.credits);
         for &(s, until) in &self.avoid {
             h.write_u64(u64::from(s) << 32 | u64::from(until));
@@ -231,7 +249,17 @@ impl Trader {
             h.write_u64(r.hour);
             h.write_u64(u64::from(r.system) << 48 | r.paid);
         }
+        if let Some(hire) = &self.hire {
+            hire.hash_into(h);
+        }
         h.write_u64(self.memory.len() as u64);
         self.rng.hash_into(h);
+    }
+
+    fn hash_hold(&self, h: &mut StateHasher) {
+        for c in &self.hold {
+            h.write_u64(u64::from(c.good) << 48 | u64::from(c.qty) << 16 | u64::from(c.sell_at));
+            h.write_u64(u64::from(c.paid));
+        }
     }
 }

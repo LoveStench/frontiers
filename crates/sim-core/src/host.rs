@@ -89,6 +89,10 @@ pub enum Command {
     Boarding(OfficerInput),
     /// A trade order for the player's trader.
     Trade(Order),
+    /// The player's answer to a pirate clan's toll demand.
+    Toll {
+        pay: bool,
+    },
 }
 
 /// Why a command failed. The message is shown to the player.
@@ -100,6 +104,10 @@ pub enum HostError {
     Scenario(String),
     Combat(String),
     Trade(OrderError),
+    /// A toll demand must be answered before time runs on.
+    DemandWaiting,
+    /// There is no toll demand to answer.
+    NoDemand,
 }
 
 impl std::fmt::Display for HostError {
@@ -110,6 +118,8 @@ impl std::fmt::Display for HostError {
             HostError::Ship(e) => e.fmt(f),
             HostError::Scenario(message) | HostError::Combat(message) => f.write_str(message),
             HostError::Trade(e) => e.fmt(f),
+            HostError::DemandWaiting => f.write_str("Answer the pirates first."),
+            HostError::NoDemand => f.write_str("Nobody is asking for a toll."),
         }
     }
 }
@@ -135,6 +145,9 @@ pub struct Snapshot {
     pub economy: Arc<EconomyView>,
     /// Factions' beliefs and the latest headlines (dev view; hourly).
     pub factions: Arc<FactionsView>,
+    /// The toll demand waiting for the player's answer, with the clan's
+    /// name and temperament.
+    pub toll: Option<TollView>,
     /// Every bubble ship, in bubble order (empty with no bubble).
     pub ships: Vec<ShipView>,
     pub combat: Option<CombatView>,
@@ -143,6 +156,50 @@ pub struct Snapshot {
     pub boarding: Option<Boarding>,
     /// Ship time in the bubble, ticks (runs while galaxy time is stopped).
     pub ship_ticks: u64,
+}
+
+/// A toll demand as the front end sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TollView {
+    pub clan: String,
+    pub temper: String,
+    pub system: u16,
+    pub toll: u64,
+    pub value: u64,
+    pub refusals: u32,
+    /// Refusals at which the clan attacks on sight.
+    pub refusals_max: u32,
+    /// Chance (%) of a raid on refusing, and the share of cargo it takes.
+    pub raid_pct: u32,
+    pub take_pct: u32,
+    /// The trader cannot afford it: it would be taken in cargo.
+    pub in_cargo: bool,
+}
+
+impl TollView {
+    fn of(sim: &Sim) -> Option<Self> {
+        let d = sim.toll_demand()?;
+        let p = sim.pirates();
+        let c = p.cells.iter().position(|c| c.id == d.cell);
+        let credits = usize::try_from(d.trader)
+            .ok()
+            .and_then(|i| sim.economy().traders.get(i))
+            .map_or(0, |t| t.credits);
+        Some(Self {
+            clan: p.clan_name(d.cell).to_owned(),
+            temper: c
+                .and_then(|c| p.temper(c))
+                .map_or_else(String::new, |t| t.id.clone()),
+            system: d.system,
+            toll: d.toll,
+            value: d.value,
+            refusals: d.refusals,
+            refusals_max: p.tuning.grudge_refusals,
+            raid_pct: p.tuning.refuse_raid_pct,
+            take_pct: p.tuning.raid_take_pct,
+            in_cargo: credits < d.toll,
+        })
+    }
 }
 
 /// The fight as the front end sees it.
@@ -240,7 +297,7 @@ impl Host {
     /// Applies one command.
     pub fn apply(&mut self, command: Command) -> Result<(), HostError> {
         match command {
-            Command::SetPaused(paused) => self.paused = paused,
+            Command::SetPaused(paused) => self.set_paused(paused)?,
             Command::SetSpeed(speed) => self.speed = speed,
             Command::NewGame(seed_string) => {
                 let config = seed::decode(&seed_string, &self.build).map_err(HostError::Seed)?;
@@ -272,11 +329,49 @@ impl Host {
                 self.economy_view.replace(None);
                 self.sim.apply_trade(order).map_err(HostError::Trade)?;
             }
+            Command::Toll { pay } => self.answer_toll(pay)?,
         }
         if self.paused {
             self.carry_micros = 0;
         }
         Ok(())
+    }
+
+    /// Time cannot run on past a toll demand waiting for an answer.
+    fn set_paused(&mut self, paused: bool) -> Result<(), HostError> {
+        if !paused && self.sim.toll_demand().is_some() {
+            return Err(HostError::DemandWaiting);
+        }
+        self.paused = paused;
+        Ok(())
+    }
+
+    fn answer_toll(&mut self, pay: bool) -> Result<(), HostError> {
+        // The toll or raid changes credits and hold within the hour.
+        self.economy_view.replace(None);
+        if self.sim.answer_toll(pay) {
+            Ok(())
+        } else {
+            Err(HostError::NoDemand)
+        }
+    }
+
+    /// Steps up to `hours` hours, pausing as soon as a toll demand waits
+    /// for an answer (flying on would be refusing). Returns hours run.
+    fn step_hours(&mut self, hours: u64) -> u64 {
+        for done in 0..hours {
+            if self.sim.toll_demand().is_some() {
+                self.paused = true;
+                self.carry_micros = 0;
+                return done;
+            }
+            self.sim.step_hour();
+        }
+        if self.sim.toll_demand().is_some() {
+            self.paused = true;
+            self.carry_micros = 0;
+        }
+        hours
     }
 
     fn open_scenario(&mut self, id: &str) -> Result<(), HostError> {
@@ -322,10 +417,10 @@ impl Host {
         self.carry_micros = total % per_step;
         if self.sim.bubble().is_some() {
             self.sim.step_ticks(steps);
+            steps
         } else {
-            self.sim.step_hours(steps);
+            self.step_hours(steps)
         }
-        steps
     }
 
     /// Runs exactly `hours` hours (tools and tests).
@@ -338,7 +433,7 @@ impl Host {
         if self.sim.bubble().is_some() {
             self.sim.step_ticks(BUBBLE_BATCH_TICKS);
         } else {
-            self.sim.step_hours(GALAXY_BATCH_HOURS);
+            self.step_hours(GALAXY_BATCH_HOURS);
         }
     }
 
@@ -366,6 +461,7 @@ impl Host {
             galaxy_checks: Arc::clone(&self.galaxy_checks),
             economy: self.economy_view(),
             factions: self.factions_view(),
+            toll: TollView::of(&self.sim),
             ships: self
                 .sim
                 .bubble()

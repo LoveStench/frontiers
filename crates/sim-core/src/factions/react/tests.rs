@@ -173,3 +173,16 @@ fn peace_after_losing_more_than_taken_is_a_lost_war() {
     assert!(!x.f[2].temper.lost_war);
     assert!(x.f[0].temper.war_gains.is_empty());
 }
+
+#[test]
+fn react_gaining_a_world_starts_growth_again() {
+    let mut x = fixture();
+    x.e.day = 500;
+    x.react(&[EventKind::WorldChangedHands {
+        world: 3,
+        from: INDEPENDENT,
+        to: MERCHANTS,
+    }]);
+    assert_eq!(x.f[usize::from(MERCHANTS)].temper.grown_on, 500);
+    assert_eq!(x.f[usize::from(CROMDAR)].temper.grown_on, 0);
+}

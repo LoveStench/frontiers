@@ -10,6 +10,9 @@ const CUES: Array[String] = [
 	"arrive",
 	"trade_refused",
 	"raided",
+	"toll_demand",
+	"toll_paid",
+	"toll_refused",
 ]
 
 
@@ -38,6 +41,12 @@ func test_a_raid_on_the_player_has_a_cue_and_others_do_not() -> void:
 		"raided"
 	)
 	assert_str(TradeAudio.cue_for({ "kind": "raided", "trader": 3, "system": 1 }, ME)).is_empty()
+
+
+func test_tolls_have_cues_for_the_player_only() -> void:
+	for kind: String in ["toll_demanded", "toll_paid", "toll_refused"]:
+		assert_str(TradeAudio.cue_for({ "kind": kind, "trader": ME }, ME)).is_not_empty()
+		assert_str(TradeAudio.cue_for({ "kind": kind, "trader": 3 }, ME)).is_empty()
 
 
 func test_other_traders_and_other_events_are_silent() -> void:

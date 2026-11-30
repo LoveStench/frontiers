@@ -112,6 +112,8 @@ pub struct TemperView<'a> {
     pub need: u32,
     /// Each faction's deterrence %, by index (100 for none).
     pub deterrence: &'a [u32],
+    /// Added to how it values any pact (stalled growth).
+    pub pact_lean: i32,
 }
 
 /// A scored option.
@@ -386,7 +388,7 @@ pub fn pact_score(o: &Outlook, other: u8) -> i32 {
         .count();
     let contact = i32::try_from(contact.min(10)).unwrap_or(10) * 2;
     let desperate = i32::try_from(o.desperation.min(100)).unwrap_or(0) / 4;
-    affinity + contact + desperate
+    affinity + contact + desperate + o.temper.pact_lean
 }
 
 /// Credits an action costs (pacts cost nothing).

@@ -69,3 +69,6 @@ New-Cue 'depart'         0.90 'sweep'  90     180   0.40   0.55
 New-Cue 'arrive'         0.90 'sweep'  180    90    0.40   0.55
 New-Cue 'trade_refused'  0.22 'tone'   200    160   0.08   0.45
 New-Cue 'raided'         0.70 'noise'  140    60    0.22   0.75
+New-Cue 'toll_demand'    0.80 'tone'   330    220   0.30   0.6
+New-Cue 'toll_paid'      0.40 'tone'   440    330   0.14   0.45
+New-Cue 'toll_refused'   0.45 'sweep'  220    400   0.16   0.55

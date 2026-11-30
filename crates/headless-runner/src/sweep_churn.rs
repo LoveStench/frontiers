@@ -1,15 +1,15 @@
 //! Churn over one seed's run, for the sweep (Stage 8d, DESIGN.md §4
 //! criterion 4: churn without chaos): a steady flow of wars, broken pacts
-//! and coalitions joined, counted per full decade. Fates (collapse,
-//! absorption, remnants) join the count in Stage 8e.
+//! coalitions joined and fates (absorption, collapse, return), counted per
+//! full decade.
 
 use sim_core::Sim;
 use sim_core::event::EventId;
 use sim_core::history::TICKS_PER_DECADE;
 
 /// Event codes counted as churn (`EventKind::code`): wars declared, pacts
-/// broken, coalitions joined.
-const CHURN: [u64; 3] = [52, 48, 60];
+/// broken, coalitions joined, factions absorbed, collapsed and returned.
+const CHURN: [u64; 6] = [52, 48, 60, 70, 71, 72];
 
 /// The band (agreed 2026-11-28 from a 100 × 100 measurement: median 1.5,
 /// 95th percentile 4.3): a seed's mean churn per decade, in tenths, from
@@ -109,7 +109,7 @@ pub fn line(rows: &[ChurnRow]) -> String {
         )
     };
     format!(
-        "churn    wars + broken pacts + coalitions per decade (min/median/max over seeds): mean x10 {}, quietest decade {}, busiest decade {}",
+        "churn    wars + broken pacts + coalitions + fates per decade (min/median/max over seeds): mean x10 {}, quietest decade {}, busiest decade {}",
         stats(&|r| r.mean_x10()),
         stats(&|r| r.range().0),
         stats(&|r| r.range().1),

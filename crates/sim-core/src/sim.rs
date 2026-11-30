@@ -21,13 +21,14 @@ use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
 use crate::factions::{self, Faction};
 use crate::famine::FamineWatch;
+use crate::fates;
 use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
 use crate::lever::{self, Lever, LeverError};
-use crate::pirates::Pirates;
+use crate::pirates::{self, Pirates};
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
 use crate::war::{self, Wars};
@@ -317,6 +318,8 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.fate_day();
+            self.supply_day(hour);
             self.hegemony_day();
             self.military_day();
             self.pirate_day();
@@ -328,8 +331,9 @@ impl Sim {
     fn deliver_news(&mut self) {
         let today = self.economy.day;
         for &(i, system) in &self.economy.arrivals {
-            let memory = &self.economy.traders[i].memory;
-            factions::deliver(&mut self.factions, system, memory, today);
+            let t = &self.economy.traders[i];
+            let raids = t.raid_reports(self.economy.raid_memory_days);
+            factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
         }
         self.economy.arrivals.clear();
     }
@@ -366,6 +370,35 @@ impl Sim {
         self.log_all(events);
     }
 
+    /// Beaten factions meet their fates, and some come back.
+    fn fate_day(&mut self) {
+        let mut events = Vec::new();
+        let mut realm = fates::Realm {
+            factions: &mut self.factions,
+            economy: &mut self.economy,
+            control: &self.control,
+            military: &mut self.military,
+            wars: &mut self.wars,
+            pirates: &mut self.pirates,
+            tuning: &self.faction_tuning,
+        };
+        fates::daily(&mut realm, &mut events);
+        self.log_all(events);
+    }
+
+    /// Suppliers' hired freighters (after the factions have acted).
+    fn supply_day(&mut self, hour: u64) {
+        let mut events = Vec::new();
+        let front = factions::supply::Front {
+            wars: &self.wars,
+            military: &self.military,
+            hour,
+        };
+        let economy = &mut self.economy;
+        factions::supply::daily(&mut self.factions, economy, &front, &mut events);
+        self.log_all(events);
+    }
+
     /// Today's true hegemony scores; the hegemon beginning or ending.
     fn hegemony_day(&mut self) {
         let strengths = self.strengths();
@@ -396,6 +429,12 @@ impl Sim {
                 let hub = self.factions[usize::from(faction)].hub;
                 let fleets = self.military.tuning.fleets_max;
                 self.military.grant_fleets(faction, hub, fleets);
+            }
+            Lever::Fall { faction } => {
+                if usize::from(faction) >= self.factions.len() {
+                    return Err(LeverError::UnknownFaction(faction));
+                }
+                lever::dispossess(&mut self.economy, faction);
             }
         }
         self.restart_control(content);
@@ -465,11 +504,67 @@ impl Sim {
         self.log_all(events);
     }
 
-    /// The pirates' day: cells form, pay, grow or starve, and move on.
+    /// The pirates' day: fleets hunt them, then clans form, pay, grow or
+    /// starve, move on and fight.
     fn pirate_day(&mut self) {
         let mut events = Vec::new();
-        self.pirates.day(&self.economy, &self.control, &mut events);
+        self.pirates.hunted(
+            (&mut self.factions, &mut self.military),
+            (&self.economy, &self.control),
+            &mut events,
+        );
+        let homes = self.home_regions();
+        let ground = pirates::Ground {
+            economy: &self.economy,
+            control: &self.control,
+            homes: &homes,
+            factions: u8::try_from(self.factions.len()).unwrap_or(u8::MAX),
+        };
+        self.pirates.day(&ground, &mut self.military, &mut events);
         self.log_all(events);
+    }
+
+    /// The faction whose home region each system is in.
+    fn home_regions(&self) -> Vec<Option<u8>> {
+        self.galaxy
+            .systems
+            .iter()
+            .map(|s| {
+                let home = |f: &factions::Faction| s.region == Some(f.region);
+                let f = self.factions.iter().position(home)?;
+                u8::try_from(f).ok()
+            })
+            .collect()
+    }
+
+    /// The toll demand waiting for an answer, if any.
+    #[must_use]
+    pub fn toll_demand(&self) -> Option<&pirates::Demand> {
+        self.pirates.demand.as_ref()
+    }
+
+    /// Has a clan stop the player's loaded ship and ask for a toll.
+    #[cfg(test)]
+    pub(crate) fn stop_player_for_tests(&mut self) {
+        let Some(i) = self.economy.player else {
+            return;
+        };
+        self.economy.traders[i].load(0, 100, 1_000, 0);
+        let mut events = Vec::new();
+        self.pirates
+            .ask_for_tests(i, &mut self.economy, &mut events);
+        self.log_all(events);
+    }
+
+    /// Answers the waiting toll demand; false if there is none.
+    pub fn answer_toll(&mut self, pay: bool) -> bool {
+        let mut events = Vec::new();
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        let answered = self
+            .pirates
+            .answer(pay, (&mut self.economy, hour), &mut events);
+        self.log_all(events);
+        answered
     }
 
     /// Pirate cells and their havens.
@@ -699,6 +794,11 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::BattleFought { .. }
             | EventKind::PirateCellFormed { .. }
             | EventKind::PirateCellGone { .. }
+            | EventKind::ClanAbsorbed { .. }
+            | EventKind::ClanScattered { .. }
+            | EventKind::FactionAbsorbed { .. }
+            | EventKind::FactionCollapsed { .. }
+            | EventKind::FactionReturned { .. }
             | EventKind::HegemonyBegan { .. }
             | EventKind::HegemonyEnded { .. }
             | EventKind::FavoursBegan { .. }

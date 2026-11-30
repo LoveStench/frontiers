@@ -73,7 +73,9 @@ pub struct FactionView {
 /// `hegemony_began` (`a` the faction, `b` its score, %), `hegemony_ended`
 /// (`a` the faction; `days` its length), `coalition_joined` (`a` the
 /// member, `b` the power) `coalition_left` (`a`, `b`; `days` served),
-/// `favours_began` (`a`) or `favours_failed` (`a`; `b` credits spent).
+/// `faction_absorbed` (`a` joins `b`), `faction_collapsed` (`a`),
+/// `faction_returned` (`a`, `world`), `clan_absorbed` (`a` the winner, `b` the loser), `clan_scattered` (`a`
+/// the faction, `b` the clan, `world` its new haven), `favours_began` (`a`) or `favours_failed` (`a`; `b` credits spent).
 /// Factions are indices, -1 for independence; `world` and `system` are -1
 /// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -235,7 +237,7 @@ fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<C
             (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), how);
             e.note = leader_text(f, archetype, name);
         }
-        _ => return military::entry(e, kind),
+        _ => return military::entry(e, kind, sim),
     }
     Some(e)
 }

@@ -10,8 +10,9 @@ use sim_beliefs::belief::Beliefs;
 use sim_beliefs::observe::{LocalMarket, Sighting, remember};
 use sim_beliefs::rng::{RngStream, StreamKey};
 use sim_data::Content;
-use sim_data::factions::{LeaderDef, Traits};
+use sim_data::factions::{LeaderDef, PiracyDef, Traits};
 
+use crate::fates::Fate;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 
@@ -29,8 +30,9 @@ mod leader;
 pub mod navy;
 mod politics;
 mod react;
-mod realm;
+pub(crate) mod realm;
 mod strife;
+pub mod supply;
 mod temper;
 
 /// RNG subsystem tag for factions (never reuse or renumber).
@@ -80,6 +82,10 @@ pub struct Faction {
     /// The day its internal strife began (when it became the hegemon); it
     /// lasts until its score falls below `strife_until_pct` (§8.1).
     pub strife_since: Option<u32>,
+    /// How near its end it is, or its end (§7b fates).
+    pub fate: Fate,
+    /// What becomes of it when beaten.
+    pub piracy: PiracyDef,
     /// What it has spent on favours (§8.1).
     pub loyalty: Loyalty,
     /// Worlds that seceded from it in strife, with the day; it does not
@@ -158,6 +164,8 @@ fn new_faction(
         coalition: None,
         coalition_left: None,
         strife_since: None,
+        fate: Fate::default(),
+        piracy: def.piracy.clone(),
         loyalty: Loyalty::default(),
         seceded: Vec::new(),
         traits: def.traits,
@@ -180,11 +188,17 @@ fn set_affinities(factions: &mut [Faction], content: &Content) {
     }
 }
 
-/// A ship docked at `system` carrying `memory`: every faction whose hub is
-/// there learns what it is carrying.
-pub fn deliver(factions: &mut [Faction], system: u16, memory: &[Sighting], today: u32) {
+/// A ship docked at `system` carrying `memory`, raided where and when
+/// `raids` says: every faction whose hub is there learns it all.
+pub fn deliver(
+    factions: &mut [Faction],
+    system: u16,
+    (memory, raids): (&[Sighting], &[(u16, u32)]),
+    today: u32,
+) {
     for f in factions.iter_mut().filter(|f| f.hub == system) {
         f.beliefs.learn_all(memory, today);
+        f.beliefs.learn_raids(raids);
     }
 }
 
@@ -205,8 +219,11 @@ impl Faction {
 
     /// Its drives with its leader's tilt, each held to 0-100.
     #[must_use]
-    pub fn effective_drives(&self) -> [i32; 3] {
+    pub fn effective_drives(&self, today: u32) -> [i32; 3] {
         let mut d = self.drives;
+        if let Some(g) = self.temper.stalled(&self.traits, today) {
+            d[0] += g.expand;
+        }
         for (v, t) in d.iter_mut().zip(self.leader.tilt) {
             *v = (*v + t).clamp(0, 100);
         }
@@ -231,6 +248,12 @@ impl Faction {
             h.write_u64(u64::from(s.short));
         }
         h.write_u64(self.beliefs.heard.len() as u64);
+        for &(s, d) in &self.beliefs.raids {
+            h.write_u64(u64::from(s) << 32 | u64::from(d));
+        }
+        for &s in &self.beliefs.havens {
+            h.write_u64(u64::from(s));
+        }
         h.write_u64(self.treasury);
         h.write_u64(u64::from(self.peak_worlds) << 1 | u64::from(self.unpaid));
         h.write_u64(self.reserve);
@@ -251,6 +274,7 @@ impl Faction {
         h.write_u64(left << 32 | u64::from(day));
         h.write_u64(self.strife_since.map_or(u64::MAX, u64::from));
         self.loyalty.hash_into(h);
+        self.fate.hash_into(h);
         for &(w, day) in &self.seceded {
             h.write_u64(u64::from(w) << 32 | u64::from(day));
         }

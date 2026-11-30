@@ -76,7 +76,7 @@ fn place_skips_a_faction_with_no_free_home() {
 fn deliver_teaches_only_factions_with_a_hub_there() {
     let mut f = place(&galaxy(), &content(), 1);
     let hub = f[1].hub;
-    deliver(&mut f, hub, &[seen(3, 7)], 9);
+    deliver(&mut f, hub, (&[seen(3, 7)], &[(4, 6)]), 9);
     assert!(f[1].beliefs.worlds[3].is_some());
     assert!(f[0].beliefs.worlds[3].is_none() && f[2].beliefs.worlds[3].is_none());
 }
@@ -87,6 +87,17 @@ fn deliver_elsewhere_teaches_nobody() {
     let elsewhere = (0..u16::MAX)
         .find(|s| f.iter().all(|f| f.hub != *s))
         .unwrap_or(0);
-    deliver(&mut f, elsewhere, &[seen(3, 7)], 9);
+    deliver(&mut f, elsewhere, (&[seen(3, 7)], &[(4, 6)]), 9);
     assert!(f.iter().all(|f| f.beliefs.worlds[3].is_none()));
+}
+
+#[test]
+fn effective_drives_stalled_growth_expands_harder() {
+    let c = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+    let g = Galaxy::generate(&crate::GenConfig::with_seed(1), &c);
+    let mut f = place(&g, &c, 1);
+    f[2].drives = [50, 50, 50];
+    f[2].leader.tilt = [0; 3];
+    assert_eq!(f[2].effective_drives(729), [50, 50, 50]);
+    assert_eq!(f[2].effective_drives(730), [70, 50, 50]);
 }

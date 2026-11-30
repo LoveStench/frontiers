@@ -55,6 +55,15 @@ impl Military {
         });
     }
 
+    /// Every good ships are built from, in good order.
+    #[must_use]
+    pub fn war_goods(&self) -> Vec<u8> {
+        let mut goods: Vec<u8> = self.builds.iter().flatten().map(|b| b.0).collect();
+        goods.sort_unstable();
+        goods.dedup();
+        goods
+    }
+
     /// What yard `yard` needs of each build good: (good, units).
     #[must_use]
     pub fn yard_needs(&self, yard: &Yard) -> Vec<(u8, u32)> {
@@ -230,6 +239,39 @@ impl Military {
         });
         self.next_fleet += 1;
         self.fleets.len() - 1
+    }
+
+    /// Faction `owner`'s fleets and yards are no more; returns its ships.
+    pub fn disband(&mut self, owner: u8) -> Vec<super::FleetShip> {
+        self.yards.retain(|y| y.owner != owner);
+        let mut ships = Vec::new();
+        for f in self.fleets.iter_mut().filter(|f| f.owner == owner) {
+            ships.append(&mut f.ships);
+        }
+        self.fleets.retain(|f| f.owner != owner);
+        ships
+    }
+
+    /// `ships` join `owner` at `system`, in new supplied fleets of up to
+    /// `ships_max`; those over `fleets_max` fleets are paid off.
+    pub fn muster(&mut self, owner: u8, system: u16, ships: Vec<super::FleetShip>) {
+        let max = usize::try_from(self.tuning.ships_max).unwrap_or(usize::MAX);
+        let fleets_max = usize::try_from(self.tuning.fleets_max).unwrap_or(0);
+        let mut at = None;
+        for ship in ships {
+            let full = at.is_none_or(|i: usize| self.fleets[i].ships.len() >= max);
+            if full {
+                if self.fleets_of(owner).count() >= fleets_max {
+                    return;
+                }
+                at = Some(self.new_fleet(owner, system));
+            }
+            if let Some(i) = at {
+                let class = ship.class;
+                self.fleets[i].ships.push(ship);
+                self.top_up(i, class);
+            }
+        }
     }
 
     /// A new ship of `class` comes with a full load of supplies for itself.

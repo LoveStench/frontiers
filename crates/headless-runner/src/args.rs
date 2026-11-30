@@ -263,12 +263,14 @@ fn parse_history(args: &[String], lever: bool) -> Result<HistoryArgs, String> {
     Ok(out)
 }
 
-/// The faction id in `hegemon=<faction>` (the only lever so far).
+/// The lever in `hegemon=<faction>` (the id alone) or `fall=<faction>` (as
+/// `fall:<id>`).
 fn hegemon_lever(value: &str) -> Result<String, String> {
     match value.split_once('=') {
         Some(("hegemon", id)) if !id.is_empty() => Ok(id.to_owned()),
+        Some(("fall", id)) if !id.is_empty() => Ok(format!("fall:{id}")),
         _ => Err(format!(
-            "`--lever` takes `hegemon=<faction id>`, got `{value}`"
+            "`--lever` takes `hegemon=<faction id>` or `fall=<faction id>`, got `{value}`"
         )),
     }
 }
@@ -541,6 +543,14 @@ mod tests {
         assert!(
             matches!(parsed, Ok(Cli::Sweep(HistoryArgs { lever: Some(ref f), .. })) if f == "cromdar"),
             "{parsed:?}"
+        );
+    }
+
+    #[test]
+    fn parse_sweep_lever_fall() {
+        let parsed = parse(&args(&["sweep", "--lever", "fall=merchants"]));
+        assert!(
+            matches!(parsed, Ok(Cli::Sweep(HistoryArgs { lever: Some(ref f), .. })) if f == "fall:merchants")
         );
     }
 

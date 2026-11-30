@@ -227,6 +227,7 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         memory_cap: 16,
         avoid: Vec::new(),
         last_raid: None,
+        hire: None,
         chart: Chart::all(3),
         rng: RngStream::derive(1, key(99, 0)),
     }

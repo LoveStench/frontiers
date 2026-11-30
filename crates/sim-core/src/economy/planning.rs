@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 
 use sim_data::economy::{MarketTuning, TraderTuning};
 
+use super::hire;
 use super::routes::Routes;
 use super::trader::{Outlook, Pilot, Place, Plan, Trader};
 use super::world::WorldEconomy;
@@ -100,6 +101,7 @@ impl Economy {
             worlds: &self.worlds,
             short: &self.short,
             system_worlds: &self.system_worlds,
+            world_system: &self.world_system,
             neighbours: &self.neighbours,
             routes: &self.routes,
             trading: &self.trading,
@@ -134,6 +136,7 @@ struct PlanInputs<'a> {
     worlds: &'a [WorldEconomy],
     short: &'a [u32],
     system_worlds: &'a [Vec<u16>],
+    world_system: &'a [u16],
     neighbours: &'a [Vec<u16>],
     routes: &'a Routes,
     trading: &'a TraderTuning,
@@ -169,6 +172,14 @@ impl PlanInputs<'_> {
             bases: self.bases,
             market: self.market,
         };
+        if let Some(h) = t.hire {
+            let capacity = self.trading.capacity;
+            let run = hire::next_run(t, &h, (at, capacity), &local, self.world_system);
+            if let Some(plan) = run {
+                return plan;
+            }
+            t.hire = None;
+        }
         t.plan(&outlook)
     }
 }

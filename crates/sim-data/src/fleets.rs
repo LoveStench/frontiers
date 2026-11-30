@@ -58,12 +58,34 @@ pub struct PirateTuning {
     pub class: String,
     pub raid_reach_hours: u32,
     pub stay_days: u32,
+    /// Chance (%) a loaded ship leaving is stopped.
     pub raid_chance_pct: u32,
+    pub toll_pct: u32,
+    /// Chance (%) of a raid after a refusal or an attack without a demand.
+    pub refuse_raid_pct: u32,
+    pub grudge_refusals: u32,
+    pub grudge_fade_days: u32,
+    pub ships_max: u32,
     pub raid_take_pct: u32,
     pub fence_pct: u32,
     pub upkeep_per_ship: u64,
     pub respawn_days: u32,
     pub avoid_days: u32,
+    /// Chance (%) a fleet catches a clan it outmatches.
+    pub caught_pct: u32,
+    pub names: Vec<String>,
+    pub tempers: Vec<TemperDef>,
+}
+
+/// A clan temperament.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TemperDef {
+    pub id: String,
+    /// How often (%) it demands a toll before attacking.
+    pub demand_pct: u32,
+    /// Whether it slips away from other clans.
+    pub avoids_fights: bool,
 }
 
 /// Parses and checks `fleets.toml` (numbers only; names are checked later).
@@ -116,11 +138,29 @@ fn check_pirates(file: &str, f: &FleetsContent, errors: &mut Errors) {
             format!("[pirates] class `{}` is not a class", p.class),
         );
     }
-    if [p.raid_chance_pct, p.raid_take_pct, p.fence_pct]
-        .iter()
-        .any(|v| *v > 100)
+    let asks = p.tempers.iter().map(|t| t.demand_pct);
+    if [
+        p.raid_chance_pct,
+        p.raid_take_pct,
+        p.fence_pct,
+        p.toll_pct,
+        p.refuse_raid_pct,
+        p.caught_pct,
+    ]
+    .into_iter()
+    .chain(asks)
+    .any(|v| v > 100)
     {
         errors.push(file, "[pirates] percentages run 0-100");
+    }
+    if p.tempers.is_empty() || p.names.is_empty() {
+        errors.push(file, "[pirates] needs at least one temper and one name");
+    }
+    if p.ships_max == 0 || p.grudge_fade_days == 0 {
+        errors.push(
+            file,
+            "[pirates] ships_max and grudge_fade_days must be above 0",
+        );
     }
 }
 
@@ -194,6 +234,33 @@ mod tests {
     fn pirates_percentage_over_100_is_error() {
         let text = FLEETS.replace("raid_take_pct = 50", "raid_take_pct = 150");
         assert!(messages(&text).iter().any(|m| m.contains("percentages")));
+    }
+
+    #[test]
+    fn pirates_without_tempers_or_names_is_error() {
+        let text = FLEETS.replace("\r\n", "\n");
+        let names = text
+            .lines()
+            .find(|l| l.starts_with("names = "))
+            .unwrap_or("");
+        let text = text.replace(names, "names = []");
+        assert!(messages(&text).iter().any(|m| m.contains("one temper")));
+    }
+
+    #[test]
+    fn pirates_toll_over_100_is_error() {
+        let text = FLEETS.replace("toll_pct = 10", "toll_pct = 110");
+        assert!(messages(&text).iter().any(|m| m.contains("percentages")));
+    }
+
+    #[test]
+    fn pirates_zero_grudge_fade_is_error() {
+        let text = FLEETS.replace("grudge_fade_days = 180", "grudge_fade_days = 0");
+        assert!(
+            messages(&text)
+                .iter()
+                .any(|m| m.contains("grudge_fade_days"))
+        );
     }
 
     #[test]
