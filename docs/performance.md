@@ -78,3 +78,5 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-30 | 8f | Whole sim with planets as places, 20 years (throttled; runs that cannot beat the best so far are skipped) | 21,313–21,357 hours/s | 18,980 hours/s | OK (about 12% headroom) |
 | 2026-11-30 | 8f | History sweep, 100 seeds × 100 years (unthrottled, serial planning) | 743 s | ≤12 min (720 s) | **Over** by 3% |
 | 2026-11-30 | 8f | All frame probes (debug extension) | p95 0.4–8.7 ms (Factions tab worst) | 16.6 ms (p95) | OK |
+| 2026-11-30 | 8e | Whole sim with clans, fates and war supply, 20 years (throttled) | 20,762 hours/s | 18,980 hours/s | OK (about 9% headroom) |
+| 2026-11-30 | 8e | History sweep, 100 seeds × 100 years (unthrottled, serial planning) | 803 s | ≤12 min (720 s) | **Over** by 12% |
