@@ -103,6 +103,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 
 #### Stage 8e: Pirate clans, fates and the Merchants
 - Pirate clans (cells merge on contact; winners absorb losers), tolls (pay-and-pass; player-facing, so mock-up first), factions hunting pirate havens.
+- Decide first: tolls need combat (Stage 14) and standing (Stage 9) that do not exist yet; agree the stand-ins (DESIGN.md §7b Pirates, [OPEN]).
 - Fates: a beaten major breaks into remnant pirate cells that remember their origin (§7b).
 - Merchants supplying both sides of a war and their growth compulsion; the Merchants-Cromdar investment loop waits for currencies.
 - Exit: the Stage 8 exit above.

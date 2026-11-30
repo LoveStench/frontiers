@@ -396,7 +396,13 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
 - **Exit:** a cell can **rejoin** the origin faction if it recovers, be hired, or — if the pirate faction does well enough — **rebuild into a legitimate faction**.
 - **Structure:** a **cell** is a few fleets plus a haven; cells merge into **clans** by absorbing others. About **3 innate clans** at start with different temperaments: grab-everything raiders, privateers for hire, smuggler-fences who avoid fights. Clans fight on contact; winners absorb losers.
 - **Economy:** pirates obey the same rules as everyone: they need **prey (traffic)**, a **haven/fence** to sell loot, and supply. Too many pirates starve their own prey; cutting havens cripples them — a natural balancing loop and a target for factions and the player.
-- **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience).
+- **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience). [Draft 62]
+  - A demand **pauses the game**, because flying on past counts as refusing.
+  - **Refusing leads to ship-to-ship combat.**
+  - **Paying does not improve your standing with the pirates; refusing hurts it.** Once it is bad enough they stop demanding and simply attack.
+  - NPC traders face the same choice and consequences (pillar 6).
+  - [PROPOSED] Standing is held per clan, and a grudge fades over time.
+  - [OPEN] What stands in for combat (galaxy encounters arrive in Stage 14) and for standing (reputation arrives in Stage 9) when tolls are built in Stage 8e.
 - **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
 
 ### Information & beliefs [DECIDED]
@@ -705,7 +711,7 @@ Still open:
 - **Player-posted contracts** and hiring NPC crews for jobs (the player isn't part of a faction yet).
 - **Per-faction reputation labels** (flavour overrides over the same tiers).
 - **Deliberate misinformation** (false reports, rumours that turn out wrong, faked reports to move markets): "maybe shelf", may be too hard to communicate.
-- **Long-range communications** [OPEN, to think about later]: links that keep information fresher over long distances than ships carrying news, and that can be knocked out (for example a line from a war's front to central command). It would change how news travels (§5c).
+- **Long-range communications** [OPEN, to think about later]: links that keep information fresher over long distances than ships carrying news, and that can be knocked out (for example a line from a war's front to central command). It would change how news travels (§5c). Direction so far: a network belongs to a **faction**, serves that faction and carries news only from places where it has established links, never the whole galaxy; **comms dominance** is a valid faction strategy, which the Merchants might favour. Still to decide: whether and how the player can benefit from a network.
 - **Zoom layers:** the three map levels are decided (§5f). Still [OPEN]: how the ship's deck plan sits beside the map and trade screens and whether it is the main view (`UI_DESIGN.md`). Decided with the **plan of the game's views** (Stage 13b, first step).
 
 ## 16. Technology [DECIDED unless tagged]
@@ -746,6 +752,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 62 — Pirate tolls (§7b): a demand pauses; refusing means ship combat; paying earns no standing, refusing loses it, and bad enough standing means attack without a demand. Long-range communications direction noted, still [OPEN] (§15b).
 - Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Live information covers the whole system you are in; warship yards unchanged. Long-range communications added to the later pile as [OPEN] (§15b). Not built yet (Stage 8f).
 - Draft 60 — Hunger over 100 years (§5b-3): a world grows only while food and water are at the full wanted stock (`grow_with_cover_pct` 50 to 100). Seed 93's world 187 starved because big worlds kept growing on half-empty larders.
 - Draft 59 — Stage 8d as built (§7b "As built: hegemony, coalitions, Federation and Cromdar"): hegemony score and hegemon, coalitions, generic faction traits (restraint and deterrence, war need, manpower, succession by challenge), occupation costs for every conqueror, and the dev hegemon lever with a full navy. Criterion 4's band agreed: 0.5–6 churn events a decade in at least 80% of seeds (§4).
