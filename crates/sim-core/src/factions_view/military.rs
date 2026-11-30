@@ -84,7 +84,7 @@ pub(super) fn cells(sim: &Sim) -> Vec<CellLine> {
             id: c.id,
             haven: c.haven,
             system: c.system,
-            ships: c.ships,
+            ships: c.size(),
             credits: c.credits,
         })
         .collect()
@@ -113,6 +113,17 @@ pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<Chronicle
             (e.kind, e.a, e.world) = ("pirate_cell_formed", cell.into(), haven.into());
         }
         EventKind::PirateCellGone { cell } => (e.kind, e.a) = ("pirate_cell_gone", cell.into()),
+        EventKind::ClanAbsorbed { winner, loser } => {
+            (e.kind, e.a, e.b) = ("clan_absorbed", winner.into(), loser.into());
+        }
+        EventKind::ClanScattered {
+            cell,
+            faction,
+            haven,
+        } => {
+            (e.kind, e.a, e.b) = ("clan_scattered", faction.into(), cell.into());
+            e.world = haven.into();
+        }
         _ => return hegemony_entry(e, kind),
     }
     Some(e)

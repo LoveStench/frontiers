@@ -192,6 +192,12 @@ fn kind_name(code: u64) -> String {
         61 => "coalitions left".into(),
         62 => "favours begun".into(),
         63 => "favours failed".into(),
+        64 => "tolls demanded of the player".into(),
+        65 => "tolls paid".into(),
+        66 => "tolls refused".into(),
+        67 => "clans absorbed".into(),
+        68 => "havens sacked".into(),
+        69 => "pirate fights with fleets".into(),
         other => format!("event {other}"),
     }
 }
@@ -290,14 +296,38 @@ fn war_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
 
 /// Headlines about pirate cells forming and falling (raids are too many).
 fn pirate_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
+    let clan = |id: u16| sim.pirates().clan_name(id).to_owned();
+    let name = |f: u8| {
+        sim.factions()
+            .get(usize::from(f))
+            .map_or_else(|| "?".to_owned(), |x| x.name.clone())
+    };
     Some(match *kind {
         EventKind::PirateCellFormed { cell, haven } => {
             format!(
-                "Pirate cell {cell} makes its haven at {}.",
+                "The {} clan makes its haven at {}.",
+                clan(cell),
                 world_name(sim, haven)
             )
         }
-        EventKind::PirateCellGone { cell } => format!("Pirate cell {cell} loses its last ship."),
+        EventKind::PirateCellGone { cell } => {
+            format!("The {} clan loses its last ship.", clan(cell))
+        }
+        EventKind::ClanAbsorbed { winner, loser } => format!(
+            "The {} clan beats the {} clan and takes in its ships.",
+            clan(winner),
+            clan(loser)
+        ),
+        EventKind::ClanScattered {
+            cell,
+            faction,
+            haven,
+        } => format!(
+            "{} sacks the {} clan's haven; the survivors settle at {}.",
+            name(faction),
+            clan(cell),
+            world_name(sim, haven)
+        ),
         _ => return hegemony_headline(kind, sim),
     })
 }
@@ -361,11 +391,15 @@ fn print_pirates(sim: &Sim) {
     println!("\nPirates ({} ships):", p.ships());
     for c in &p.cells {
         println!(
-            "  cell {}: haven {}, waiting at {}, {} ships, {} credits",
-            c.id,
+            "  {} clan ({}): haven {}, waiting at {}, {} ships, {} credits",
+            p.clan_name(c.id),
+            p.tuning
+                .tempers
+                .get(usize::from(c.temper))
+                .map_or("", |t| t.id.as_str()),
             world_name(sim, c.haven),
             sim.galaxy().systems[usize::from(c.system)].name,
-            c.ships,
+            c.size(),
             c.credits
         );
     }

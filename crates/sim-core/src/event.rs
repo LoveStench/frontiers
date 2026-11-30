@@ -263,6 +263,42 @@ pub enum EventKind {
     PirateCellGone {
         cell: u16,
     },
+    /// Clan `cell` demands `toll` of commanded trader `trader`.
+    TollDemanded {
+        cell: u16,
+        trader: u32,
+        system: u16,
+        toll: u64,
+    },
+    TollPaid {
+        cell: u16,
+        trader: u32,
+        toll: u64,
+    },
+    TollRefused {
+        cell: u16,
+        trader: u32,
+    },
+    /// Clan `winner` beat clan `loser` and took in what was left of it.
+    ClanAbsorbed {
+        winner: u16,
+        loser: u16,
+    },
+    /// Faction `faction` sacked clan `cell`'s haven; it has a new one on
+    /// world `haven`.
+    ClanScattered {
+        cell: u16,
+        faction: u8,
+        haven: u16,
+    },
+    /// Faction `faction`'s fleet fought clan `cell` in `system`.
+    PiratesFought {
+        cell: u16,
+        faction: u8,
+        system: u16,
+        lost_cell: u8,
+        lost_fleet: u8,
+    },
     /// Faction `faction` became the hegemon with a true score of `score` %
     /// (DESIGN.md §8.1).
     HegemonyBegan {
@@ -447,7 +483,7 @@ impl EventKind {
     }
 
     /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions;
-    /// 62..=63: favours.
+    /// 62..=63: favours; 64..=69: tolls and clans (`clan_fields`).
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -475,6 +511,47 @@ impl EventKind {
                 against,
                 days,
             } => (61, u64::from(member) << 8 | u64::from(against), days.into()),
+            _ => return self.clan_fields(),
+        })
+    }
+
+    /// Codes 64..=69: tolls and pirate clans.
+    fn clan_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::TollDemanded {
+                cell,
+                trader,
+                system,
+                toll,
+            } => (
+                64,
+                u64::from(cell) << 48 | u64::from(system) << 32 | u64::from(trader),
+                toll,
+            ),
+            E::TollPaid { cell, trader, toll } => {
+                (65, u64::from(cell) << 32 | u64::from(trader), toll)
+            }
+            E::TollRefused { cell, trader } => (66, u64::from(cell) << 32 | u64::from(trader), 0),
+            E::ClanAbsorbed { winner, loser } => {
+                (67, u64::from(winner) << 16 | u64::from(loser), 0)
+            }
+            E::ClanScattered {
+                cell,
+                faction,
+                haven,
+            } => (68, u64::from(cell) << 16 | u64::from(haven), faction.into()),
+            E::PiratesFought {
+                cell,
+                faction,
+                system,
+                lost_cell,
+                lost_fleet,
+            } => (
+                69,
+                u64::from(cell) << 32 | u64::from(system) << 8 | u64::from(faction),
+                u64::from(lost_cell) << 8 | u64::from(lost_fleet),
+            ),
             _ => return None,
         })
     }

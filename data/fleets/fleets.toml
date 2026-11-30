@@ -61,20 +61,57 @@ class = "corvette"
 # wait in one of them (picked at random) for `stay_days`, then moves on.
 raid_reach_hours = 60
 stay_days = 7
-# A trade ship leaving a system where pirates lie in wait (setting out or
-# passing through) is raided with this chance (%), losing this % of each
-# lot it carries; the cell fences the loot at its haven (it goes on that
-# market) for this % of its value there.
+# A loaded trade ship leaving a system where pirates lie in wait (setting
+# out or passing through) is stopped with this chance (%). By its clan's
+# temperament it is asked for a toll or attacked.
 raid_chance_pct = 10
+# A toll is this % of the cargo's value at base prices (taken in cargo from
+# a ship that cannot pay). A ship that refuses, or is attacked without a
+# demand, is raided with this chance (%): on average a refusal costs
+# refuse_raid_pct x raid_take_pct, so paying is clearly cheaper.
+toll_pct = 10
+refuse_raid_pct = 60
+# A clan attacks a trader on sight once it has refused this many tolls; one
+# refusal is forgotten every `grudge_fade_days`.
+grudge_refusals = 3
+grudge_fade_days = 180
+# A raid takes this % of each lot; the clan fences the loot at its haven (it
+# goes on that market) for this % of its value there.
 raid_take_pct = 50
 fence_pct = 50
 # A pirate ship costs this many credits a day (food, fuel and crew bought
 # quietly); a cell that cannot pay loses a ship every `fleets.starve_days`.
-# A cell starts with one ship's price (its class's build goods at base
+# A clan starts with one ship's price (its class's build goods at base
 # prices); with more than twice that to spare it buys another ship, up to
-# `fleets.ships_max`. A cell with no ships is gone.
+# `ships_max` (a major's navy). A clan with no ships is gone.
+ships_max = 24
 upkeep_per_ship = 150
 # While fewer than `cells` remain, a new cell forms this many days apart.
 respawn_days = 1095
 # A trade ship avoids a system for this many days after being raided there.
 avoid_days = 90
+# A clan outmatched by a fleet that finds it slips away to its haven; with
+# this chance (%) it is caught first, and loses one round of duels. It fights
+# to the end only at its haven. One at least as strong stands and fights.
+caught_pct = 25
+
+# Clan names, given in turn.
+names = ["Red Talon", "Black Wake", "Ash Lantern", "Iron Tithe", "Pale Comet", "Broken Crown", "Long Knife", "Grey Widow", "Salt Hand", "Cold Ember"]
+
+# Temperaments, given to clans in turn (DESIGN.md §7b: grab-everything
+# raiders, privateers, smuggler-fences). `demand_pct`: how often it asks for
+# a toll before attacking. `avoids_fights`: slips away from other clans.
+[[pirates.tempers]]
+id = "raiders"
+demand_pct = 25
+avoids_fights = false
+
+[[pirates.tempers]]
+id = "privateers"
+demand_pct = 100
+avoids_fights = false
+
+[[pirates.tempers]]
+id = "smugglers"
+demand_pct = 100
+avoids_fights = true

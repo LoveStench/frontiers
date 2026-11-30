@@ -331,3 +331,54 @@ fn host_travel_then_run_logs_departure_and_arrival() {
             .any(|e| matches!(e.kind, EventKind::Arrived { system, .. } if system == to))
     );
 }
+
+/// A host whose player is asked for a toll on its next departure: every
+/// loaded ship is stopped, every clan asks, and a clan waits where it is.
+fn host_with_a_demand() -> Host {
+    let mut h = host();
+    h.run_hours(24);
+    h.sim.stop_player_for_tests();
+    h
+}
+
+#[test]
+fn host_a_demand_shows_in_the_snapshot_and_pauses() {
+    let mut h = host_with_a_demand();
+    h.paused = false;
+    h.speed = Speed::FastForward;
+    h.run_batch();
+    let s = h.snapshot();
+    let toll = s.toll.unwrap_or_else(|| panic!("no demand"));
+    assert!(s.paused);
+    assert!(toll.toll > 0 && !toll.clan.is_empty() && !toll.temper.is_empty());
+    assert!(!toll.in_cargo);
+}
+
+#[test]
+fn host_time_cannot_run_on_past_a_demand() {
+    let mut h = host_with_a_demand();
+    let hour = h.sim().clock();
+    assert_eq!(
+        h.apply(Command::SetPaused(false)),
+        Err(HostError::DemandWaiting)
+    );
+    h.run_batch();
+    assert_eq!(h.sim().clock(), hour);
+}
+
+#[test]
+fn host_paying_the_toll_lets_time_run_again() {
+    let mut h = host_with_a_demand();
+    assert_eq!(h.apply(Command::Toll { pay: true }), Ok(()));
+    assert!(h.snapshot().toll.is_none());
+    assert_eq!(h.apply(Command::SetPaused(false)), Ok(()));
+}
+
+#[test]
+fn host_answering_with_no_demand_is_refused() {
+    let mut h = host();
+    assert_eq!(
+        h.apply(Command::Toll { pay: false }),
+        Err(HostError::NoDemand)
+    );
+}

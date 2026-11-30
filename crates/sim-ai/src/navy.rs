@@ -89,6 +89,39 @@ pub fn stations(o: &Outlook, fleets: usize) -> Vec<u16> {
         .collect()
 }
 
+/// Raid reports in one system before a fleet is sent there.
+const HUNT_REPORTS: u32 = 3;
+
+/// What a faction at peace weighs when it might hunt pirates: the havens
+/// it knows of and where raids were reported lately (system, how many).
+pub struct HuntOutlook<'a> {
+    pub havens: &'a [u16],
+    pub raids: &'a [(u16, u32)],
+}
+
+/// Where a faction at peace, with no world invaded, sends a fleet after
+/// pirates: the nearest haven it knows of, else the system with the most
+/// raids reported, within supply reach of its worlds (lowest index on a tie).
+#[must_use]
+pub fn hunt(o: &Outlook, h: &HuntOutlook) -> Option<u16> {
+    if !o.wars.is_empty() || !o.invaded.is_empty() {
+        return None;
+    }
+    let reach = |s: u16| {
+        let held = (0..o.held.len()).filter(|&w| o.held[w]);
+        let hours = held.map(|w| o.routes.hours(o.world_system[w], s)).min();
+        hours.filter(|&t| t <= o.supply_reach)
+    };
+    let haven = h.havens.iter().filter_map(|&s| Some((reach(s)?, s))).min();
+    let raided = || {
+        h.raids
+            .iter()
+            .filter(|r| r.1 >= HUNT_REPORTS && reach(r.0).is_some())
+            .max_by_key(|r| (r.1, std::cmp::Reverse(r.0)))
+    };
+    haven.map(|(_, s)| s).or_else(|| raided().map(|r| r.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +198,51 @@ mod tests {
         let mut o = navy();
         o.treasury = 1_000;
         assert_eq!(build_order(&o), None);
+    }
+
+    use crate::faction::tests::Fixture;
+
+    fn hunt_for(f: &Fixture, havens: &[u16], raids: &[(u16, u32)]) -> Option<u16> {
+        hunt(&f.outlook(), &HuntOutlook { havens, raids })
+    }
+
+    #[test]
+    fn hunt_goes_to_the_nearest_known_haven() {
+        assert_eq!(hunt_for(&Fixture::new(), &[2, 1], &[]), Some(1));
+    }
+
+    #[test]
+    fn hunt_without_a_haven_goes_where_raids_are_reported() {
+        let f = Fixture::new();
+        assert_eq!(hunt_for(&f, &[], &[(1, 3), (2, 5)]), Some(2));
+        assert_eq!(hunt_for(&f, &[], &[(1, 2)]), None, "too few reports");
+        assert_eq!(hunt_for(&f, &[], &[]), None);
+    }
+
+    #[test]
+    fn hunt_stays_within_supply_reach() {
+        let f = Fixture::new();
+        let mut o = f.outlook();
+        o.supply_reach = 10;
+        let h = HuntOutlook {
+            havens: &[2],
+            raids: &[(2, 9)],
+        };
+        assert_eq!(hunt(&o, &h), None);
+    }
+
+    #[test]
+    fn hunt_never_at_war_or_invaded() {
+        let f = Fixture::new();
+        let h = HuntOutlook {
+            havens: &[1],
+            raids: &[],
+        };
+        let mut o = f.outlook();
+        o.wars = &[(1, 0)];
+        assert_eq!(hunt(&o, &h), None);
+        let mut o = f.outlook();
+        o.invaded = &[(0, 5)];
+        assert_eq!(hunt(&o, &h), None);
     }
 }

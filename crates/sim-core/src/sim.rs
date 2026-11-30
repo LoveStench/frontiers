@@ -27,7 +27,7 @@ use crate::hash::StateHasher;
 use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
 use crate::lever::{self, Lever, LeverError};
-use crate::pirates::Pirates;
+use crate::pirates::{self, Pirates};
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
 use crate::war::{self, Wars};
@@ -328,8 +328,9 @@ impl Sim {
     fn deliver_news(&mut self) {
         let today = self.economy.day;
         for &(i, system) in &self.economy.arrivals {
-            let memory = &self.economy.traders[i].memory;
-            factions::deliver(&mut self.factions, system, memory, today);
+            let t = &self.economy.traders[i];
+            let raids = t.raid_reports(self.economy.raid_memory_days);
+            factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
         }
         self.economy.arrivals.clear();
     }
@@ -465,11 +466,67 @@ impl Sim {
         self.log_all(events);
     }
 
-    /// The pirates' day: cells form, pay, grow or starve, and move on.
+    /// The pirates' day: fleets hunt them, then clans form, pay, grow or
+    /// starve, move on and fight.
     fn pirate_day(&mut self) {
         let mut events = Vec::new();
-        self.pirates.day(&self.economy, &self.control, &mut events);
+        self.pirates.hunted(
+            (&mut self.factions, &mut self.military),
+            (&self.economy, &self.control),
+            &mut events,
+        );
+        let homes = self.home_regions();
+        let ground = pirates::Ground {
+            economy: &self.economy,
+            control: &self.control,
+            homes: &homes,
+            factions: u8::try_from(self.factions.len()).unwrap_or(u8::MAX),
+        };
+        self.pirates.day(&ground, &mut self.military, &mut events);
         self.log_all(events);
+    }
+
+    /// The faction whose home region each system is in.
+    fn home_regions(&self) -> Vec<Option<u8>> {
+        self.galaxy
+            .systems
+            .iter()
+            .map(|s| {
+                let home = |f: &factions::Faction| s.region == Some(f.region);
+                let f = self.factions.iter().position(home)?;
+                u8::try_from(f).ok()
+            })
+            .collect()
+    }
+
+    /// The toll demand waiting for an answer, if any.
+    #[must_use]
+    pub fn toll_demand(&self) -> Option<&pirates::Demand> {
+        self.pirates.demand.as_ref()
+    }
+
+    /// Has a clan stop the player's loaded ship and ask for a toll.
+    #[cfg(test)]
+    pub(crate) fn stop_player_for_tests(&mut self) {
+        let Some(i) = self.economy.player else {
+            return;
+        };
+        self.economy.traders[i].load(0, 100, 1_000, 0);
+        let mut events = Vec::new();
+        self.pirates
+            .ask_for_tests(i, &mut self.economy, &mut events);
+        self.log_all(events);
+    }
+
+    /// Answers the waiting toll demand; false if there is none.
+    pub fn answer_toll(&mut self, pay: bool) -> bool {
+        let mut events = Vec::new();
+        let hour = self.clock.0 / TICKS_PER_HOUR;
+        let answered = self
+            .pirates
+            .answer(pay, (&mut self.economy, hour), &mut events);
+        self.log_all(events);
+        answered
     }
 
     /// Pirate cells and their havens.
@@ -699,6 +756,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::BattleFought { .. }
             | EventKind::PirateCellFormed { .. }
             | EventKind::PirateCellGone { .. }
+            | EventKind::ClanAbsorbed { .. }
+            | EventKind::ClanScattered { .. }
             | EventKind::HegemonyBegan { .. }
             | EventKind::HegemonyEnded { .. }
             | EventKind::FavoursBegan { .. }

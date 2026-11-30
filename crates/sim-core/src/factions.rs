@@ -180,11 +180,17 @@ fn set_affinities(factions: &mut [Faction], content: &Content) {
     }
 }
 
-/// A ship docked at `system` carrying `memory`: every faction whose hub is
-/// there learns what it is carrying.
-pub fn deliver(factions: &mut [Faction], system: u16, memory: &[Sighting], today: u32) {
+/// A ship docked at `system` carrying `memory`, raided where and when
+/// `raids` says: every faction whose hub is there learns it all.
+pub fn deliver(
+    factions: &mut [Faction],
+    system: u16,
+    (memory, raids): (&[Sighting], &[(u16, u32)]),
+    today: u32,
+) {
     for f in factions.iter_mut().filter(|f| f.hub == system) {
         f.beliefs.learn_all(memory, today);
+        f.beliefs.learn_raids(raids);
     }
 }
 
@@ -231,6 +237,12 @@ impl Faction {
             h.write_u64(u64::from(s.short));
         }
         h.write_u64(self.beliefs.heard.len() as u64);
+        for &(s, d) in &self.beliefs.raids {
+            h.write_u64(u64::from(s) << 32 | u64::from(d));
+        }
+        for &s in &self.beliefs.havens {
+            h.write_u64(u64::from(s));
+        }
         h.write_u64(self.treasury);
         h.write_u64(u64::from(self.peak_worlds) << 1 | u64::from(self.unpaid));
         h.write_u64(self.reserve);

@@ -1,61 +1,104 @@
-//! Pirates (DESIGN.md §7b pirates; Stage 8c basics). A few innate cells,
-//! each with a haven on an independent world in unclaimed space. A cell
-//! lies in wait in a system near its haven and raids trade ships leaving
-//! it; it fences the loot at its haven (the goods go on that market), pays
-//! its ships' upkeep from the takings, buys more ships when rich and loses
-//! them when it cannot pay. Clans, tolls and factions hunting them come in
-//! Stage 8d.
+//! Pirates (DESIGN.md §7b pirates; Stages 8c and 8e). A clan is one or more
+//! ships with a haven on an independent world in unclaimed space. It lies
+//! in wait in a system near its haven and stops trade ships leaving it: by
+//! its temperament it demands a toll (`toll`) or attacks. It fences loot at
+//! its haven (the goods go on that market), pays its ships' upkeep from the
+//! takings, buys more ships when rich and loses them when it cannot pay.
+//! Clans fight on contact and winners absorb losers; factions' fleets fight
+//! them and sack their havens (`fight`).
 //!
-//! Pirate ships are counted, not stepped: nothing fights them yet. When
-//! they do, each materialises from its class like a fleet ship.
+//! Every pirate ship is a full `Ship`, like a fleet's (one state, two
+//! steppers, §16 item 2).
 
 use serde::{Deserialize, Serialize};
 use sim_beliefs::rng::{RngStream, StreamKey};
 use sim_data::Content;
-use sim_data::fleets::PirateTuning;
+use sim_data::fleets::{PirateTuning, TemperDef};
 
 use crate::economy::Economy;
 use crate::event::EventKind;
 use crate::factions::INDEPENDENT;
+use crate::fleets::{FleetShip, Military};
 use crate::hash::StateHasher;
+
+pub use toll::Demand;
+
+pub mod fight;
+mod toll;
 
 /// Never reuse or renumber.
 const SUBSYSTEM_PIRATES: u32 = 10;
 
-/// One pirate cell.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A trader's refusals as a clan remembers them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Refusal {
+    pub trader: u32,
+    pub count: u32,
+    /// The day of the last refusal (they fade from then).
+    pub last: u32,
+}
+
+/// One pirate clan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Cell {
     pub id: u16,
+    /// Its temperament (index in `PirateTuning::tempers`).
+    pub temper: u8,
+    /// The faction it holds a grudge against (it prefers that home region).
+    pub against: Option<u8>,
     /// Its haven world, and that world's system.
     pub haven: u16,
     pub haven_system: u16,
     /// Where it lies in wait, and until which day.
     pub system: u16,
     pub move_day: u32,
-    pub ships: u32,
+    pub ships: Vec<FleetShip>,
     pub credits: u64,
     /// Days in a row it could not pay its ships.
     pub hungry_days: u32,
-    /// Systems within reach of its haven (public geography, fixed).
+    /// Who has refused its tolls.
+    pub refusals: Vec<Refusal>,
+    /// Systems within reach of its haven (public geography).
     grounds: Vec<u16>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+impl Cell {
+    /// How many ships it has.
+    #[must_use]
+    pub fn size(&self) -> u32 {
+        u32::try_from(self.ships.len()).unwrap_or(u32::MAX)
+    }
+}
+
+/// What the pirates' day reads besides its own state.
+pub struct Ground<'a> {
+    pub economy: &'a Economy,
+    pub control: &'a [u8],
+    /// The faction whose home region each system is in (public geography).
+    pub homes: &'a [Option<u8>],
+    pub factions: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Pirates {
     pub tuning: PirateTuning,
-    ships_max: u32,
     starve_days: u32,
     /// One ship's price: its class's build goods at base prices.
     pub ship_price: u64,
     pub cells: Vec<Cell>,
-    /// Cells formed so far, and the day the last one formed.
+    /// Clans formed so far, and the day the last one formed.
     formed: u32,
     last_formed: u32,
+    /// A toll demand waiting for a commanded trader's answer.
+    pub demand: Option<Demand>,
+    /// Duels fought so far (each gets its own random stream).
+    duels: u64,
+    seed: u64,
     rng: RngStream,
 }
 
 impl Pirates {
-    /// No cells yet (they form on the first day); `bases` are the goods'
+    /// No clans yet (they form on the first day); `bases` are the goods'
     /// base prices in content order.
     #[must_use]
     pub fn new(content: &Content, seed: u64, bases: &[u32]) -> Self {
@@ -72,12 +115,14 @@ impl Pirates {
         });
         Self {
             tuning: t.clone(),
-            ships_max: content.fleets.tuning.ships_max,
             starve_days: content.fleets.tuning.starve_days,
             ship_price,
             cells: Vec::new(),
             formed: 0,
             last_formed: 0,
+            demand: None,
+            duels: 0,
+            seed,
             rng: RngStream::derive(
                 seed,
                 StreamKey {
@@ -88,15 +133,38 @@ impl Pirates {
         }
     }
 
-    /// Pirate ships in all cells.
+    /// Pirate ships in all clans.
     #[must_use]
     pub fn ships(&self) -> u32 {
-        self.cells.iter().map(|c| c.ships).sum()
+        self.cells.iter().map(Cell::size).sum()
     }
 
-    /// The hour's raids: each trade ship that left a system where a cell
-    /// lies in wait may be raided.
+    /// Clan `c`'s temperament.
+    #[must_use]
+    pub fn temper(&self, c: usize) -> Option<&TemperDef> {
+        self.tuning.tempers.get(usize::from(self.cells[c].temper))
+    }
+
+    /// Clan `id`'s name (names repeat once every one is used).
+    #[must_use]
+    pub fn clan_name(&self, id: u16) -> &str {
+        let n = self.tuning.names.len().max(1);
+        self.tuning
+            .names
+            .get(usize::from(id) % n)
+            .map_or("Pirate", String::as_str)
+    }
+
+    /// The class pirate ships are (index in `Military::classes`).
+    fn class(&self, m: &Military) -> u16 {
+        let i = m.class_ids.iter().position(|c| *c == self.tuning.class);
+        i.and_then(|i| u16::try_from(i).ok()).unwrap_or(0)
+    }
+
+    /// The hour's encounters: each loaded trade ship that left a system
+    /// where a clan lies in wait may be stopped.
     pub fn raid_hour(&mut self, economy: &mut Economy, hour: u64, events: &mut Vec<EventKind>) {
+        self.refuse_unanswered(economy, hour, events);
         if self.cells.is_empty() {
             return;
         }
@@ -110,64 +178,97 @@ impl Pirates {
             {
                 continue;
             }
-            let value = self.raid(c, (i, hour), economy);
-            events.push(EventKind::TraderRaided {
-                cell: self.cells[c].id,
-                trader: u32::try_from(i).unwrap_or(u32::MAX),
-                system: from,
-                value,
-            });
+            self.stop(c, (i, hour), economy, events);
         }
     }
 
-    /// Cell `c` raids trader `i`: the loot goes on the haven's market and
-    /// the cell is paid its fence share. Returns the loot's value there.
+    /// Clan `c` attacks trader `i`: a raid at the refusal chance.
+    fn attack(
+        &mut self,
+        c: usize,
+        (i, hour): (usize, u64),
+        economy: &mut Economy,
+        events: &mut Vec<EventKind>,
+    ) {
+        if self.rng.below(100) >= u64::from(self.tuning.refuse_raid_pct) {
+            return;
+        }
+        let system = self.cells[c].system;
+        let value = self.raid(c, (i, hour), economy);
+        events.push(EventKind::TraderRaided {
+            cell: self.cells[c].id,
+            trader: u32::try_from(i).unwrap_or(u32::MAX),
+            system,
+            value,
+        });
+    }
+
+    /// Clan `c` raids trader `i`: the loot goes on the haven's market and
+    /// the clan is paid its fence share. Returns the loot's value there.
     fn raid(&mut self, c: usize, (i, hour): (usize, u64), economy: &mut Economy) -> u64 {
         let t = &self.tuning;
         let cell = &mut self.cells[c];
         let today = economy.day;
-        let trader = &mut economy.traders[i];
-        let taken = trader.raided(
+        let taken = economy.traders[i].raided(
             t.raid_take_pct,
             (cell.system, hour),
             (today, today + t.avoid_days),
         );
-        let haven = &mut economy.worlds[usize::from(cell.haven)];
-        let mut value = 0;
-        for (g, units) in taken {
-            let g = usize::from(g);
-            haven.stock[g] += u64::from(units);
-            value += u64::from(units) * u64::from(haven.price[g]);
-        }
+        let value = fence(cell.haven, &taken, economy);
         cell.credits += value * u64::from(t.fence_pct) / 100;
         value
     }
 
-    /// The day: new cells form, each pays its upkeep, buys or loses ships
-    /// and moves on when its wait is over; cells with no ships are gone.
-    pub fn day(&mut self, economy: &Economy, control: &[u8], events: &mut Vec<EventKind>) {
-        self.form(economy, control, events);
-        let today = economy.day;
+    /// The day: new clans form, each pays its upkeep, buys or loses ships
+    /// and moves on when its wait is over; clans that meet fight; clans
+    /// with no ships are gone.
+    pub fn day(&mut self, g: &Ground, m: &mut Military, events: &mut Vec<EventKind>) {
+        self.form(g, m, events);
+        let today = g.economy.day;
         for c in 0..self.cells.len() {
-            self.upkeep(c);
-            let cell = &mut self.cells[c];
-            if today >= cell.move_day {
-                cell.system =
-                    sim_ai::pirate::choose_target(cell.haven_system, &cell.grounds, &mut self.rng);
-                cell.move_day = today + self.tuning.stay_days;
+            self.upkeep(c, m);
+            if today >= self.cells[c].move_day {
+                self.move_on(c, g, today);
             }
         }
-        for cell in self.cells.iter().filter(|c| c.ships == 0) {
-            events.push(EventKind::PirateCellGone { cell: cell.id });
-        }
-        self.cells.retain(|c| c.ships > 0);
+        self.meet(g, m, events);
+        self.bury(events);
     }
 
-    /// Cell `c` pays its ships (or goes hungry and loses one every
-    /// `starve_days`), then buys a ship if it has twice the price spare.
-    fn upkeep(&mut self, c: usize) {
+    /// Clan `c` goes to lie in wait somewhere else.
+    fn move_on(&mut self, c: usize, g: &Ground, today: u32) {
         let cell = &mut self.cells[c];
-        let cost = u64::from(cell.ships) * self.tuning.upkeep_per_ship;
+        let hated: Vec<u16> = cell
+            .grounds
+            .iter()
+            .copied()
+            .filter(|&s| {
+                let home = g.homes.get(usize::from(s)).copied().flatten();
+                home.is_some() && home == cell.against
+            })
+            .collect();
+        cell.system = sim_ai::pirate::choose_target(
+            cell.haven_system,
+            (&cell.grounds, &hated),
+            &mut self.rng,
+        );
+        cell.move_day = today + self.tuning.stay_days;
+    }
+
+    /// Removes clans with no ships left.
+    fn bury(&mut self, events: &mut Vec<EventKind>) {
+        for cell in self.cells.iter().filter(|c| c.ships.is_empty()) {
+            events.push(EventKind::PirateCellGone { cell: cell.id });
+        }
+        self.cells.retain(|c| !c.ships.is_empty());
+    }
+
+    /// Clan `c` pays its ships (or goes hungry and loses one every
+    /// `starve_days`), then buys a ship if it has twice the price spare.
+    fn upkeep(&mut self, c: usize, m: &mut Military) {
+        let class = self.class(m);
+        let cell = &mut self.cells[c];
+        let cost = u64::from(cell.size()) * self.tuning.upkeep_per_ship;
         if cell.credits >= cost {
             cell.credits -= cost;
             cell.hungry_days = 0;
@@ -175,24 +276,27 @@ impl Pirates {
             cell.credits = 0;
             cell.hungry_days += 1;
             if cell.hungry_days.is_multiple_of(self.starve_days.max(1)) {
-                cell.ships = cell.ships.saturating_sub(1);
+                cell.ships.pop();
             }
         }
-        if cell.credits > 2 * self.ship_price && cell.ships < self.ships_max {
+        if cell.credits > 2 * self.ship_price
+            && cell.size() < self.tuning.ships_max
+            && let Some(ship) = m.new_ship(class)
+        {
             cell.credits -= self.ship_price;
-            cell.ships += 1;
+            cell.ships.push(ship);
         }
     }
 
-    /// Forms the starting cells on the first day, then one at a time,
+    /// Forms the starting clans on the first day, then one at a time,
     /// `respawn_days` apart, while fewer than `cells` remain.
-    fn form(&mut self, economy: &Economy, control: &[u8], events: &mut Vec<EventKind>) {
+    fn form(&mut self, g: &Ground, m: &mut Military, events: &mut Vec<EventKind>) {
         let (cells, respawn) = (self.tuning.cells, self.tuning.respawn_days);
-        let today = economy.day;
+        let today = g.economy.day;
         while self.cells.len() < cells as usize
             && (self.formed < cells || today >= self.last_formed + respawn)
         {
-            let Some(cell) = self.new_cell(economy, control) else {
+            let Some(cell) = self.new_cell(g, m) else {
                 return;
             };
             events.push(EventKind::PirateCellFormed {
@@ -205,30 +309,37 @@ impl Pirates {
         }
     }
 
-    /// A new cell with a haven on an independent world in a system no
-    /// faction holds any world in and no other cell uses (else any
-    /// independent world in such a system), if there is one.
-    fn new_cell(&mut self, economy: &Economy, control: &[u8]) -> Option<Cell> {
-        let haven = self.find_haven(economy, control)?;
-        let haven_system = economy.world_systems()[usize::from(haven)];
-        let systems = economy.system_count();
-        let grounds = sim_ai::pirate::hunting_grounds(
-            haven_system,
-            self.tuning.raid_reach_hours,
-            economy.routes(),
-            systems,
-        );
-        Some(Cell {
+    /// A new clan with a haven on an independent world in a system no
+    /// faction holds any world in and no other clan uses (else any
+    /// independent world in such a system), if there is one. Temperaments
+    /// and grudges go round in turn, so the first clans differ.
+    fn new_cell(&mut self, g: &Ground, m: &mut Military) -> Option<Cell> {
+        let haven = self.find_haven(g.economy, g.control)?;
+        let class = self.class(m);
+        let ships = (0..self.tuning.start_ships)
+            .filter_map(|_| m.new_ship(class))
+            .collect();
+        let turn = |n: usize| usize::try_from(self.formed).unwrap_or(0) % n.max(1);
+        let temper = u8::try_from(turn(self.tuning.tempers.len())).unwrap_or(0);
+        let against = (g.factions > 0)
+            .then(|| u8::try_from(turn(usize::from(g.factions))).ok())
+            .flatten();
+        let mut cell = Cell {
             id: u16::try_from(self.formed).unwrap_or(u16::MAX),
+            temper,
+            against,
             haven,
-            haven_system,
-            system: haven_system,
-            move_day: economy.day,
-            ships: self.tuning.start_ships,
+            haven_system: 0,
+            system: 0,
+            move_day: g.economy.day,
+            ships,
             credits: self.ship_price,
             hungry_days: 0,
-            grounds,
-        })
+            refusals: Vec::new(),
+            grounds: Vec::new(),
+        };
+        settle(&mut cell, haven, self.tuning.raid_reach_hours, g.economy);
+        Some(cell)
     }
 
     /// A random haven world (see `new_cell`).
@@ -250,20 +361,52 @@ impl Pirates {
         pool.get(i).and_then(|&x| u16::try_from(x).ok())
     }
 
-    /// Writes nothing until a cell has formed (a run shorter than a day,
+    /// Writes nothing until a clan has formed (a run shorter than a day,
     /// like the ship golden test, keeps its hash).
     pub fn hash_into(&self, h: &mut StateHasher) {
         if self.formed == 0 {
             return;
         }
         h.write_u64(u64::from(self.formed) << 32 | u64::from(self.last_formed));
+        h.write_u64(self.duels);
+        h.write_u64(self.demand.as_ref().map_or(u64::MAX, |d| d.toll));
         for c in &self.cells {
             h.write_u64(u64::from(c.id) << 48 | u64::from(c.haven) << 32 | u64::from(c.system));
-            h.write_u64(u64::from(c.ships) << 32 | u64::from(c.hungry_days));
+            h.write_u64(u64::from(c.temper) << 32 | u64::from(c.hungry_days));
             h.write_u64(c.credits);
             h.write_u64(u64::from(c.move_day));
+            for r in &c.refusals {
+                h.write_u64(u64::from(r.trader) << 32 | u64::from(r.count));
+                h.write_u64(u64::from(r.last));
+            }
+            for s in &c.ships {
+                h.write_u64(u64::from(s.class));
+                s.ship.hash_into(h);
+            }
         }
     }
+}
+
+/// Puts goods on the market at `haven`; returns their value there.
+fn fence(haven: u16, taken: &[(u8, u32)], economy: &mut Economy) -> u64 {
+    let world = &mut economy.worlds[usize::from(haven)];
+    let mut value = 0;
+    for &(g, units) in taken {
+        let g = usize::from(g);
+        world.stock[g] += u64::from(units);
+        value += u64::from(units) * u64::from(world.price[g]);
+    }
+    value
+}
+
+/// Makes `haven` the clan's haven and works out its hunting grounds.
+fn settle(cell: &mut Cell, haven: u16, reach: u32, economy: &Economy) {
+    let system = economy.world_systems()[usize::from(haven)];
+    cell.haven = haven;
+    cell.haven_system = system;
+    cell.system = system;
+    cell.grounds =
+        sim_ai::pirate::hunting_grounds(system, reach, economy.routes(), economy.system_count());
 }
 
 #[cfg(test)]

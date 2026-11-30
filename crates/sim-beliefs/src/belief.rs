@@ -9,6 +9,8 @@ use crate::observe::Sighting;
 
 /// News items kept per faction (oldest dropped first).
 pub const HEARD_CAP: usize = 64;
+/// Raid reports kept per faction (oldest dropped first).
+pub const RAIDS_CAP: usize = 64;
 
 /// One piece of news a faction has heard: a shortage starting or ending at
 /// a world, as of the day it was seen there.
@@ -30,6 +32,11 @@ pub struct Beliefs {
     pub worlds: Vec<Option<Sighting>>,
     /// News heard, oldest first.
     pub heard: Vec<Heard>,
+    /// Where ships docking at its hub were raided: (system, day), oldest
+    /// first.
+    pub raids: Vec<(u16, u32)>,
+    /// Systems where its fleets learned pirates have a haven.
+    pub havens: Vec<u16>,
 }
 
 impl Beliefs {
@@ -39,7 +46,47 @@ impl Beliefs {
         Self {
             worlds: vec![None; worlds],
             heard: Vec::new(),
+            raids: Vec::new(),
+            havens: Vec::new(),
         }
+    }
+
+    /// Hears of raids, as (system, day); one already known is ignored.
+    pub fn learn_raids(&mut self, raids: &[(u16, u32)]) {
+        for r in raids {
+            if self.raids.contains(r) {
+                continue;
+            }
+            if self.raids.len() == RAIDS_CAP {
+                self.raids.remove(0);
+            }
+            self.raids.push(*r);
+        }
+    }
+
+    /// Learns of a pirate haven in `system`.
+    pub fn learn_haven(&mut self, system: u16) {
+        if !self.havens.contains(&system) {
+            self.havens.push(system);
+        }
+    }
+
+    /// The haven in `system` is no more, as far as it knows.
+    pub fn forget_haven(&mut self, system: u16) {
+        self.havens.retain(|&s| s != system);
+    }
+
+    /// Systems raids were reported in since `from`, with how many.
+    #[must_use]
+    pub fn raided_since(&self, from: u32) -> Vec<(u16, u32)> {
+        let mut out: Vec<(u16, u32)> = Vec::new();
+        for &(system, _) in self.raids.iter().filter(|r| r.1 >= from) {
+            match out.iter_mut().find(|e| e.0 == system) {
+                Some(e) => e.1 += 1,
+                None => out.push((system, 1)),
+            }
+        }
+        out
     }
 
     /// Takes in a sighting if it is newer than what is believed (an equally

@@ -170,6 +170,16 @@ impl Trader {
         taken
     }
 
+    /// Where and when it remembers being raided, as (system, day);
+    /// `memory` is how many days a raid is remembered.
+    #[must_use]
+    pub fn raid_reports(&self, memory: u32) -> Vec<(u16, u32)> {
+        self.avoid
+            .iter()
+            .map(|&(s, until)| (s, until.saturating_sub(memory)))
+            .collect()
+    }
+
     /// Steers clear of `system` until day `until` (forgetting expired
     /// ones; at most `AVOID_MAX` kept, the oldest dropped).
     pub fn avoid_until(&mut self, system: u16, today: u32, until: u32) {
