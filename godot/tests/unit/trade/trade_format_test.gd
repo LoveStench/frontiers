@@ -24,9 +24,20 @@ func test_clock_pads_hour() -> void:
 
 func test_location_docked_and_under_way() -> void:
 	var g: Dictionary = TradeFixtures.galaxy()
-	assert_str(TradeFormat.location(TradeFixtures.player(), g)).is_equal("Docked at Elsk")
+	assert_str(TradeFormat.location(TradeFixtures.player(), g)).is_equal("Docked at Elsk Prime")
 	assert_str(TradeFormat.location(TradeFixtures.travelling(), g)).is_equal(
 		"Under way: Elsk → Marmund"
+	)
+
+
+func test_location_flying_between_planets_names_the_planet() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	assert_str(TradeFormat.location(TradeFixtures.flying(), g)).is_equal("Flying to Elsk Station")
+
+
+func test_route_lines_flying_between_planets_names_the_planet() -> void:
+	assert_array(TradeFormat.route_lines(TradeFixtures.flying(), TradeFixtures.galaxy(), 100)).is_equal(
+		["Elsk Station · in 1 h"]
 	)
 
 

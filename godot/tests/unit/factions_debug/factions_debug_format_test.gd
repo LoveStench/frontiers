@@ -270,7 +270,7 @@ func test_chronicle_lines_for_wars_and_pirates() -> void:
 			"Year 0, day 40: Merchants of the Glacier declares war on Federation of Sol.",
 			"Year 0, day 40: Federation of Sol and Merchants of the Glacier make peace "
 			+ "after 200 days of war.",
-			"Year 0, day 40: Battle at Fenovane: Federation of Sol loses 1 ships, "
+			"Year 0, day 40: Battle at Fenovane: Federation of Sol loses 1 ship, "
 			+ "Merchants of the Glacier loses 3.",
 			"Year 0, day 40: Pirate cell 2 makes its haven at Marmund II.",
 			"Year 0, day 40: Pirate cell 2 loses its last ship.",

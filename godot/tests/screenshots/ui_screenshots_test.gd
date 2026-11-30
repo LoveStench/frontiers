@@ -40,7 +40,7 @@ static func shots_dir() -> String:
 ## Saves the window as `name`.png after the screen has settled.
 func _shoot(name: String) -> void:
 	# Rest the mouse in an empty corner so no tooltip or hover shows.
-	_runner.simulate_mouse_move(Vector2(1279, 719))
+	_runner.simulate_mouse_move(Vector2(1919, 1079))
 	await _runner.simulate_frames(6)
 	await RenderingServer.frame_post_draw
 	var image: Image = _runner.scene().get_viewport().get_texture().get_image()
@@ -62,10 +62,29 @@ func _shoot_trade(prefix: String) -> void:
 	var map: TradeMap = _runner.find_child("TradeMap") as TradeMap
 	map.canvas.select(maxi(_bridge().player_state().get("docked", 0), 0))
 	await _shoot(prefix + "_trade_map")
-	_runner.simulate_action_pressed("trade_show_market")
+	await _show_market()
 	var market: MarketView = _runner.find_child("MarketView") as MarketView
 	market.select_good(0)
 	await _shoot(prefix + "_market")
+	for w: int in MarketRows.worlds_in(
+		_bridge().player_state().get("docked", -1),
+		_bridge().galaxy_state(),
+	):
+		if not w == _bridge().player_state().get("docked_world", -1):
+			market.select_world(w)
+			await _shoot(prefix + "_market_other_planet")
+			break
+
+
+## Opens the market and waits until it shows (an action sent in the frame
+## the window opens could be lost, and the shot was then of the map).
+func _show_market() -> void:
+	var market: MarketView = _runner.find_child("MarketView") as MarketView
+	_runner.simulate_action_pressed("trade_show_market")
+	await _runner.simulate_frames(2)
+	if not market.is_visible_in_tree():
+		_runner.simulate_action_pressed("trade_show_market")
+	await _runner.await_func_on(market, "is_visible_in_tree").wait_until(2000).is_true()
 
 
 func _shoot_dev_tabs(prefix: String) -> void:
@@ -124,6 +143,6 @@ func test_screenshots_of_the_raid_notice() -> void:
 	screen.trade_map.set_state(galaxy, p, _bridge().economy_state(), goods, _bridge().day() * 24)
 	screen.trade_map.canvas.select(p["last_raid"]["system"])
 	await _shoot("raid_trade_map")
-	_runner.simulate_action_pressed("trade_show_market")
+	await _show_market()
 	screen.market.set_state(galaxy, _bridge().economy_state(), p, goods)
 	await _shoot("raid_market")

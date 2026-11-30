@@ -70,6 +70,10 @@ func _ready() -> void:
 	)
 	market.quote_fn = func(w: int, g: int, q: int, s: bool) -> Dictionary:
 		return _bridge.quote(w, g, q, s)
+	market.fly_requested.connect(
+		func(w: int) -> void:
+			travel_to(_bridge.player_state().get("docked", -1), w),
+	)
 	market.buy_requested.connect(
 		func(w: int, g: int, q: int) -> void:
 			_order(
@@ -149,10 +153,14 @@ func select_speed(index: int) -> void:
 	_bridge.set_paused(false)
 
 
-func travel_to(system: int) -> void:
+## Sets off for `system`, to planet `world` of it (-1: its port).
+func travel_to(system: int, world: int = -1) -> void:
 	_order(
 		func() -> void:
-			_bridge.travel_to(system),
+			if world < 0:
+				_bridge.travel_to(system)
+			else:
+				_bridge.travel_to_world(system, world),
 	)
 
 

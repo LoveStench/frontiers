@@ -94,6 +94,7 @@ theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 autowrap_mode = 3
 
 [node name="ModeRow" type="HBoxContainer" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="BuyModeButton" type="Button" parent="TradePanel/TradeVBox/ModeRow"]
@@ -114,11 +115,13 @@ button_group = SubResource("ButtonGroup_mode")
 text = "Sell"
 
 [node name="QtyTitle" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 text = "Quantity"
 
 [node name="QtyRow" type="HBoxContainer" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="LessButton" type="Button" parent="TradePanel/TradeVBox/QtyRow"]

@@ -41,13 +41,17 @@ static func good_name(good: int, goods: Array) -> String:
 	return goods[good].get("name", "?") if good >= 0 and good < goods.size() else "?"
 
 
-## "Docked at Elsk" or "Under way: Elsk → Marmund".
+## "Docked at Elsk Prime", "Flying to Elsk Station" or
+## "Under way: Elsk → Marmund".
 static func location(player: Dictionary, galaxy: Dictionary) -> String:
 	if player.is_empty():
 		return ""
 	var docked: int = player.get("docked", -1)
 	if docked >= 0:
-		return "Docked at " + system_name(docked, galaxy)
+		var at: int = player.get("docked_world", -1)
+		return "Docked at " + (world_name(at, galaxy) if at >= 0 else system_name(docked, galaxy))
+	if player.get("from", -1) == player.get("to", -2):
+		return "Flying to " + world_name(player.get("land", -1), galaxy)
 	return (
 		"Under way: %s → %s"
 		% [system_name(player.get("from", -1), galaxy), system_name(player.get("to", -1), galaxy)]
@@ -68,7 +72,12 @@ static func route_lines(player: Dictionary, galaxy: Dictionary, hour_now: int) -
 		return out
 	var at: int = player.get("to", -1)
 	var hours: int = int(player.get("arrive", 0)) - hour_now
-	out.append("%s · %s" % [system_name(at, galaxy), eta(hours)])
+	var local: bool = player.get("from", -1) == at
+	var first: String = world_name(player.get("land", -1), galaxy) if local else system_name(
+		at,
+		galaxy,
+	)
+	out.append("%s · %s" % [first, eta(hours)])
 	for next: int in player.get("rest", PackedInt64Array()):
 		hours += lane_hours(at, next, galaxy)
 		at = next

@@ -15,11 +15,12 @@ const HEADERS: Array[String] = [
 ]
 
 
-## One toggle button per world in `worlds`, the chosen one pressed.
+## One toggle button per world in `worlds`. `shown` is [the chosen world
+## (pressed), the planet you are at (marked "here")].
 static func sync_world_tabs(
 	box: Container,
 	worlds: Array[int],
-	chosen: int,
+	shown: Array[int],
 	galaxy: Dictionary,
 	on_pick: Callable,
 ) -> void:
@@ -34,8 +35,9 @@ static func sync_world_tabs(
 			continue
 		var w: int = worlds[i]
 		var kind: String = galaxy["worlds"][w].get("kind", "")
-		b.text = "%s · %s" % [TradeFormat.world_name(w, galaxy), kind]
-		b.button_pressed = w == chosen
+		var mark: String = " · here" if w == shown[1] else ""
+		b.text = "%s · %s%s" % [TradeFormat.world_name(w, galaxy), kind, mark]
+		b.button_pressed = w == shown[0]
 		for c: Dictionary in b.pressed.get_connections():
 			b.pressed.disconnect(c["callable"])
 		b.pressed.connect(on_pick.bind(w))

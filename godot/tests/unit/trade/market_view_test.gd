@@ -17,8 +17,42 @@ func _make_view() -> MarketView:
 	return view
 
 
-func test_docked_view_picks_the_first_world_here() -> void:
+func test_docked_view_picks_the_planet_you_are_at() -> void:
 	assert_int(_make_view().world).is_equal(0)
+
+
+func test_another_planet_shows_prices_but_offers_the_flight() -> void:
+	var view: MarketView = _make_view()
+	view.select_world(1)
+	assert_bool(view.is_here()).is_false()
+	assert_str((view.get_node("%ConfirmButton") as Button).text).is_equal("Fly here · 1 h")
+	assert_bool((view.get_node("%ConfirmButton") as Button).disabled).is_false()
+	assert_bool((view.get_node("%QtyRow") as Control).visible).is_false()
+	assert_str((view.get_node("%LiveBadge") as Label).text).is_equal(
+		"● LIVE · Elsk Station is 1 h away"
+	)
+
+
+func test_confirm_at_another_planet_asks_to_fly() -> void:
+	var view: MarketView = _make_view()
+	view.select_world(1)
+	var monitor: GdUnitSignalAssert = assert_signal(monitor_signals(view, false))
+	view.confirm()
+	await monitor.is_emitted("fly_requested", [1])
+
+
+func test_landing_shows_the_planet_you_landed_on() -> void:
+	var view: MarketView = _make_view()
+	var p: Dictionary = TradeFixtures.player()
+	p["docked_world"] = 1
+	view.set_state(TradeFixtures.galaxy(), TradeFixtures.economy(), p, TradeFixtures.goods())
+	assert_int(view.world).is_equal(1)
+	assert_bool((view.get_node("%QtyRow") as Control).visible).is_true()
+
+
+func test_your_planet_is_marked_on_its_tab() -> void:
+	var tabs: Container = _make_view().get_node("%WorldTabs") as Container
+	assert_str((tabs.get_child(0) as Button).text).is_equal("Elsk Prime · agricultural · here")
 
 
 func test_world_tabs_list_the_worlds_here() -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/trade/trade_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://scenes/trade/trade_map.tscn" id="2_map"]
@@ -8,10 +8,25 @@
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_view"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.176, 0.176, 0.176, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="Theme" id="Theme_trade"]
+PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
+
 [node name="TradeScreen" type="VBoxContainer"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+theme = SubResource("Theme_trade")
 theme_override_constants/separation = 12
 script = ExtResource("1_screen")
 
