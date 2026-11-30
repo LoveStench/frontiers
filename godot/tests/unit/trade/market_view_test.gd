@@ -50,6 +50,12 @@ func test_landing_shows_the_planet_you_landed_on() -> void:
 	assert_bool((view.get_node("%QtyRow") as Control).visible).is_true()
 
 
+func test_traffic_is_only_the_planet_shown() -> void:
+	var view: MarketView = _make_view()
+	view.select_world(1)
+	assert_str((view.get_node("%TrafficLines") as Label).text).is_equal("No trades seen here yet.")
+
+
 func test_your_planet_is_marked_on_its_tab() -> void:
 	var tabs: Container = _make_view().get_node("%WorldTabs") as Container
 	assert_str((tabs.get_child(0) as Button).text).is_equal("Elsk Prime · agricultural · here")

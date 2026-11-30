@@ -31,7 +31,7 @@ script = ExtResource("2_canvas")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.690196, 0.733333, 1)
 theme_override_font_sizes/font_size = 12
-text = "green: live, you are docked there   ·   grey: remembered, fades with age   ·   red ring: pirates raided you there (remembered 90 days)   ·   ? on a dashed lane: unknown, go there to chart it   ·   click a system · drag to pan · wheel to zoom"
+text = "green: live, the system you are in   ·   grey: remembered, fades with age   ·   red ring: pirates raided you there (remembered 90 days)   ·   ? on a dashed lane: unknown, go there to chart it   ·   click a system · drag to pan · wheel to zoom"
 autowrap_mode = 3
 
 [node name="SideScroll" type="ScrollContainer" parent="."]

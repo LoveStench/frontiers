@@ -49,7 +49,7 @@ var _cells: Array = []
 @onready var _preview: Label = %PreviewLines
 @onready var _confirm: Button = %ConfirmButton
 @onready var _refusal: Label = %RefusalLabel
-@onready var _trade_controls: Array[Control] = [%ModeRow, %QtyTitle, %QtyRow]
+@onready var _trade_controls: Array[Control] = [%ModeRow, %QtyTitle, %QtyRow, %ImpactNote]
 
 
 func _ready() -> void:
@@ -190,8 +190,12 @@ func _show_rows() -> void:
 func _traffic_text() -> String:
 	var lines: Array[String] = []
 	var me: int = _player.get("trader", -1)
-	var traffic: Array = _player.get("traffic", [])
-	var raid: Dictionary = _player.get("last_raid", { })
+	# Only the planet shown; a raid is listed at your own.
+	var traffic: Array = _player.get("traffic", []).filter(
+		func(n: Dictionary) -> bool:
+			return n.get("world", -1) == world,
+	)
+	var raid: Dictionary = _player.get("last_raid", { }) if is_here() else { }
 	var raid_shown: bool = raid.is_empty()
 	for i: int in range(traffic.size() - 1, -1, -1):
 		if not raid_shown and int(raid["hour"]) >= int(traffic[i].get("hour", 0)):
@@ -207,7 +211,8 @@ func _traffic_text() -> String:
 func _show_flight() -> void:
 	_trade_title.text = TradeFormat.world_name(world, _galaxy)
 	_trade_held.text = ""
-	_preview.text = "You trade only at the planet you are at. Its prices may move before you land."
+	_preview.text = "You trade only at the planet you are at. Prices at %s may move before you arrive." \
+			% TradeFormat.world_name(world, _galaxy)
 	_confirm.disabled = false
 	_confirm.text = "Fly here · %d h" % _flight_hours()
 
@@ -216,6 +221,7 @@ func _refresh_trade() -> void:
 	var elsewhere: bool = world >= 0 and not is_here()
 	for control: Control in _trade_controls:
 		control.visible = not elsewhere
+	_trade_held.visible = not elsewhere
 	if elsewhere:
 		_show_flight()
 		return

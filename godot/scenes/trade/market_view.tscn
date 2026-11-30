@@ -164,6 +164,7 @@ disabled = true
 text = "Trade"
 
 [node name="ImpactNote" type="Label" parent="TradePanel/TradeVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.592157, 0.639216, 1)
 theme_override_font_sizes/font_size = 12
