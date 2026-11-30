@@ -187,15 +187,18 @@ Opinion is layered: **faction → system → world**, each acting as a modifier 
 - *World standing* drives port access, markets, local contracts.
 - *System standing* sits between them (local law and patrols).
 - *Individuals* add a personal modifier.
+- **Who remembers (Draft 69) [DECIDED]:** factions and worlds, plus a crew only about ships it has met. System standing is worked out from its worlds, not stored.
 A world may love you while its faction hates you; each layer controls what it actually controls.
 
 ### Alignment [DECIDED]
 - Two axes: **principled ↔ mercenary** and **ruthless ↔ merciful**. Every crew (player and NPC) has them.
 - It is **mechanical, not just flavour**: each deed carries tags; each faction/entity has **values** (weights over tags). The same deed raises standing with one entity and lowers it with another.
 - Alignment is the **running summary of deed tags**: repeated actions strengthen it, opposite actions reverse it (with inertia, so one act doesn't flip it).
+- **Deed tags (Draft 69) [DECIDED: about 12 to start; the list is PROPOSED]:** aid, trade, smuggle, betray, kill, spare, rescue, raid, pay tribute, defy, break contract, explore. Tags and each faction's weights are data, and a missing weight counts as 0, so a new tag changes nothing until something earns it and someone weighs it.
 - **Desperation:** a desperate faction concedes its values to varying degrees (discounts value-misaligned deeds, accepts pacts with normally disliked parties). [DECIDED in principle; mechanism PROPOSED: a desperation scalar from threat vs strength/resources scales how much value mismatch is tolerated.]
 
 ### News [DECIDED]
+- **Every deed needs a carrier (Draft 69):** nothing is known at once, not even public acts. With no surviving witness, no one hears.
 - **Any witness who survives can carry news.** Killing all witnesses suppresses it (a valid tactic; ties to Collector "impunity").
 - News travels by ship to a **hub node** of the faction (replaces "homeworld"; Pirates and Crabs lack a single capital). Once it reaches a hub it is **instantly known faction-wide**. This builds in a delay. **As built (Stage 8a, Draft 53):** ships carry their market sightings (stock, population, shortages with the day seen); any ship that docks at a faction's hub hands over whatever is newer than the faction knows, and a faction watches its own hub system every day. A change in a world's shortages since the last sighting becomes news heard, with the day seen and the day learned. Since Stage 8c (Draft 56) sightings also carry each faction's fleet strength in the system, so factions judge rivals' forces from news too. Witnessed events (battles) and interception are still to come.
 - Factions react to world events with the same delays. [PROPOSED] Couriers/news ships can potentially be intercepted.
@@ -203,6 +206,7 @@ A world may love you while its faction hates you; each layer controls what it ac
 ### Opinion tiers & drift [DECIDED]
 - A numeric value underlies each opinion; crossing thresholds changes the player-facing label.
 - Negative ladder: **neutral > Unwelcome > Marked > Anathema** (prices worsen → you're hunted → blacklisted / attacked on sight). Positive ladder: **neutral > Welcome > Honoured > Kin**. [DECIDED structure; names provisional, change anytime.] Factions may later override labels with their own flavour (e.g., the Cult's "Observed" / "Marked for Harvest") over the same underlying tiers.
+- **In Stage 9 (Draft 69) [DECIDED]:** falling tiers bring worse prices, then refused contracts, then refused docking. Being hunted waits for Stage 14.
 - **Ratchet drift:** values drift toward neutral over time but **never back across the threshold of the tier reached**. Pushed into *hated*, the value drifts back to the *hated* threshold and stops (does not recover to *disliked*). Leaving a faction alone helps you return; good deeds are partly forgotten but not erased. Applies in both directions. Factions remember.
 - **Blacklist:** a faction may blacklist you if pushed too far. Not working with a faction is also their decision to make. A blacklist is **not permanent**: it can be lifted only by something extraordinary (leadership change in the faction, or a huge service), rare but possible. [DECIDED — if "drop it" meant dropping blacklists entirely, revisit.]
 
@@ -287,6 +291,8 @@ Every contract should be a set of *constraints on the ship*:
 - **Source: real sim state.** A shortfall (stock below threshold), a faction logistics gap or a recent event (raid, blockade) posts a contract if no NPC crew is covering it. **Desire-led contracts** also exist: a faction that hates another may request a raid to weaken it, or ask for help for an ally in peril. NPC crews take these too, based on their inclinations.
 - **Competition:** NPC crews take the same contracts, and a contract can be taken before you arrive. **Call out** when a crew has targeted one and will get there first; **tell the player** when a contract was taken before them, and offer the option to **intercept the other crew**. Show a contract's age.
 - **Core types (for now):** delivery, escort, exploration, smuggling, fauna capture, rescue, combat (hunt a pirate, defend a convoy). Flavour quests (key-NPC transport, strike missions) are the same templates with different parameters.
+- **Types in Stage 9 (Draft 69) [DECIDED]:** delivery, exploration, smuggling and rescue. Combat and escort wait for Stage 14, fauna capture for ship hazards.
+- **Why take one over trading (Draft 69) [DECIDED]:** it pays well (above market) and earns standing with factions. Later: unique rewards, items that upgrades require, and narrative pieces.
 - **Pricing:** reward comes from need urgency and the poster's desperation, plus risk (route danger, cargo legality). Desperate posters pay more.
 - **Terms:** deadline, failure terms (reputation cost, possible penalty) and requirements (cargo condition, ship constraints, standing). A contract is **taken down if its deadline becomes impossible to meet**. **High-value contracts require a deposit/bond** (waived by the soft floor, §10b) and **push the sim harder in their direction than normal**: a decent bonus, not a large one.
 - **Consequences are real:** delivered goods enter the world's stock; failure leaves the shortfall. Contracts can chain (a rescue leads to an escort).
@@ -770,6 +776,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 69 — Stage 9 choices: about 12 deed tags as data, every deed needs a carrier, factions and worlds remember (crews only ships they met), what low tiers do before combat (§5c); first contract types and what makes them worth taking (§6b). All 400 traders become crews that can be killed (build-order Stage 9).
 - Draft 68 — Water rule in generation (§5b-3). Fates (§7b): falls should come mostly from the player tipping the scales; measured with player bots from Stage 9, and only nudged if bots do not cause more.
 - Draft 67 — Fates (§7b Fates) and the Merchants' war supply and growth compulsion (§7b Merchants) as built.
 - Draft 66 — Pirate clans and tolls as built (§7b Pirates): encounters by temperament, tolls and refusals, real ships in duels, clans absorbing each other, factions hunting and sacking havens.
