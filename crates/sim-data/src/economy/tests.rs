@@ -159,7 +159,7 @@ fn tuning_zero_player_memory_is_error() {
 
 #[test]
 fn tuning_grow_cover_over_100_is_error() {
-    let text = TUNING.replace("grow_with_cover_pct = 50", "grow_with_cover_pct = 150");
+    let text = TUNING.replace("grow_with_cover_pct = 100", "grow_with_cover_pct = 150");
     let mut errors = Errors::default();
     parse_tuning("economy/economy.toml", &text, &mut errors);
     assert!(

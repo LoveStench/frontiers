@@ -126,7 +126,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 **Worlds**
 - **Population** is drawn from a range set by the world's type.
 - Per million people per day, each type **makes** outputs and **needs** inputs. It also **wants** some goods, which it consumes when it can get them but which hurt nothing when missing. Everyone eats and drinks.
-- **Effects of shortage:** a short industry input cuts output, but never below 60%. Only food and water decide whether the population grows or shrinks (slowly; about +1%/year when fed). It grows only while food and water are also **stocked at half the wanted stock or more** (`grow_with_cover_pct`), so a world levels off below what it can be supplied with instead of growing into famine again and again [Draft 53].
+- **Effects of shortage:** a short industry input cuts output, but never below 60%. Only food and water decide whether the population grows or shrinks (slowly; about +1%/year when fed). It grows only while food and water are also **stocked at the full wanted stock or more** (`grow_with_cover_pct`, 100%; half until Draft 60), so a world levels off below what it can be supplied with instead of growing into famine again and again [Draft 53]. At half, people tripled in 100 years against a fixed trader fleet, and big worlds growing on half-empty larders took the food small worlds needed.
 
 **Markets**
 - A world wants 45 days of its own use in stock.
@@ -157,7 +157,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 - shortages still starting after year one;
 - **people rarely go hungry** (Stage 6b, Draft 54), counted after year one: each seed at most 2% of world-days hungry and no world hungry more than 25% of its days; the median seed at most 0.5% and its worst world at most 10%.
 
-**Result:** 100 of 100 seeds pass. After Stage 6b the worst world in any seed was hungry 12.7% of its days and the hungriest seed lost 0.2% of world-days (from 49.8% and 1.8% on the median seed before).
+**Result:** 100 of 100 seeds pass; over 100 years too since Draft 60 (worst world in any seed hungry 5.5% of its days). After Stage 6b the worst world in any seed was hungry 12.7% of its days and the hungriest seed lost 0.2% of world-days (from 49.8% and 1.8% on the median seed before).
 
 **Generation-time budget (sweep):** the dev-PC sweep budget is **≤12 min for 100 seeds × 100 years** (raised from 10 in Stage 6b, when in-system runs made traders plan about 12% more often).
 
@@ -710,6 +710,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 60 — Hunger over 100 years (§5b-3): a world grows only while food and water are at the full wanted stock (`grow_with_cover_pct` 50 to 100). Seed 93's world 187 starved because big worlds kept growing on half-empty larders.
 - Draft 59 — Stage 8d as built (§7b "As built: hegemony, coalitions, Federation and Cromdar"): hegemony score and hegemon, coalitions, generic faction traits (restraint and deterrence, war need, manpower, succession by challenge), occupation costs for every conqueror, and the dev hegemon lever with a full navy. Criterion 4's band agreed: 0.5–6 churn events a decade in at least 80% of seeds (§4).
 - Draft 58 — Internal strife acts on territory (§8.1): from the day a faction becomes the hegemon, its worlds outside its home region and hub system lose influence weekly, more for a higher score and for each year of strife, and strife lasts until its score falls well below the hegemony's end line. Worlds strife breaks away secede and are closed to that faction for about ten years. It replaces strife as extra upkeep, which never bit because a hegemon's levy far exceeded its upkeep.
 - Draft 57 — Steam Deck and controllers dropped as targets: Windows and Linux, keyboard and mouse only (§16). Ship crew (§11): internal comms decides whether crew know their ship exactly or work from beliefs; ship incidents with cause links held in ship state, outside the galaxy event log; crew act unprompted by priority while individual orders stay. Proposed: ship fidelity follows the ship's state (§16 item 1). Zoom layers are decided with a plan of the game's views (§15b). UI principles live in `UI_DESIGN.md`.
