@@ -71,7 +71,7 @@ Phases at a glance:
 - Minimal galaxy map and market screen, whiteboarded and approved first; belief versus live prices shown differently.
 - Exit: **you can trade your way around a living economy** and see prices move from other ships' trade.
 
-### Stage 8: Factions v1 and beliefs (split into 8a-8e, each a stage and a playtest point)
+### Stage 8: Factions v1 and beliefs (split into 8a-8e2, each a stage and a playtest point)
 Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged: hegemony and coalition cycles appear in the sweep; AI code cannot reach ground truth; a readable chronicle.
 
 #### Stage 8a: Beliefs and news
@@ -101,10 +101,14 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Factions tab and chronicle show hegemony and coalitions (dev-only).
 - Exit: criteria 3 and 4 pass, on natural and levered seeds; AI still cannot reach ground truth; every earlier sweep criterion still passes.
 
-#### Stage 8e: Pirate clans, fates and the Merchants
-- Pirate clans (cells merge on contact; winners absorb losers), tolls (pay-and-pass; player-facing, so mock-up first), factions hunting pirate havens.
-- Toll stand-ins (DESIGN.md §7b Pirates): a refusal is resolved with the raid roll and standing is a per-clan refusal count; Stage 9 reputation and Stage 14 combat replace them.
-- Toll test states (repeatable): first demand (4,120 cr, cargo paid 6,300 cr, no history); broke (310 cr, refuse only); one refusal from attack (warning); paid a day ago (no demand); empty hold (no demand); past the grudge limit (no demand, straight to the raid roll). Screen: the side-panel mock-up (Toll B) on https://claude.ai/artifact/HdxojnBCqxkMvTdv8i9ydq.
+#### Stage 8e: Pirate clans and tolls
+Plan: `docs/plans/stage-8e-tolls.md` (DESIGN.md §7b Pirates).
+- Named clans (today's cells), tolls with grudges and protection, the toll panel and notices.
+- Toll stand-ins: a refusal is resolved with the raid roll and standing is a per-clan grudge; Stage 9 reputation and Stage 14 combat replace them.
+- Exit: the plan's test states pass, the sweep stays within its criteria, and you can pay or refuse a demand in play.
+
+#### Stage 8e2: Pirate fates and the Merchants
+- Clans merge on contact (winners absorb losers); factions hunt pirate havens.
 - Fates: a beaten major breaks into remnant pirate cells that remember their origin (§7b).
 - Merchants supplying both sides of a war and their growth compulsion; the Merchants-Cromdar investment loop waits for currencies.
 - Exit: the Stage 8 exit above.

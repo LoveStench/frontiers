@@ -397,6 +397,7 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
 - **Structure:** a **cell** is a few fleets plus a haven; cells merge into **clans** by absorbing others. About **3 innate clans** at start with different temperaments: grab-everything raiders, privateers for hire, smuggler-fences who avoid fights. Clans fight on contact; winners absorb losers.
 - **Economy:** pirates obey the same rules as everyone: they need **prey (traffic)**, a **haven/fence** to sell loot, and supply. Too many pirates starve their own prey; cutting havens cripples them — a natural balancing loop and a target for factions and the player.
 - **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience). [Draft 62]
+  - A demand is made **every time a ship with cargo leaves a system where a clan lies in wait** (unless protected or hunted). It replaces the ambush roll.
   - A demand **pauses the game**, because flying on past counts as refusing.
   - **Refusing leads to ship-to-ship combat.**
   - **Paying does not improve your standing with the pirates; refusing hurts it.** Once it is bad enough they stop demanding and simply attack.
@@ -404,7 +405,7 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - Standing is held **per clan**. It is repeated refusals that really hurt it, and the grudge **fades slowly** over time.
   - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
   - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
-  - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
+  - The roll after a refusal is far likelier than the old 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
 - **The toll demand on screen** [Draft 63; layout approved as a grey-box mock-up]:
   - A **side panel**, with the map still usable: you can pan, zoom and inspect, but not trade, set a course or unpause until you answer. The pause cannot be switched off.
   - Two choices, **Pay** and **Refuse**. With too little money, **Refuse is the only option**, and that forced refusal counts **half** as much against your standing as a chosen one. A ship with an **empty hold gets no demand**.
@@ -414,7 +415,7 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **The toll is worked out from the goods' base prices**, which pirates can know, never from what the ship paid (§16 item 3). The panel still shows what you paid as what you stand to lose.
   - **Starting values** (data, to tune): toll 10% of the cargo's value at base prices; 60% raid chance after a refusal, taking half of each lot; attacked on sight at a grudge of three chosen refusals; one refusal forgotten every 60 days.
   - **Getting away is told to you** as well as being raided.
-  - **Recorded events:** toll demanded, paid, refused (chosen or forced), and what led to each raid (ambush, refusal or attack on sight). Clans have names. The sim works out everything the screen shows.
+  - **Recorded events:** toll demanded, paid, refused (chosen or forced), and what led to each raid (refusal or attack on sight). Clans have names. The sim works out everything the screen shows.
 - **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
 
 ### Information & beliefs [DECIDED]
@@ -764,6 +765,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 64 — A toll demand is made every time a ship with cargo leaves a clan's waiting place, replacing the ambush (§7b). Stage 8e split: clans and tolls first (`docs/plans/stage-8e-tolls.md`), the rest as 8e2.
 - Draft 63 — Toll demand screen (§7b): side panel with a usable map, forced pause, Pay or Refuse (Refuse only when broke, counting half; no demand on an empty hold), 3 days' protection after paying, vague risk wording. Toll priced from base prices; a successful getaway is announced; starting values set.
 - Draft 62 — Pirate tolls (§7b): a demand pauses; refusing means ship combat; paying earns no standing, refusing loses it, and bad enough standing means attack without a demand; tolls are usually cheap; repeated refusals build a per-clan grudge that fades slowly; a refusal is far likelier to end in a raid than an ambush is; in Stage 8e a refusal uses the raid roll and standing is a per-clan refusal count. A crew can be given network information or, with high standing, join the network. Long-range communications direction noted, still [OPEN] (§15b).
 - Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Live information covers the whole system you are in; warship yards unchanged. Long-range communications added to the later pile as [OPEN] (§15b). Not built yet (Stage 8f).
