@@ -6,9 +6,11 @@
 //! the limits below. Writes `out/sweep_years.csv` (one row per seed-year) and
 //! `out/sweep_seeds.csv` (one row per seed) for `tools/analyse_sweep.py`.
 //! Seeds run on several threads; each seed is deterministic on its own.
+//! A run longer than `MID_YEARS` is also judged as it stood then, so one
+//! 100-year sweep stands for the 50-year one too.
 
 use std::fmt::Write as _;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use sim_core::lever::Lever;
@@ -23,6 +25,9 @@ use crate::sweep_hegemony::HegemonyTally;
 
 pub const YEARS_CSV: &str = "out/sweep_years.csv";
 pub const SEEDS_CSV: &str = "out/sweep_seeds.csv";
+
+/// A longer run is also judged as it stood after this many years.
+pub const MID_YEARS: u64 = 50;
 
 /// Galaxy trade must stay above this % of its peak (§4 criterion 1).
 pub const TRADE_FLOOR_PCT: u64 = 30;
@@ -70,6 +75,8 @@ pub struct SeedRun {
     pub hegemony: HegemonyTally,
     /// Wars, broken pacts and coalitions per decade (Stage 8d).
     pub churn: ChurnRow,
+    /// The run as it stood after `MID_YEARS`, if it went on longer.
+    pub mid: Option<Box<SeedRun>>,
     pub millis: u128,
 }
 
@@ -87,8 +94,23 @@ impl SeedRun {
             factions: FactionRow::default(),
             hegemony: HegemonyTally::default(),
             churn: ChurnRow::default(),
+            mid: None,
             millis: 0,
         }
+    }
+
+    /// Fills in the outcomes of the run as `sim` stands.
+    fn conclude(&mut self, sim: &Sim, (daily, hungry): (&[u64], &[u64]), watch: &WarWatch) {
+        let first = self.years.first().map_or(0, |y| y.shortages_started);
+        let total = sim.economy().stats.shortages_started;
+        self.later_shortages = total.saturating_sub(first);
+        self.lowest_trade_pct = lowest_trade_pct(daily);
+        let years = self.years.len() as u64;
+        let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
+        (self.hungry_permille, self.worst_world_hungry_permille) = hunger_permille(hungry, counted);
+        self.factions = FactionRow::of(sim, watch);
+        self.hegemony = self.hegemony.finished().with_money(sim);
+        self.churn = ChurnRow::of(sim, years);
     }
 
     /// Which criteria the run breaks (empty when it passes).
@@ -205,7 +227,8 @@ pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
     let start = Instant::now();
     let runs = run_all(args, &content);
     write_tables(&runs)?;
-    report(&runs, start.elapsed().as_secs())?;
+    report(&runs, start.elapsed().as_secs());
+    println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
     if args
         .lever
         .as_deref()
@@ -213,24 +236,44 @@ pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
     {
         return fall_verdict(&runs);
     }
-    verdict(&runs, args.lever.is_some())
+    let mid = mid_runs(&runs);
+    if args.lever.is_some() || mid.is_empty() {
+        return verdict(&runs, args.lever.is_some());
+    }
+    println!("--- as it stood after {MID_YEARS} years");
+    report(&mid, 0);
+    both(verdict(&mid, false), verdict(&runs, false))
 }
 
+/// The runs as they stood after `MID_YEARS` (none if they went no longer).
+fn mid_runs(runs: &[SeedRun]) -> Vec<SeedRun> {
+    runs.iter()
+        .filter_map(|r| r.mid.as_deref().cloned())
+        .collect()
+}
+
+/// Both verdicts as one, saying which failed.
+fn both(mid: Result<(), String>, end: Result<(), String>) -> Result<(), String> {
+    match (mid, end) {
+        (Ok(()), end) => end,
+        (Err(m), Ok(())) => Err(format!("after {MID_YEARS} years: {m}")),
+        (Err(m), Err(e)) => Err(format!("after {MID_YEARS} years: {m}; at the end: {e}")),
+    }
+}
+
+/// Runs every seed, each thread taking the next one as it finishes.
 fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
     let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     let seeds: Vec<u64> = (1..=args.seeds).collect();
-    let chunks: Vec<Vec<u64>> = (0..threads)
-        .map(|t| seeds.iter().copied().skip(t).step_by(threads).collect())
-        .collect();
-    let handles: Vec<_> = chunks
-        .into_iter()
-        .map(|chunk| {
+    let seeds = Arc::new(Mutex::new(seeds.into_iter()));
+    let handles: Vec<_> = (0..threads)
+        .map(|_| {
             let content = Arc::clone(content);
+            let seeds = Arc::clone(&seeds);
             let years = args.years;
             let lever = args.lever.clone();
             std::thread::spawn(move || {
-                chunk
-                    .into_iter()
+                std::iter::from_fn(|| seeds.lock().ok()?.next())
                     .map(|s| run_seed(s, years, &content, lever.as_deref()))
                     .collect::<Vec<_>>()
             })
@@ -298,13 +341,22 @@ pub fn fall_verdict(runs: &[SeedRun]) -> Result<(), String> {
 /// faction a dev-only test lever makes the hegemon at the start.
 #[must_use]
 pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -> SeedRun {
+    run_judged_at(MID_YEARS, (seed, years), content, lever)
+}
+
+/// As `run_seed`, also keeping the run as it stood after `mid` years.
+fn run_judged_at(
+    mid: u64,
+    (seed, years): (u64, u64),
+    content: &Content,
+    lever: Option<&str>,
+) -> SeedRun {
     let start = Instant::now();
     let mut run = SeedRun::empty(seed);
     let Some(mut sim) = start_sim(seed, content, lever) else {
         return run;
     };
     let mut daily: Vec<u64> = Vec::new();
-    let mut first_year_shortages = 0;
     let mut hungry_days = vec![0u64; sim.galaxy().worlds.len()];
     let mut watch = WarWatch::new(content);
     for year in 0..years {
@@ -314,19 +366,14 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -
             (&mut daily, &mut hungry_days),
             (&mut watch, &mut run.hegemony),
         );
-        if year == 0 {
-            first_year_shortages = row.shortages_started;
-        }
         run.years.push(row);
+        if year + 1 == mid && years > mid {
+            let mut then = run.clone();
+            then.conclude(&sim, (&daily, &hungry_days), &watch);
+            run.mid = Some(Box::new(then));
+        }
     }
-    let total = sim.economy().stats.shortages_started;
-    run.later_shortages = total.saturating_sub(first_year_shortages);
-    run.lowest_trade_pct = lowest_trade_pct(&daily);
-    let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
-    (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
-    run.factions = FactionRow::of(&sim, &watch);
-    run.hegemony = run.hegemony.finished().with_money(&sim);
-    run.churn = ChurnRow::of(&sim, years);
+    run.conclude(&sim, (&daily, &hungry_days), &watch);
     run.millis = start.elapsed().as_millis();
     run
 }
@@ -467,7 +514,7 @@ fn hunger_line(runs: &[SeedRun]) -> String {
     )
 }
 
-fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
+fn report(runs: &[SeedRun], seconds: u64) {
     let failing = runs.iter().filter(|r| !r.failures().is_empty()).count();
     let lowest = runs.iter().map(|r| r.lowest_trade_pct).min().unwrap_or(0);
     println!(
@@ -485,8 +532,6 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
     println!("{}", crate::sweep_hegemony::money_line(&tallies));
     let churn: Vec<ChurnRow> = runs.iter().map(|r| r.churn.clone()).collect();
     println!("{}", crate::sweep_churn::line(&churn));
-    println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
-    Ok(())
 }
 
 /// Whether the runs pass. A levered run is judged only on hegemony: the
@@ -591,9 +636,29 @@ mod tests {
             factions: healthy(),
             hegemony: HegemonyTally::default(),
             churn: ChurnRow::default(),
+            mid: None,
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
+    }
+
+    #[test]
+    fn both_names_the_verdict_that_failed() {
+        assert_eq!(both(Ok(()), Ok(())), Ok(()));
+        assert_eq!(both(Ok(()), Err("x".into())), Err("x".into()));
+        let mid = both(Err("x".into()), Ok(()));
+        assert_eq!(mid, Err("after 50 years: x".into()));
+        let all = both(Err("x".into()), Err("y".into()));
+        assert_eq!(all, Err("after 50 years: x; at the end: y".into()));
+    }
+
+    #[test]
+    fn run_seed_mid_matches_a_run_that_stops_there() {
+        let content = Content::embedded().unwrap_or_else(|e| panic!("{e:?}"));
+        let long = run_judged_at(1, (1, 2), &content, None);
+        let mut short = run_seed(1, 1, &content, None);
+        short.millis = 0;
+        assert_eq!(long.mid.as_deref(), Some(&short));
     }
 
     #[test]
@@ -660,6 +725,7 @@ mod tests {
             factions: healthy(),
             hegemony: HegemonyTally::default(),
             churn: ChurnRow { decades: vec![2] },
+            mid: None,
             millis: 0,
         }
     }

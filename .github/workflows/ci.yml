@@ -20,8 +20,42 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # A merge whose code matches a commit that already passed CI (the stage
+  # branch just merged) is not built again; docs do not count as code.
+  already-green:
+    name: Already checked?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.match.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: match
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip=false
+          if [ "${{ github.event_name }}" = "push" ]; then
+            shas=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?status=success&event=workflow_dispatch&per_page=20" --jq '.workflow_runs[].head_sha')
+            for sha in $shas; do
+              git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
+              if git diff --quiet "$sha" HEAD -- . ':(exclude)docs' ':(exclude,glob)**/*.md'; then
+                echo "Same code as $sha, which passed CI."
+                skip=true
+                break
+              fi
+            done
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.name }}
+    needs: already-green
+    if: needs.already-green.outputs.skip != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +83,17 @@ jobs:
 
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust builds
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml') }}-
 
       - name: cargo fmt
         run: cargo fmt --check
