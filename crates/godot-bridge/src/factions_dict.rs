@@ -23,7 +23,7 @@ fn to_i64(v: u64) -> i64 {
 /// - chronicle: `[{day, kind, world, days, a, b, note, system, lost_a,
 ///   lost_b}]`, oldest first (kinds and fields as
 ///   `sim_core::factions_view::ChronicleEntry`).
-/// - pirates: `[{id, haven, system, ships, credits}]` (`haven` a world).
+/// - pirates: `[{id, clan, haven, system, ships, credits}]` (`haven` a world).
 #[must_use]
 pub fn factions(v: &FactionsView) -> VarDictionary {
     let factions: VarArray = v.factions.iter().map(|f| faction(f).to_variant()).collect();
@@ -41,6 +41,7 @@ pub fn factions(v: &FactionsView) -> VarDictionary {
 fn cell(c: &CellLine) -> VarDictionary {
     vdict! {
         "id" => i64::from(c.id),
+        "clan" => &GString::from(c.clan.as_str()).to_variant(),
         "haven" => i64::from(c.haven),
         "system" => i64::from(c.system),
         "ships" => i64::from(c.ships),

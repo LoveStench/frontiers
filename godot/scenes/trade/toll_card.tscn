@@ -1,0 +1,58 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/trade/toll_card.gd" id="1_card"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toll"]
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
+bg_color = Color(0.176, 0.176, 0.176, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.96, 0.855, 0.416, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="TollCard" type="PanelContainer"]
+custom_minimum_size = Vector2(360, 0)
+size_flags_horizontal = 8
+theme_override_styles/panel = SubResource("StyleBoxFlat_toll")
+script = ExtResource("1_card")
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Chip" type="Label" parent="Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.855, 0.416, 1)
+text = "Toll demand · game paused"
+
+[node name="TollTitle" type="Label" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="TollDetail" type="Label" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/line_spacing = 8
+autowrap_mode = 3
+
+[node name="TollPayButton" type="Button" parent="Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Pay"
+
+[node name="TollRefuseButton" type="Button" parent="Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Refuse and fly on"

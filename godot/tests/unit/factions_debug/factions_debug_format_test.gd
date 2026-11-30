@@ -242,9 +242,9 @@ func test_military_at_peace_without_fleets_says_none() -> void:
 
 func test_pirates_line_lists_cells_or_none() -> void:
 	var g: Dictionary = TradeFixtures.galaxy()
-	var cells: Array = [{ "id": 1, "haven": 2, "system": 0, "ships": 4 }]
+	var cells: Array = [{ "id": 1, "clan": "Red Talon", "haven": 2, "system": 0, "ships": 4 }]
 	assert_str(FactionsDebugFormat.pirates_line(cells, g)) \
-			.is_equal("Pirates: cell 1 at Elsk (haven Marmund II), 4 ships")
+			.is_equal("Pirates: Red Talon at Elsk (haven Marmund II), 4 ships")
 	assert_str(FactionsDebugFormat.pirates_line([], g)).is_equal("Pirates: none")
 
 
@@ -256,13 +256,22 @@ func test_chronicle_lines_for_wars_and_pirates() -> void:
 	battle.merge({ "system": 2, "lost_a": 1, "lost_b": 3 }, true)
 	var formed: Dictionary = _event("pirate_cell_formed", 2, -1)
 	formed["world"] = 2
+	formed["note"] = "Red Talon"
+	var gone: Dictionary = _event("pirate_cell_gone", 2, -1)
+	gone["note"] = "Red Talon"
+	var absorbed: Dictionary = _event("clan_absorbed", 0, 1)
+	absorbed["note"] = "The Red Talon clan beats the Long Knife clan"
+	var sacked: Dictionary = _event("clan_scattered", 0, 2)
+	sacked.merge({ "note": "Red Talon", "world": 2 }, true)
 	var lines: Array[String] = []
 	for e: Dictionary in [
 		_event("war_declared", 1, 0),
 		peace,
 		battle,
 		formed,
-		_event("pirate_cell_gone", 2, -1),
+		gone,
+		absorbed,
+		sacked,
 	]:
 		lines.append(FactionsDebugFormat.chronicle_line(e, g, NAMES))
 	assert_array(lines).is_equal(
@@ -272,7 +281,10 @@ func test_chronicle_lines_for_wars_and_pirates() -> void:
 			+ "after 200 days of war.",
 			"Year 0, day 40: Battle at Fenovane: Federation of Sol loses 1 ship, "
 			+ "Merchants of the Glacier loses 3.",
-			"Year 0, day 40: Pirate cell 2 makes its haven at Marmund II.",
-			"Year 0, day 40: Pirate cell 2 loses its last ship.",
+			"Year 0, day 40: The Red Talon clan makes its haven at Marmund II.",
+			"Year 0, day 40: The Red Talon clan loses its last ship.",
+			"Year 0, day 40: The Red Talon clan beats the Long Knife clan, taking in its ships.",
+			"Year 0, day 40: Federation of Sol sacks the Red Talon clan's haven; "
+			+ "the survivors settle at Marmund II.",
 		]
 	)

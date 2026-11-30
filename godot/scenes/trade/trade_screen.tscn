@@ -1,10 +1,11 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/trade/trade_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://scenes/trade/trade_map.tscn" id="2_map"]
 [ext_resource type="PackedScene" path="res://scenes/trade/market_view.tscn" id="3_market"]
 [ext_resource type="Script" path="res://scripts/trade/trade_audio.gd" id="4_audio"]
 [ext_resource type="PackedScene" path="res://scenes/trade/raid_banner.tscn" id="5_raid"]
+[ext_resource type="PackedScene" path="res://scenes/trade/toll_card.tscn" id="6_toll"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_view"]
 
@@ -130,6 +131,11 @@ unique_name_in_owner = true
 layout_mode = 2
 
 [node name="MarketView" parent="Views" instance=ExtResource("3_market")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="TollCard" parent="Views" instance=ExtResource("6_toll")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

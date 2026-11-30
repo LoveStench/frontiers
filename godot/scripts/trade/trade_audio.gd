@@ -37,6 +37,12 @@ static func cue_for(event: Dictionary, player_trader: int) -> String:
 			return "arrive"
 		"raided":
 			return "raided"
+		"toll_demanded":
+			return "toll_demand"
+		"toll_paid":
+			return "toll_paid"
+		"toll_refused":
+			return "toll_refused"
 	return ""
 
 

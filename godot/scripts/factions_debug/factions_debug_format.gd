@@ -144,7 +144,7 @@ static func fleet_text(fleet: Dictionary, galaxy: Dictionary) -> String:
 	return text + (", hungry %d d" % hungry if hungry > 0 else "")
 
 
-## "Pirates: cell 1 at Marmund (haven Elsk Prime), 4 ships; ..." or none.
+## "Pirates: Red Talon at Marmund (haven Elsk Prime), 4 ships; ..." or none.
 static func pirates_line(cells: Array, galaxy: Dictionary) -> String:
 	var parts: Array[String] = []
 	var worlds: Array = galaxy.get("worlds", [])
@@ -154,9 +154,9 @@ static func pirates_line(cells: Array, galaxy: Dictionary) -> String:
 		if haven >= 0 and haven < worlds.size():
 			haven_name = worlds[haven].get("name", "?")
 		parts.append(
-			"cell %d at %s (haven %s), %d ships"
+			"%s at %s (haven %s), %d ships"
 			% [
-				c.get("id", 0),
+				c.get("clan", "?"),
 				system_name(c.get("system", -1), galaxy),
 				haven_name,
 				c.get("ships", 0),
@@ -274,9 +274,18 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			)
 		"pirate_cell_formed":
 			var haven: String = galaxy["worlds"][entry["world"]].get("name", "?")
-			return "Pirate cell %d makes its haven at %s." % [entry.get("a", 0), haven]
+			return "The %s clan makes its haven at %s." % [entry.get("note", "?"), haven]
 		"pirate_cell_gone":
-			return "Pirate cell %d loses its last ship." % entry.get("a", 0)
+			return "The %s clan loses its last ship." % entry.get("note", "?")
+		"clan_absorbed":
+			return ("%s, taking in its ships." % entry.get("note", "?"))
+		"clan_scattered":
+			var refuge: String = galaxy["worlds"][entry["world"]].get("name", "?")
+			return "%s sacks the %s clan's haven; the survivors settle at %s." % [
+				a,
+				entry.get("note", "?"),
+				refuge,
+			]
 		"hegemony_began":
 			return "%s becomes the galaxy's hegemon, with %d%% of its power." % [
 				a,

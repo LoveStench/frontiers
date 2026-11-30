@@ -37,6 +37,7 @@ var _economy_pending: bool = false
 @onready var market: MarketView = %MarketView
 @onready var audio: TradeAudio = %TradeAudio
 @onready var raid_banner: RaidBanner = %RaidBanner
+@onready var toll_card: TollCard = %TollCard
 @onready var _map_button: Button = %MapButton
 @onready var _market_button: Button = %MarketButton
 @onready var _location: Label = %LocationLabel
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_map_button.pressed.connect(show_map)
 	_market_button.pressed.connect(show_market)
 	_pause_button.pressed.connect(toggle_pause)
+	toll_card.answered.connect(answer_toll)
 	for i: int in _speed_buttons.size():
 		_speed_buttons[i].pressed.connect(select_speed.bind(i))
 	trade_map.travel_requested.connect(travel_to)
@@ -164,6 +166,21 @@ func travel_to(system: int, world: int = -1) -> void:
 	)
 
 
+## Time cannot run while a toll demand waits for its answer.
+func _allow_time(on: bool) -> void:
+	_pause_button.disabled = not on
+	for b: Button in _speed_buttons:
+		b.disabled = not on
+
+
+## Answers the pirates' toll demand.
+func answer_toll(pay: bool) -> void:
+	_order(
+		func() -> void:
+			_bridge.answer_toll(pay),
+	)
+
+
 func _order(send: Callable) -> void:
 	_show_error("")
 	market.show_refusal("")
@@ -171,6 +188,8 @@ func _order(send: Callable) -> void:
 
 
 func _on_snapshot_changed() -> void:
+	toll_card.show_state(_bridge.toll_demand(), _galaxy)
+	_allow_time(not toll_card.visible)
 	_clock.text = TradeFormat.clock(_bridge.day(), _bridge.hour_of_day())
 	_pause_button.text = "Paused" if _bridge.is_paused() else "Pause"
 	_pause_button.button_pressed = _bridge.is_paused()

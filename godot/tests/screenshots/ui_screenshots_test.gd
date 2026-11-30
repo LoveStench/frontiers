@@ -146,3 +146,28 @@ func test_screenshots_of_the_raid_notice() -> void:
 	await _show_market()
 	screen.market.set_state(galaxy, _bridge().economy_state(), p, goods)
 	await _shoot("raid_market")
+
+
+## The toll card over the map and the market, with made-up terms (the sim
+## rarely stops the player in a short run).
+func test_screenshots_of_the_toll_demand() -> void:
+	var screen: TradeScreen = _runner.find_child("TradeScreen") as TradeScreen
+	var toll: Dictionary = {
+		"clan": "Red Talon",
+		"temper": "privateers",
+		"system": _bridge().player_state().get("docked", 0),
+		"toll": 480,
+		"value": 4800,
+		"refusals": 1,
+		"refusals_max": 3,
+		"raid_pct": 60,
+		"take_pct": 50,
+		"in_cargo": false,
+	}
+	_runner.simulate_action_pressed("trade_show_map")
+	screen.toll_card.show_state(toll, _bridge().galaxy_state())
+	await _shoot("toll_trade_map")
+	toll["in_cargo"] = true
+	await _show_market()
+	screen.toll_card.show_state(toll, _bridge().galaxy_state())
+	await _shoot("toll_market")

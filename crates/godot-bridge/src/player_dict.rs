@@ -6,6 +6,7 @@ use sim_core::economy::player_view::{MemoryView, PlayerView};
 use sim_core::economy::trading::TradeNote;
 use sim_core::economy::view::{EconomyView, Quote};
 use sim_core::event::EventKind;
+use sim_core::host::TollView;
 
 fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
@@ -162,10 +163,32 @@ pub fn quote(e: &EconomyView, world: i64, good: i64, qty: i64, sell: bool) -> Va
     }
 }
 
+/// `{}` with no demand, else `{clan, temper, system, toll, value, refusals,
+/// refusals_max, raid_pct, take_pct, in_cargo}`.
+#[must_use]
+pub fn toll(t: Option<&TollView>) -> VarDictionary {
+    let Some(t) = t else {
+        return VarDictionary::new();
+    };
+    vdict! {
+        "clan" => &GString::from(t.clan.as_str()).to_variant(),
+        "temper" => &GString::from(t.temper.as_str()).to_variant(),
+        "system" => i64::from(t.system),
+        "toll" => to_i64(t.toll),
+        "value" => to_i64(t.value),
+        "refusals" => i64::from(t.refusals),
+        "refusals_max" => i64::from(t.refusals_max),
+        "raid_pct" => i64::from(t.raid_pct),
+        "take_pct" => i64::from(t.take_pct),
+        "in_cargo" => t.in_cargo,
+    }
+}
+
 /// Fills a trade event's fields; false if `kind` is not a trade event.
 /// `traded`: `trader, world, good, qty, sold`; `departed`: `trader, from,
 /// to`; `arrived`: `trader, system`; `raided` (pirates raided a trader
-/// leaving `system`): `trader, system`.
+/// leaving `system`): `trader, system`; `toll_demanded`, `toll_paid` and
+/// `toll_refused`: `trader`.
 pub fn trade_event(kind: &EventKind, dict: &mut VarDictionary) -> bool {
     match *kind {
         EventKind::Traded {
@@ -198,7 +221,15 @@ pub fn trade_event(kind: &EventKind, dict: &mut VarDictionary) -> bool {
             dict.set("trader", i64::from(trader));
             dict.set("system", i64::from(system));
         }
+        EventKind::TollDemanded { trader, .. } => toll_event("toll_demanded", trader, dict),
+        EventKind::TollPaid { trader, .. } => toll_event("toll_paid", trader, dict),
+        EventKind::TollRefused { trader, .. } => toll_event("toll_refused", trader, dict),
         _ => return false,
     }
     true
+}
+
+fn toll_event(kind: &str, trader: u32, dict: &mut VarDictionary) {
+    dict.set("kind", kind);
+    dict.set("trader", i64::from(trader));
 }

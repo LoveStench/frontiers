@@ -411,6 +411,11 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
   - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
   - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
+- **As built (Stage 8e-1, Draft 66; numbers PROPOSED, in `data/fleets/fleets.toml`):**
+  - **Encounters:** a loaded ship leaving a system where a clan lies in wait is stopped 10% of the time. The clan's temperament decides: **raiders** demand a toll a quarter of the time and otherwise attack; **privateers** and **smugglers** always ask first. Temperaments, names and a grudge against one major go round in turn, so the first three clans differ. A clan leans towards the home region it hates, and stays on where its takings cover its upkeep twice over.
+  - **Tolls:** 10% of the cargo's value at base prices, or that share of the cargo from a ship that cannot pay (which counts as paying). Refusing, or being attacked without a demand, means a raid 60% of the time for half the cargo. From 3 refusals a clan attacks that ship on sight; one refusal is forgotten every 180 days. NPC traders pay when the toll is no more than refusing costs on average. The player's demand pauses the game and waits; flying on without an answer is a refusal.
+  - **Ships:** pirate ships are real ships (up to 24 in a clan), and every pirate fight is paired duels, as in a faction battle. **Clans that meet fight**, and the winner takes in the loser's ships and money; smugglers slip away instead.
+  - **Hunting:** ships report at faction hubs where they were raided. A faction at peace with no world invaded sends its strongest fleet to the nearest haven it knows of, else to where three or more raids were reported in 90 days, within supply reach. A clan outmatched by a fleet usually slips home (25% are caught first and fight one round); one that loses ships gives its haven away. A haven that is found is **sacked**: half the ships cover the rest's escape, and the clan loses its money and settles elsewhere.
 - **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
 
 ### Information & beliefs [DECIDED]
@@ -761,6 +766,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 66 — Pirate clans and tolls as built (§7b Pirates): encounters by temperament, tolls and refusals, real ships in duels, clans absorbing each other, factions hunting and sacking havens.
 - Draft 65 — Planets as places as built (§5f): ports, real flights for every trader, trade only at your planet, system-wide live prices; same-system runs (§5b-3) are flights now.
 - Draft 64 — Administration costs (§7b factions core): realms above 50 million people spend a growing share of their surplus on running themselves, so the richest faction no longer banks 105M in a century.
 - Draft 63 — Favours (§8.1): a faction in strife buys back part of what strife takes from its far worlds, at a price doubling each year of strife. Hoards outside strife measured, not yet fixed.

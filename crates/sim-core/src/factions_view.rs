@@ -236,7 +236,7 @@ fn faction_entry(sim: &Sim, mut e: ChronicleEntry, kind: &EventKind) -> Option<C
             (e.kind, e.a, e.b) = ("leader_succeeded", side(faction), how);
             e.note = leader_text(f, archetype, name);
         }
-        _ => return military::entry(e, kind),
+        _ => return military::entry(e, kind, sim),
     }
     Some(e)
 }
