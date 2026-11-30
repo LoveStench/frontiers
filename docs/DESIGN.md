@@ -141,7 +141,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 - **Planning:** it assumes each remembered market has kept consuming since it was seen, and estimates the price on arrival with the public price rule. Old sightings are trusted less (2% a day, never below 50%).
 - **Options**, each scored as profit per hour of the whole trip:
   - buy here and carry to the best remembered buyer;
-  - **buy at one world here and sell at another world in the same system** (Stage 6b, Draft 54): scored at today's prices over one dock period; the trader stays docked and sells when the dock period ends. The player can make the same run by hand;
+  - **buy at one planet here and sell at another of the same system** (Stage 6b; real flights since Stage 8f, §5f): scored at today's prices over the flight and a dock period, plus the flight to the first planet if it is not there yet. The player can make the same run by hand;
   - head empty to a remembered glut when nothing here is worth buying;
   - explore a random neighbour (10% of the time, or when nothing is known).
 
@@ -165,9 +165,9 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 ### 5b-4. Player trading (Stage 7) [DECIDED]
 The player is a trader like the NPCs (§16 item 4): the same hold, markets, prices, travel and memory rules. The only difference is the **input source**: NPC traders are driven by the planner, the player's by commands from the UI. A test drives a command-piloted trader with the planner's own choices and checks it matches an NPC exactly.
 
-- **Changing (§5f, Draft 61):** the ship will be at a planet, trade only there and take 1 game hour to fly between a system's planets. This section and §5b-3's same-system runs describe the current build until then.
+- **Planets (§5f, Stage 8f):** the ship is at a planet, trades only there and takes 1 game hour to fly between a system's planets.
 - **Mixed hold for everyone.** A hold carries several goods up to its capacity (in units). NPC planners still buy one good per run; the player can mix.
-- **Commands:** buy or sell an amount of one good at a world in the system you are docked at; travel to a system (along your charted lanes, or one lane into the unknown); stop at the next system. Trades and departures take effect at once, even while paused. Outside a bubble the galaxy clock always rests on an hour boundary, so a departure is stamped at the current hour and the hourly time model is unchanged.
+- **Commands:** buy or sell an amount of one good at the planet you are at; travel to a system, or a planet of it (along your charted lanes, or one lane into the unknown); stop at the next system. Trades and departures take effect at once, even while paused. Outside a bubble the galaxy clock always rests on an hour boundary, so a departure is stamped at the current hour and the hourly time model is unchanged.
 - **Same market rules as NPCs:** you can buy only stock above what the world keeps (45 days of use); a trade is priced at the stock halfway through it; a world buys only goods it wants or needs.
 - **Memory:** every trader (NPC or player) writes down the markets of a system as it **leaves**, after its own trades there. A command-piloted trader never sells or plans on its own when it docks.
 - **Charts (§5d):** every trader has a chart of systems. NPC traders start with the whole galaxy charted (they have flown it for years); the player starts with the starter region. Docking at or passing through a system charts it. A lane from a charted system to an uncharted one shows, with its hours, as leading to an unknown system. Routes run over charted systems only, except that the last hop may enter an unknown one.
@@ -225,13 +225,13 @@ Better prices, access to that faction's tech, more/cooler contracts, better rewa
 
 ## 5e. Time & pacing [DECIDED unless tagged]
 
-- **Real-time with pause.** About 1 real minute ≈ 1 game hour at base speed, with three higher speeds for travel (~3×, ~10×, fast-forward). A neighbouring system is ~6–24 game hours away; a cross-region trip is ~5–10 game days; a flight between planets of one system is 1 game hour (§5f, not built yet). [To be tuned in play.]
+- **Real-time with pause.** About 1 real minute ≈ 1 game hour at base speed, with three higher speeds for travel (~3×, ~10×, fast-forward). A neighbouring system is ~6–24 game hours away; a cross-region trip is ~5–10 game days; a flight between planets of one system is 1 game hour (§5f). [To be tuned in play.]
 - **Mode-based time scale:** travel is compressed; **combat and boarding run ~1:1** (game seconds = real seconds). It is the same underlying sim with the scale changing by mode; alarms drop you to normal speed. Abstract/NPC engagements use the same math (observer rule).
 - **Runs are indefinite.** **History compresses and simplifies the further out it is.** A typical playthrough covers ~10–30 game years (≈1 game year per 1–3 real hours).
 - **New-run config includes *when* you start in the galaxy's history.** [PROPOSED] Keep checkpoints from the pre-history run and offer interesting moments (e.g., Cromdar rising, Federation cracking) as start options.
 - **Orders can be given while paused** (FTL-style). Anything that needs player attention pauses, with **configurable alert categories** (fire, breach, boarding, news, contract deadlines) and **stacking** of events that land close together to reduce popups.
 
-## 5f. Planets and the map [DECIDED unless tagged, Draft 61; not built yet, see Stage 8f]
+## 5f. Planets and the map [DECIDED unless tagged, Draft 61; being somewhere built in Stage 8f, the map levels are Stage 13b]
 
 ### Being somewhere
 - **Your ship is at a planet**, not just in a system. A **planet** here is any world of a system, stations included.
@@ -240,6 +240,12 @@ Better prices, access to that faction's tech, more/cooler contracts, better rewa
 - **You buy and sell only at the planet you are at.** Goods are never sent to or from another planet remotely.
 - **You accept a contract only at the planet that posted it.**
 - NPC crews follow the same rules (pillar 6, §16 item 4).
+
+**As built (Stage 8f, Draft 65):**
+- A docked ship has a planet; a flight between two planets of a system takes `flight_hours` (1) in `data/economy/economy.toml` and is not a lane departure, so pirates cannot raid it and it carries no news.
+- With no planet chosen (stopping short, or a route with none picked) a ship arrives at the system's **port**: its hub world (the most populous, if several), else its most populous world. NPC traders and the player start at ports.
+- **NPC traders** see the whole system live and buy only where they are. A run that starts at another planet here is scored with the flight and dock time added, and the trader flies there first. Cargo is sold only at the planet it was bought for, or wherever the planet buys it if it was bound for another system. They wait 6 hours at every stop.
+- **The player** trades at their planet only; the market shows every planet of the system as a tab with live prices, and another planet's tab offers the flight. The map's system panel picks the planet to arrive at.
 
 ### What planets offer
 - **Every planet:** a market for what it makes and needs (§5b-2) and its own local contracts.
@@ -755,6 +761,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 65 — Planets as places as built (§5f): ports, real flights for every trader, trade only at your planet, system-wide live prices; same-system runs (§5b-3) are flights now.
 - Draft 64 — Administration costs (§7b factions core): realms above 50 million people spend a growing share of their surplus on running themselves, so the richest faction no longer banks 105M in a century.
 - Draft 63 — Favours (§8.1): a faction in strife buys back part of what strife takes from its far worlds, at a price doubling each year of strife. Hoards outside strife measured, not yet fixed.
 - Draft 62 — Pirate tolls (§7b): a demand pauses; refusing means ship combat; paying earns no standing, refusing loses it, and bad enough standing means attack without a demand; tolls are usually cheap; repeated refusals build a per-clan grudge that fades slowly; a refusal is far likelier to end in a raid than an ambush is; in Stage 8e a refusal uses the raid roll and standing is a per-clan refusal count. A crew can be given network information or, with high standing, join the network. Long-range communications direction noted, still [OPEN] (§15b).

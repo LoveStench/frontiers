@@ -132,13 +132,9 @@ impl Me<'_> {
     fn best_buy(&self, o: &Outlook, views: &[View], on_sale: u32) -> Best {
         let goods = o.local.first().map_or(0, |m| m.prices.len()).min(MAX_GOODS);
         let candidates: Vec<usize> = (0..goods).filter(|&g| on_sale & 1 << g != 0).collect();
-        // The best remembered price for each good (trust applied), to skip
-        // goods nowhere pays more for.
-        let mut top = [0u64; MAX_GOODS];
-        for &g in &candidates {
-            top[g] = views.iter().map(|v| v.expect[g]).max().unwrap_or(0);
-        }
+        let top = best_expected(&candidates, views);
         let margin = 100 + u64::from(o.tuning.min_margin_pct);
+        let nearest = views.iter().map(|v| v.trip).min().unwrap_or(0);
         let mut best: Option<(Score, Plan)> = None;
         for m in o.local {
             for &g in &candidates {
@@ -151,6 +147,13 @@ impl Me<'_> {
                     continue;
                 }
                 let extra = o.hours_to_planet(m.world);
+                // No view can beat the best price, in full, at the nearest:
+                // skip the good if even that would not beat the best run.
+                let most = (top[g] - buy * 100) * u64::from(qty);
+                let bound = Score::new(most, nearest + extra);
+                if best.is_some_and(|(b, _)| !bound.beats(b)) {
+                    continue;
+                }
                 for v in views {
                     let expect = v.expect[g];
                     let units = qty.min(v.room[g]);
@@ -428,6 +431,16 @@ impl<'a> View<'a> {
             room,
         }
     }
+}
+
+/// The best remembered price of each candidate good (trust applied), to
+/// skip goods nowhere pays more for.
+fn best_expected(candidates: &[usize], views: &[View]) -> [u64; MAX_GOODS] {
+    let mut top = [0u64; MAX_GOODS];
+    for &g in candidates {
+        top[g] = views.iter().map(|v| v.expect[g]).max().unwrap_or(0);
+    }
+    top
 }
 
 /// Profit (in hundredths of a credit) per trip hour, kept as a fraction so
