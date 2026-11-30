@@ -130,6 +130,13 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Contracts are accepted at the posting planet; local ones on every planet, big ones on hubs (DESIGN.md §5f).
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
 - **Player bot** and the lever test (§4 criterion 6). Run bots as whole careers across seeds and watch whether factions fall more often; if not, loosen the fall trigger a little (DESIGN.md §7b Fates).
+- **Owner's choices (2026-11-30, DESIGN.md Draft 69):** built as one piece of work, started only when the owner says so. Contract types, deed tags, memory, news and tiers are in DESIGN.md §5c and §6b.
+  - All 400 traders become crews (light records) and **can be killed off**; wages and hiring wait for Stage 16. [OPEN] what kills a crew before Stage 14 combat, and how lost crews are replaced.
+  - Player bots play four styles (honest hauler, smuggler, one-faction loyalist, opportunist) on the player's own commands.
+  - Sim and dev views only: the player screens are designed later, once everything they must show is known. Keep a list of it as the stage is built.
+  - The 14.5M median richest treasury is left alone until contract payments have been measured.
+  - Parts, in order: reputation, contracts, crews, player bot.
+  - **Check first:** a commanded trader's departure from a docked system looks exempt from tolls and raids (`Economy::depart` adds it to `departures`, and the next `step_moves` clears that before `Sim::raids` reads it). Seen in the code, not yet confirmed: start with a failing test.
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
 
 ### Stages 10-12: Remaining factions (one stage per group)
