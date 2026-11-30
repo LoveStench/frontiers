@@ -5,6 +5,7 @@
 
 use super::Economy;
 use super::chart::charted_hours;
+use super::orders::NO_WORLD;
 use super::trader::{self, Place, RaidNote, Sighting, Trader};
 use super::trading::TradeNote;
 
@@ -41,15 +42,20 @@ pub struct PlayerView {
     pub credits: u64,
     pub capacity: u32,
     pub hold: Vec<LotView>,
-    /// The system docked at, if docked.
+    /// The system docked at, if docked, and the planet.
     pub docked: Option<u16>,
+    pub docked_world: Option<u16>,
     /// The lane under way (`from == to` while docked) and the hours.
     pub from: u16,
     pub to: u16,
     pub depart: u64,
     pub arrive: u64,
-    /// Systems still to come after `to`.
+    /// Systems still to come after `to`, and the planet to arrive at (none:
+    /// the last system's port).
     pub rest: Vec<u16>,
+    pub land: Option<u16>,
+    /// Hours to fly between planets of one system.
+    pub flight_hours: u32,
     /// Hours from where the player is (or next docks) to each system by
     /// their charts (`u64::MAX`: no route).
     pub hours_to: Vec<u64>,
@@ -69,6 +75,7 @@ impl PlayerView {
     pub fn of(e: &Economy, i: usize) -> Self {
         let t = &e.traders[i];
         let (docked, from, to, depart, arrive, rest) = place_parts(&t.place);
+        let (docked_world, land) = planets(&t.place);
         let hours_to = charted_hours(&t.chart, &e.lanes, to);
         let memory = t
             .memory
@@ -81,11 +88,14 @@ impl PlayerView {
             capacity: e.capacity(i),
             hold: lots(t),
             docked,
+            docked_world,
             from,
             to,
             depart,
             arrive,
             rest,
+            land,
+            flight_hours: e.trading.flight_hours,
             hours_to,
             charted: (0..e.lanes.len())
                 .map(|s| t.chart.contains(u16::try_from(s).unwrap_or(u16::MAX)))
@@ -103,6 +113,14 @@ impl PlayerView {
     }
 }
 
+/// (the planet docked at, the planet under way to), if any.
+fn planets(place: &Place) -> (Option<u16>, Option<u16>) {
+    match place {
+        Place::Docked { world, .. } => (Some(*world), None),
+        Place::Travelling { land, .. } => (None, Some(*land).filter(|w| *w != NO_WORLD)),
+    }
+}
+
 type PlaceParts = (Option<u16>, u16, u16, u64, u64, Vec<u16>);
 
 /// (docked at, from, to, depart, arrive, rest) for either kind of place.
@@ -115,6 +133,7 @@ fn place_parts(place: &Place) -> PlaceParts {
             depart,
             arrive,
             rest,
+            ..
         } => (None, *from, *to, *depart, *arrive, rest.clone()),
     }
 }

@@ -532,6 +532,19 @@ impl SimBridge {
         self.trade(|| {
             Some(Order::TravelTo {
                 system: u16::try_from(system).ok()?,
+                world: None,
+            })
+        });
+    }
+
+    /// Travel to planet `world` of `system` (a flight within the system you
+    /// are docked in).
+    #[func]
+    fn travel_to_world(&self, system: i64, world: i64) {
+        self.trade(|| {
+            Some(Order::TravelTo {
+                system: u16::try_from(system).ok()?,
+                world: Some(u16::try_from(world).ok()?),
             })
         });
     }

@@ -29,16 +29,19 @@ pub struct RaidNote {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
-    /// At a system until hour `until`.
-    Docked { system: u16, until: u64 },
+    /// At planet `world` of a system until hour `until` (§5f).
+    Docked { system: u16, world: u16, until: u64 },
     /// On the lane `from` -> `to`, arriving at hour `arrive`; `rest` is the
-    /// rest of the route after `to`.
+    /// rest of the route after `to`, and `land` the planet to arrive at
+    /// (`NO_WORLD`: the last system's port). A flight between two planets of
+    /// one system has `from == to`.
     Travelling {
         from: u16,
         to: u16,
         depart: u64,
         arrive: u64,
         rest: Vec<u16>,
+        land: u16,
     },
 }
 
@@ -195,8 +198,12 @@ impl Trader {
         h.write_u64(u64::from(self.chart.count()));
         h.write_u64(u64::from(self.bulk));
         match &self.place {
-            Place::Docked { system, until } => {
-                h.write_u64(u64::from(*system));
+            Place::Docked {
+                system,
+                world,
+                until,
+            } => {
+                h.write_u64(u64::from(*system) << 16 | u64::from(*world));
                 h.write_u64(*until);
             }
             Place::Travelling {
@@ -204,9 +211,10 @@ impl Trader {
                 to,
                 arrive,
                 rest,
+                land,
                 ..
             } => {
-                h.write_u64(u64::from(*from) << 16 | u64::from(*to));
+                h.write_u64(u64::from(*land) << 32 | u64::from(*from) << 16 | u64::from(*to));
                 h.write_u64(*arrive);
                 h.write_u64(rest.len() as u64);
             }

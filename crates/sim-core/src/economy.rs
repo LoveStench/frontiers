@@ -64,6 +64,8 @@ pub struct Economy {
     trading: TraderTuning,
     routes: Routes,
     world_system: Vec<u16>,
+    /// The hub world type (where ships arrive when no planet is chosen).
+    hub_kind: Option<u8>,
     /// Goods bulk freighters carry (common tier), as a bitset.
     bulk_goods: u32,
     system_worlds: Vec<Vec<u16>>,
@@ -118,6 +120,7 @@ impl Economy {
             trading: e.tuning.traders,
             routes: routes_of(galaxy),
             world_system: galaxy.worlds.iter().map(|w| w.system).collect(),
+            hub_kind: hub_kind(galaxy),
             bulk_goods: common_goods(content),
             system_worlds: system_worlds(galaxy),
             neighbours: neighbours(galaxy),
@@ -146,10 +149,15 @@ impl Economy {
         for id in 0..count {
             let system = u16::try_from(crate::galaxy::index(rng, systems)).unwrap_or(0);
             let until = rng.below(u64::from(self.trading.dock_hours) + 1);
+            let world = self.port(system);
             let mut t = Trader {
                 pilot: Pilot::Planner,
                 bulk: rng.below(100) < u64::from(self.trading.bulk_pct),
-                place: Place::Docked { system, until },
+                place: Place::Docked {
+                    system,
+                    world,
+                    until,
+                },
                 hold: Vec::new(),
                 credits: u64::from(self.trading.start_credits),
                 memory: Vec::new(),
@@ -193,27 +201,30 @@ impl Economy {
         self.departures.clear();
         for i in 0..self.traders.len() {
             if let Place::Travelling {
-                to, arrive, rest, ..
+                to,
+                arrive,
+                rest,
+                land,
+                ..
             } = &self.traders[i].place
                 && hour >= *arrive
             {
-                let at = *to;
+                let (at, land) = (*to, *land);
                 if rest.is_empty() {
-                    self.dock(i, at, hour);
+                    self.dock(i, at, land, hour);
                 } else {
                     self.next_hop(i, at, hour);
                 }
-            } else {
-                self.finish_in_system_run(i, hour);
             }
         }
     }
 
     /// Passes through `at` (charting it) onto the next lane of the route.
     fn next_hop(&mut self, i: usize, at: u16, hour: u64) {
-        let Place::Travelling { rest, .. } = &mut self.traders[i].place else {
+        let Place::Travelling { rest, land, .. } = &mut self.traders[i].place else {
             return;
         };
+        let land = *land;
         let next = rest.remove(0);
         let rest = std::mem::take(rest);
         let hours = self.lane_hours(at, next);
@@ -226,6 +237,7 @@ impl Economy {
             depart: hour,
             arrive: hour + u64::from(hours),
             rest,
+            land,
         };
     }
 
@@ -377,6 +389,15 @@ impl Economy {
         }
         h.write_u64(u64::from(s.shortage_worlds));
     }
+}
+
+/// The hub world type's index, if the galaxy has one.
+fn hub_kind(galaxy: &Galaxy) -> Option<u8> {
+    let k = galaxy
+        .world_types
+        .iter()
+        .position(|t| t == sim_data::galaxy::HUB_TYPE);
+    k.and_then(|k| u8::try_from(k).ok())
 }
 
 fn key(subsystem: u32, index: u64) -> StreamKey {

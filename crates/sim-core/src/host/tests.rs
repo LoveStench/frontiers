@@ -312,7 +312,10 @@ fn host_travel_then_run_logs_departure_and_arrival() {
         .find(|o| p.charted[usize::from(*o)])
         .unwrap_or_else(|| panic!("no charted neighbour"));
     assert_eq!(
-        h.apply(Command::Trade(Order::TravelTo { system: to })),
+        h.apply(Command::Trade(Order::TravelTo {
+            system: to,
+            world: None,
+        })),
         Ok(())
     );
     h.run_hours(30);

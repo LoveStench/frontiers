@@ -22,11 +22,13 @@ impl Economy {
             }
         }
         let id = self.traders.len();
+        let world = self.port(system);
         self.traders.push(Trader {
             pilot: Pilot::Commands,
             bulk: false,
             place: Place::Docked {
                 system,
+                world,
                 until: u64::MAX,
             },
             hold: Vec::new(),

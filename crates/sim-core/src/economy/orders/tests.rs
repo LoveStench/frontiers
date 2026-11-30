@@ -24,31 +24,42 @@ fn here(e: &Economy) -> u16 {
     }
 }
 
-/// A world here with spare stock of some good: (world, good, spare).
-fn spare_here(e: &Economy) -> (u16, u8, u64) {
-    let sys = here(e);
-    for &w in &e.system_worlds[usize::from(sys)] {
-        let world = &e.worlds[usize::from(w)];
-        for g in 0..world.stock.len() {
-            let spare = world.stock[g].saturating_sub(world.target(g));
-            if spare >= 10 {
-                return (w, u8::try_from(g).unwrap_or(0), spare);
-            }
-        }
+/// The planet the player is docked at.
+fn planet(e: &Economy) -> u16 {
+    match e.traders[player(e)].place {
+        Place::Docked { world, .. } => world,
+        Place::Travelling { .. } => panic!("player not docked"),
     }
-    panic!("nothing spare at the start system");
 }
 
-/// A world here and a good it buys.
-fn buyer_here(e: &Economy) -> (u16, u8) {
-    let sys = here(e);
-    for &w in &e.system_worlds[usize::from(sys)] {
-        let world = &e.worlds[usize::from(w)];
-        if let Some(g) = (0..world.stock.len()).find(|&g| world.target(g) > 0) {
-            return (w, u8::try_from(g).unwrap_or(0));
+/// Another planet of the system the player is docked in.
+fn other_planet(e: &Economy) -> u16 {
+    let at = planet(e);
+    let here = &e.system_worlds[usize::from(here(e))];
+    let other = here.iter().copied().find(|&w| w != at);
+    other.unwrap_or_else(|| panic!("one planet here"))
+}
+
+/// Spare stock of some good at the player's planet: (world, good, spare).
+fn spare_here(e: &Economy) -> (u16, u8, u64) {
+    let w = planet(e);
+    let world = &e.worlds[usize::from(w)];
+    for g in 0..world.stock.len() {
+        let spare = world.stock[g].saturating_sub(world.target(g));
+        if spare >= 10 {
+            return (w, u8::try_from(g).unwrap_or(0), spare);
         }
     }
-    panic!("no buyer at the start system");
+    panic!("nothing spare at the start planet");
+}
+
+/// The player's planet and a good it buys.
+fn buyer_here(e: &Economy) -> (u16, u8) {
+    let w = planet(e);
+    let world = &e.worlds[usize::from(w)];
+    let g = (0..world.stock.len()).find(|&g| world.target(g) > 0);
+    let g = g.unwrap_or_else(|| panic!("no buyer at the start planet"));
+    (w, u8::try_from(g).unwrap_or(0))
 }
 
 fn buy(e: &mut Economy, (world, good, qty): (u16, u8, u32)) -> Result<(), OrderError> {
@@ -63,7 +74,14 @@ fn sell(e: &mut Economy, (world, good, qty): (u16, u8, u32)) -> Result<(), Order
 
 fn travel(e: &mut Economy, system: u16, hour: u64) -> Result<(), OrderError> {
     let p = player(e);
-    e.order(p, Order::TravelTo { system }, hour)
+    e.order(
+        p,
+        Order::TravelTo {
+            system,
+            world: None,
+        },
+        hour,
+    )
 }
 
 #[test]
@@ -265,7 +283,8 @@ fn travel_sets_off_and_writes_down_the_markets_left_behind() {
             to,
             depart: 5,
             arrive: 5 + u64::from(hours),
-            rest: Vec::new()
+            rest: Vec::new(),
+            land: NO_WORLD,
         }
     );
     assert!(t.memory.iter().all(|s| s.system == from));
@@ -360,6 +379,7 @@ fn commanded_trader_docks_on_arrival_without_selling_and_charts_it() {
         t.place,
         Place::Docked {
             system: to,
+            world: e.port(to),
             until: u64::MAX
         }
     );
@@ -376,35 +396,29 @@ struct Driver {
     sell_at: u16,
     plan_at: u64,
     docked: bool,
-    /// When an in-system run's cargo is due to be sold here.
-    sell_here_at: Option<u64>,
 }
 
 impl Driver {
     /// After the moves: sells on arrival and chooses a plan if one is due.
     fn before_plans(&mut self, e: &mut Economy, hour: u64) -> Option<(u16, Plan)> {
-        let Place::Docked { system, .. } = e.traders[self.i].place else {
+        let Place::Docked { system, world, .. } = e.traders[self.i].place else {
             self.docked = false;
             return None;
         };
         if !self.docked {
             self.docked = true;
-            self.sell_on_arrival(e, system, hour);
+            self.sell_on_arrival(e, world, hour);
             self.plan_at = hour + u64::from(e.trading.dock_hours);
-        }
-        if self.sell_here_at.is_some_and(|at| hour >= at) {
-            self.sell_here_at = None;
-            self.sell_on_arrival(e, system, hour);
         }
         (hour >= self.plan_at).then(|| (system, e.choose(self.i, system)))
     }
 
-    fn sell_on_arrival(&self, e: &mut Economy, system: u16, hour: u64) {
+    fn sell_on_arrival(&self, e: &mut Economy, world: u16, hour: u64) {
         for mut c in e.traders[self.i].hold.clone() {
             c.sell_at = self.sell_at;
-            if let Some(w) = e.sale_world(system, c) {
+            if e.sells_at(world, c) {
                 let order = Order::Sell {
-                    world: w,
+                    world,
                     good: c.good,
                     qty: c.qty,
                 };
@@ -420,22 +434,29 @@ impl Driver {
         };
         let dest = self.buy_or_aim(e, hour, plan);
         let wait = hour + u64::from(e.trading.dock_hours.max(1));
+        let Place::Docked { world: at, .. } = e.traders[self.i].place else {
+            return;
+        };
         match dest {
-            // An in-system run: wait out a dock period, then sell here.
-            Some(to) if to == here => {
+            // Nowhere new to go: wait out a dock period.
+            Some((to, land)) if to == here && (land == at || land == NO_WORLD) => {
                 self.plan_at = wait;
-                self.sell_here_at = Some(wait);
             }
-            Some(to) => assert_eq!(
-                e.order(self.i, Order::TravelTo { system: to }, hour),
-                Ok(())
-            ),
+            Some((to, land)) => {
+                let order = Order::TravelTo {
+                    system: to,
+                    world: Some(land).filter(|w| *w != NO_WORLD),
+                };
+                assert_eq!(e.order(self.i, order, hour), Ok(()));
+                // A flight may land before the next look.
+                self.docked = false;
+            }
             None => self.plan_at = wait,
         }
     }
 
     /// Buys what the plan buys (by order); returns where it heads next.
-    fn buy_or_aim(&mut self, e: &mut Economy, hour: u64, plan: Plan) -> Option<u16> {
+    fn buy_or_aim(&mut self, e: &mut Economy, hour: u64, plan: Plan) -> Option<(u16, u16)> {
         match plan {
             Plan::Buy {
                 world,
@@ -452,16 +473,17 @@ impl Driver {
                     );
                 }
                 self.sell_at = sell_at;
-                Some(to)
+                Some((to, sell_at))
             }
             Plan::Carry {
                 sell_at,
                 system: to,
             } => {
                 self.sell_at = sell_at;
-                Some(to)
+                Some((to, sell_at))
             }
-            Plan::Fetch { system: to } | Plan::Explore { system: to } => Some(to),
+            Plan::Fetch { world, system: to } => Some((to, world)),
+            Plan::Explore { system: to } => Some((to, NO_WORLD)),
             Plan::Wait => None,
         }
     }
@@ -471,14 +493,15 @@ impl Driver {
 /// the dock timer, or lots' planned buyers, which only the planner uses).
 fn same_rules_state(t: &Trader) -> impl PartialEq + std::fmt::Debug {
     let place = match &t.place {
-        Place::Docked { system, .. } => (*system, 0, 0, Vec::new()),
+        Place::Docked { system, world, .. } => (*system, 0, 0, Vec::new(), *world),
         Place::Travelling {
             from,
             to,
             arrive,
             rest,
+            land,
             ..
-        } => (*from, *to, *arrive, rest.clone()),
+        } => (*from, *to, *arrive, rest.clone(), *land),
     };
     let hold: Vec<(u8, u32, u32)> = t.hold.iter().map(|c| (c.good, c.qty, c.paid)).collect();
     (place, hold, t.credits, t.memory.clone(), t.rng.clone())
@@ -524,7 +547,6 @@ fn commanded_trader_driven_by_the_planner_matches_an_npc_exactly() {
         sell_at: NO_WORLD,
         plan_at,
         docked: true,
-        sell_here_at: None,
     };
     run_side_by_side(&mut npc, &mut cmd, &mut d, 24 * 120);
     let start = u64::from(npc.trading.start_credits);
@@ -536,4 +558,140 @@ fn commanded_trader_driven_by_the_planner_matches_an_npc_exactly() {
         cmd.traders[i].memory.len() > 1,
         "the driven trader never travelled"
     );
+}
+
+#[test]
+fn trade_at_another_planet_of_the_system_is_refused() {
+    let (_, mut e) = setup();
+    let other = other_planet(&e);
+    assert_eq!(buy(&mut e, (other, 0, 1)), Err(OrderError::AtAnotherPlanet));
+    assert_eq!(
+        sell(&mut e, (other, 0, 1)),
+        Err(OrderError::AtAnotherPlanet)
+    );
+}
+
+fn travel_to_planet(e: &mut Economy, system: u16, world: u16, hour: u64) -> Result<(), OrderError> {
+    let p = player(e);
+    let order = Order::TravelTo {
+        system,
+        world: Some(world),
+    };
+    e.order(p, order, hour)
+}
+
+#[test]
+fn flying_to_another_planet_takes_the_flight_hours() {
+    let (_, mut e) = setup();
+    let (sys, other) = (here(&e), other_planet(&e));
+    let flight = u64::from(e.trading.flight_hours);
+    assert_eq!(travel_to_planet(&mut e, sys, other, 10), Ok(()));
+    for h in 10..10 + flight {
+        e.step_moves(h);
+        assert!(matches!(
+            e.traders[player(&e)].place,
+            Place::Travelling { .. }
+        ));
+    }
+    e.step_moves(10 + flight);
+    assert_eq!(planet(&e), other);
+    assert_eq!(here(&e), sys);
+}
+
+#[test]
+fn flying_between_planets_is_no_lane_departure_or_news_arrival() {
+    let (_, mut e) = setup();
+    let (sys, other) = (here(&e), other_planet(&e));
+    let p = player(&e);
+    assert_eq!(travel_to_planet(&mut e, sys, other, 0), Ok(()));
+    assert!(e.departures.iter().all(|d| d.0 != p));
+    e.step_moves(1);
+    assert!(e.arrivals.iter().all(|a| a.0 != p));
+}
+
+#[test]
+fn travel_to_the_planet_you_are_at_is_refused() {
+    let (_, mut e) = setup();
+    let (sys, at) = (here(&e), planet(&e));
+    assert_eq!(
+        travel_to_planet(&mut e, sys, at, 0),
+        Err(OrderError::AlreadyThere)
+    );
+}
+
+#[test]
+fn travel_to_a_planet_of_another_system_by_mistake_is_refused() {
+    let (_, mut e) = setup();
+    let sys = here(&e);
+    let (to, _) = charted_neighbour(&e);
+    let elsewhere = e.system_worlds[usize::from(to)][0];
+    assert_eq!(
+        travel_to_planet(&mut e, sys, elsewhere, 0),
+        Err(OrderError::WorldNotHere)
+    );
+}
+
+#[test]
+fn travel_to_a_chosen_planet_arrives_there() {
+    let (_, mut e) = setup();
+    let (to, hours) = charted_neighbour(&e);
+    let port = e.port(to);
+    let choice = e.system_worlds[usize::from(to)]
+        .iter()
+        .copied()
+        .find(|&w| w != port)
+        .unwrap_or_else(|| panic!("one planet there"));
+    assert_eq!(travel_to_planet(&mut e, to, choice, 0), Ok(()));
+    for h in 0..=u64::from(hours) {
+        e.step_moves(h);
+    }
+    assert_eq!(planet(&e), choice);
+}
+
+#[test]
+fn stopping_short_arrives_at_the_port() {
+    let (_, mut e) = setup();
+    let p = player(&e);
+    let start = here(&e);
+    // Two hops away, with a planet chosen there.
+    let (near, hours) = charted_neighbour(&e);
+    let far = e.lanes[usize::from(near)]
+        .iter()
+        .map(|l| l.0)
+        .find(|&s| s != start)
+        .unwrap_or_else(|| panic!("dead end"));
+    e.traders[p].place = Place::Travelling {
+        from: start,
+        to: near,
+        depart: 0,
+        arrive: u64::from(hours),
+        rest: vec![far],
+        land: e.system_worlds[usize::from(far)][0],
+    };
+    assert_eq!(e.order(p, Order::Stop, 0), Ok(()));
+    e.step_moves(u64::from(hours));
+    assert_eq!((here(&e), planet(&e)), (near, e.port(near)));
+}
+
+#[test]
+fn stopping_during_a_flight_still_arrives_at_the_planet() {
+    let (_, mut e) = setup();
+    let (sys, other) = (here(&e), other_planet(&e));
+    let p = player(&e);
+    assert_eq!(travel_to_planet(&mut e, sys, other, 0), Ok(()));
+    assert_eq!(e.order(p, Order::Stop, 0), Ok(()));
+    e.step_moves(1);
+    assert_eq!(planet(&e), other);
+}
+
+#[test]
+fn port_is_the_hub_world_else_the_most_populous() {
+    let (_, mut e) = setup();
+    let sys = here(&e);
+    let hub = e.port(sys);
+    assert_eq!(Some(e.worlds[usize::from(hub)].kind), e.hub_kind);
+    let biggest = other_planet(&e);
+    e.worlds[usize::from(biggest)].people = u64::MAX / 2;
+    e.hub_kind = None;
+    assert_eq!(e.port(sys), biggest);
 }

@@ -16,9 +16,13 @@ fn ints<T: Copy + Into<i64>>(v: &[T]) -> PackedInt64Array {
 }
 
 /// `{}` with no player, else `{trader, credits, capacity, held, hold,
-/// docked, from, to, depart, arrive, rest, hours_to, charted, memory,
+/// docked, docked_world, land, flight_hours, from, to, depart, arrive, rest,
+/// hours_to, charted, memory,
 /// traffic, last_raid, pirates_seen}`.
-/// - `docked` is the system, or -1 under way; `from == to` while docked.
+/// - `docked` is the system and `docked_world` the planet, or -1 under way;
+///   `from == to` while docked or flying between planets of one system.
+/// - `land` is the planet under way to, or -1 (the last system's port).
+/// - `flight_hours`: hours to fly between planets of one system.
 /// - `hold`: `[{good, qty, paid}]`; `held` is their units together.
 /// - `hours_to[s]`: hours to system `s` by the player's charts, -1 if none.
 /// - `charted[s]`: 1 if charted.
@@ -97,6 +101,9 @@ fn add_raids(p: &PlayerView, d: &mut VarDictionary) {
 
 fn place(p: &PlayerView, mut d: VarDictionary) -> VarDictionary {
     d.set("docked", p.docked.map_or(-1, i64::from));
+    d.set("docked_world", p.docked_world.map_or(-1, i64::from));
+    d.set("land", p.land.map_or(-1, i64::from));
+    d.set("flight_hours", i64::from(p.flight_hours));
     d.set("from", i64::from(p.from));
     d.set("to", i64::from(p.to));
     d.set("depart", to_i64(p.depart));
