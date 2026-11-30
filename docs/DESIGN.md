@@ -149,7 +149,8 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 - **Starting gaps:** each region loses the important good it has fewest producers of (machinery, repair parts, fuel or electronics; not food or medicine), among those that leave its own food and water no lower than 100% of its need (Draft 54; see §5b-2).
 - **Supply rule:** the galaxy must make at least 125% of every need at mid-range populations.
 - **Food rule (Stage 6b, Draft 54):** every world is within `food_hours` (48) of a world that makes food. After the gaps, the generator turns a world in the system farthest from food into a farm until the rule holds. Worlds more than about two days from food starved whatever traders did (in the Stage 6b diagnosis, 45% of worlds 48–96 h away and 91% beyond 96 h were hungry at least a tenth of the time, against 2% within a day).
-- That makes 11 rules.
+- **Water rule (Draft 68; numbers PROPOSED):** for every system with worlds, the worlds within `water_hours` (24) must together make at least `water_near_pct` (100) % of the water they need at mid-range populations. After the farms, the generator retypes worlds, driest system first, choosing the change that costs the fewest important goods and then adds the most water; never a farm, hub or water world, nor one that leaves a region without its gap. Before it, 28 of 21,086 worlds over 100 seeds were thirsty for a tenth of their first ten years (one system in seed 21 for 98%); with it, 2 are. 125% would end it entirely but costs 15% of industrial worlds against 10%.
+- That makes 12 rules.
 
 **Sweep criteria** (§4 criterion 1), measured over 50 years:
 - no population collapse;
@@ -354,7 +355,7 @@ Fleets fight at nodes; outcomes depend on strength, **supply** (physical lines t
 - Factions can be **defeated**: give up and join another faction, collapse into remnants, or be destroyed. The Transcended and Isolationist worlds can't be absorbed. **Splintering is on the later pile.**
 - **Piracy is an idea, not (only) a faction.** A sufficiently crushed faction may turn to it; remnants become **pirate cells that remember who they were** (origin faction, grudges, affinities). Some pirates are innate. Each faction has a **piracy inclination**. [PROPOSED values] **High:** Cromdar, Furreedom, Collectors (go underground as raiders/slavers). **Medium:** Merchants (breaks into smuggler trading houses). **Low:** Federation (deserters only), Scientists, Cult (hidden sleeper cells rather than raiders). **None:** Crabs (survive as dormant eggs and return later), Transcended, Isolationists.
 - Pirates, Collectors, Crabs and the Cult are deliberately hard to eliminate so the sim doesn't empty out.
-- **As built (Stage 8e-2, Draft 67; numbers PROPOSED, in `data/factions/`):** a faction that holds no world for **90 days** is beaten: its wars, pacts and coalition end and its influence is gone. By its **piracy** entry it either **turns pirate** (Cromdar always, as two raider clans; the Merchants half the time, as one smuggler clan), its last ships and money shared between the clans, or **joins the living faction it likes best** with its ships (up to that faction's fleet limit; the rest are paid off), its money and what it knows; the Federation always does, with one ship in four deserting as a privateer clan. A faction nobody living is on good terms with turns pirate. Remnant clans remember their faction and the one it hated most. **A return:** ten years or more after the fall, a remnant clan with 8 ships and 10,000 credits, whose haven no one rules, brings its faction back on the free worlds of the haven's system, with its old name and grudges and a new leader; its other clans rejoin it. Fates and returns count as churn. `--lever fall=<faction>` tests them.
+- **As built (Stage 8e-2, Draft 67; numbers PROPOSED, in `data/factions/`):** a faction that holds no world for **90 days** is beaten: its wars, pacts and coalition end and its influence is gone. By its **piracy** entry it either **turns pirate** (Cromdar always, as two raider clans; the Merchants half the time, as one smuggler clan), its last ships and money shared between the clans, or **joins the living faction it likes best** with its ships (up to that faction's fleet limit; the rest are paid off), its money and what it knows; the Federation always does, with one ship in four deserting as a privateer clan. A faction nobody living is on good terms with turns pirate. Remnant clans remember their faction and the one it hated most. **A return:** ten years or more after the fall, a remnant clan with 8 ships and 10,000 credits, whose haven no one rules, brings its faction back on the free worlds of the haven's system, with its old name and grudges and a new leader; its other clans rejoin it. Fates and returns count as churn. `--lever fall=<faction>` tests them. **How often** [DECIDED, Draft 68]: without a player no faction fell in 300 seeds of 100 years. Falls should come mostly from the player tipping the scales; simulate player crews (the Stage 9 bot) making decisions, and only if that does not bring more falls, loosen the trigger a little. Keep an eye on it each sweep.
 
 ### As built: factions core (Stage 8b) [DECIDED, Draft 55]
 Numbers live in `data/factions/tuning.toml`; each faction's drives, principle, affinity and leader archetypes in `data/factions/factions.toml`. Money is credits (Scrip and Marks come later).
@@ -685,6 +686,7 @@ Earnest absurdism. Crabs, fur-loving glacier merchants, and sentient goo are tre
     - there are 3–5 water worlds, in different regions;
     - every lane takes 6–24 h;
     - every world is within 48 h of a world that makes food (§5b-3);
+    - the worlds within 24 h of every system make the water they need (§5b-3);
     - the **average trip between region capitals** is 5–10 days. This is §5e's cross-region trip, measured over all region pairs: neighbouring capitals are only about 3–4 days apart, because no lane is longer than 24 h.
   - **Rerolls:** a try that breaks a rule is rerolled from the same seed, up to 100 tries. The default shape averages about 7 tries and about 2 ms per galaxy (throttled).
 
@@ -768,6 +770,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 68 — Water rule in generation (§5b-3). Fates (§7b): falls should come mostly from the player tipping the scales; measured with player bots from Stage 9, and only nudged if bots do not cause more.
 - Draft 67 — Fates (§7b Fates) and the Merchants' war supply and growth compulsion (§7b Merchants) as built.
 - Draft 66 — Pirate clans and tolls as built (§7b Pirates): encounters by temperament, tolls and refusals, real ships in duels, clans absorbing each other, factions hunting and sacking havens.
 - Draft 65 — Planets as places as built (§5f): ports, real flights for every trader, trade only at your planet, system-wide live prices; same-system runs (§5b-3) are flights now.

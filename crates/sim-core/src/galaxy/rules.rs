@@ -16,7 +16,7 @@ use crate::config::GenConfig;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleCheck {
     /// Stable id (`size`, `connected`, `borders`, `starter`, `chokepoints`,
-    /// `water`, `gaps`, `supply`, `food`, `lanes`, `trips`).
+    /// `water`, `gaps`, `supply`, `food`, `near_water`, `lanes`, `trips`).
     pub id: String,
     pub pass: bool,
     pub detail: String,
@@ -44,6 +44,7 @@ pub fn check(galaxy: &Galaxy, config: &GenConfig, content: &Content) -> Vec<Rule
         gaps(galaxy, &content.economy),
         supply(galaxy, &content.economy),
         food(galaxy, content),
+        near_water(galaxy, content),
         lanes(galaxy, tuning),
         trips(galaxy, tuning),
     ]
@@ -207,6 +208,19 @@ fn food(galaxy: &Galaxy, content: &Content) -> RuleCheck {
         format!("{far} worlds more than {limit} h from food")
     };
     rule("food", far == 0, detail)
+}
+
+/// The worlds within `rules.water_hours` of every system make enough water.
+fn near_water(galaxy: &Galaxy, content: &Content) -> RuleCheck {
+    let rules = &content.galaxy.generation.rules;
+    let (hours, pct) = (rules.water_hours, rules.water_near_pct);
+    let dry = super::water::dry_systems(galaxy, content);
+    let detail = if dry == 0 {
+        format!("{pct}%+ of water within {hours} h everywhere")
+    } else {
+        format!("{dry} systems with under {pct}% of water within {hours} h")
+    };
+    rule("near_water", dry == 0, detail)
 }
 
 fn lanes(galaxy: &Galaxy, tuning: &Generation) -> RuleCheck {

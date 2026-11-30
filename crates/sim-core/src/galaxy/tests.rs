@@ -250,6 +250,7 @@ fn rules_details_read_as_sentences() {
             "gaps",
             "supply",
             "food",
+            "near_water",
             "lanes",
             "trips"
         ]

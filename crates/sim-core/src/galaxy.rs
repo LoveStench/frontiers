@@ -17,6 +17,7 @@ mod layout;
 mod names;
 mod routes;
 pub mod rules;
+mod water;
 mod worlds;
 
 use serde::{Deserialize, Serialize};
@@ -156,6 +157,7 @@ impl Galaxy {
         worlds::populate(&mut galaxy, &content.galaxy, &mut stream(2));
         gaps::make_gaps(&mut galaxy, content, &mut stream(4));
         food::bring_food_near(&mut galaxy, content);
+        water::bring_water_near(&mut galaxy, content);
         names::name_all(&mut galaxy, &content.galaxy.names, &mut stream(3));
         galaxy
     }

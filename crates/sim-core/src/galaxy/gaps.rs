@@ -120,7 +120,7 @@ fn choose_gap(galaxy: &Galaxy, r: usize, makes: &[u32], goods: &[u32], staples: 
     order.iter().copied().min_by_key(|&g| harm(g)).unwrap_or(0)
 }
 
-fn region_of(galaxy: &Galaxy, w: &super::World) -> Option<usize> {
+pub(super) fn region_of(galaxy: &Galaxy, w: &super::World) -> Option<usize> {
     galaxy.systems[usize::from(w.system)]
         .region
         .map(usize::from)

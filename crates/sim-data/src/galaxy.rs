@@ -64,6 +64,10 @@ pub struct Rules {
     pub chokepoint_detour: f64,
     /// Most hours from any world to the nearest world that makes food.
     pub food_hours: u32,
+    /// The worlds within this many hours of a system must together make
+    /// `water_near_pct` % of the water they need (mid-range populations).
+    pub water_hours: u32,
+    pub water_near_pct: u32,
 }
 
 /// Relative chances of a world type, by the role of the region it is in.
@@ -134,6 +138,8 @@ fn check_generation(file: &str, g: &Generation, errors: &mut Errors) {
         ("regions.independent_share", g.regions.independent_share),
         ("worlds.per_system (min)", g.worlds.per_system[0]),
         ("rules.food_hours", g.rules.food_hours),
+        ("rules.water_hours", g.rules.water_hours),
+        ("rules.water_near_pct", g.rules.water_near_pct),
     ];
     for (name, value) in positive {
         if value == 0 {
