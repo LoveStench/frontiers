@@ -34,12 +34,20 @@ pub fn food_kinds(galaxy: &Galaxy, content: &Content) -> u32 {
 /// `kinds` (`None` where none can be reached).
 #[must_use]
 pub fn hours_to_food(galaxy: &Galaxy, kinds: u32) -> Vec<Option<u32>> {
+    let makers = galaxy.worlds.iter().filter(|w| kinds & 1 << w.kind != 0);
+    let systems: Vec<u16> = makers.map(|w| w.system).collect();
+    hours_from(galaxy, &systems)
+}
+
+/// Hours from each system to the nearest of `starts` (`None` where none can
+/// be reached).
+pub(super) fn hours_from(galaxy: &Galaxy, starts: &[u16]) -> Vec<Option<u32>> {
     let adj = adjacency(galaxy);
     let mut best: Vec<Option<u32>> = vec![None; galaxy.systems.len()];
     let mut queue = BinaryHeap::new();
-    for w in galaxy.worlds.iter().filter(|w| kinds & 1 << w.kind != 0) {
-        best[usize::from(w.system)] = Some(0);
-        queue.push(Reverse((0u32, w.system)));
+    for &s in starts {
+        best[usize::from(s)] = Some(0);
+        queue.push(Reverse((0u32, s)));
     }
     while let Some(Reverse((hours, at))) = queue.pop() {
         if best[usize::from(at)].is_some_and(|b| b < hours) {
@@ -82,7 +90,7 @@ fn farm_kind(galaxy: &Galaxy, kinds: u32) -> Option<u8> {
         .and_then(|k| u8::try_from(k).ok())
 }
 
-fn is_fixed(galaxy: &Galaxy, kind: usize) -> bool {
+pub(super) fn is_fixed(galaxy: &Galaxy, kind: usize) -> bool {
     let id = &galaxy.world_types[kind];
     id == HUB_TYPE || id == WATER_TYPE
 }

@@ -129,7 +129,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 ### Stage 9: Reputation, contracts and crews
 - Contracts are accepted at the posting planet; local ones on every planet, big ones on hubs (DESIGN.md §5f).
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
-- **Player bot** and the lever test (§4 criterion 6).
+- **Player bot** and the lever test (§4 criterion 6). Run bots as whole careers across seeds and watch whether factions fall more often; if not, loosen the fall trigger a little (DESIGN.md §7b Fates).
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
 
 ### Stages 10-12: Remaining factions (one stage per group)
@@ -161,6 +161,7 @@ The ship-sim groundwork the captain's UI needs (DESIGN.md §11 crew, Draft 57). 
 - Exit: **you can play a full contract loop.**
 
 ### Stage 14: Combat in the galaxy
+- Make refusing a toll and fighting more appealing (owner, Stage 8 playtest: raids are fine for now).
 - Encounters from the sim (raids, patrols, escorts) materialise into the bubble and resolve with Stage 3 combat; results write back. Pirate raids (a roll since 8c) become fights for every trader: abstract duels for NPCs, the bubble for the player, so the player can fight back.
 - Bubble parity: the same seed with and without a bubble matches across many seeds.
 - Exit: you fight sim-generated encounters; bubble parity passes.

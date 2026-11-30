@@ -44,3 +44,8 @@ chokepoint_detour = 1.5
 # the generator turns a world into a farm wherever one is too far (Stage 6b:
 # worlds beyond about 48 h starved however traders planned).
 food_hours = 48
+# The worlds within this many hours of any system must together make at
+# least this % of the water they need; the generator retypes worlds where
+# they do not (where they did not, some stayed thirsty for years).
+water_hours = 24
+water_near_pct = 100
