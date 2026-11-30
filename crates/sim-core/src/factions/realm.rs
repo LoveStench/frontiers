@@ -190,6 +190,13 @@ pub fn strife(
     seceded
 }
 
+/// People on the worlds faction `f` holds.
+#[must_use]
+pub fn people(economy: &Economy, control: &[u8], f: u8) -> u64 {
+    let held = economy.worlds.iter().zip(control);
+    held.filter(|(_, c)| **c == f).map(|(w, _)| w.people).sum()
+}
+
 /// A day's levy from the worlds faction `f` (hub in `hub`) holds, and the
 /// day's upkeep.
 #[must_use]

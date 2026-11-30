@@ -68,12 +68,14 @@ pub fn daily(
     update_control(factions, economy, control, t, events);
 }
 
-/// Levies in, upkeep out (a treasury never goes below zero).
+/// Levies in, upkeep and administration out (a treasury never goes below
+/// zero; administration is never more than upkeep leaves of the levy).
 fn collect(factions: &mut [Faction], economy: &Economy, control: &[u8], t: &FactionTuning) {
     for (f, faction) in factions.iter_mut().enumerate() {
         let me = u8::try_from(f).unwrap_or(u8::MAX);
         let (levy, upkeep) = realm::day_accounts(economy, control, (me, faction.hub), t);
-        let purse = faction.treasury + levy;
+        let admin = t.admin(realm::people(economy, control, me), levy, upkeep);
+        let purse = faction.treasury + levy - admin;
         faction.unpaid = purse < upkeep;
         faction.treasury = purse.saturating_sub(upkeep);
         faction.reserve = politics::reserve(upkeep, t);

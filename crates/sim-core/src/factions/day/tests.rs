@@ -81,6 +81,37 @@ fn daily_collects_levy_and_pays_upkeep() {
     assert!(!x.f[0].unpaid);
 }
 
+/// Faction 0 with every world it holds `times` as populous.
+fn swollen(times: u64) -> Fixture {
+    let mut x = fixture();
+    for w in 0..x.control.len() {
+        if x.control[w] == 0 {
+            x.e.worlds[w].people *= times;
+        }
+    }
+    x
+}
+
+#[test]
+fn daily_a_populous_realm_pays_for_administration() {
+    let mut x = swollen(10);
+    let before = x.f[0].treasury;
+    let (levy, upkeep) = realm::day_accounts(&x.e, &x.control, (0, x.f[0].hub), &x.t);
+    let admin = x.t.admin(realm::people(&x.e, &x.control, 0), levy, upkeep);
+    assert!(admin > 0);
+    x.day();
+    assert_eq!(x.f[0].treasury, before + levy - upkeep - admin);
+    assert!(!x.f[0].unpaid);
+}
+
+#[test]
+fn daily_administration_never_causes_unrest() {
+    let mut x = swollen(1000);
+    x.f[0].treasury = 0;
+    x.day();
+    assert!(!x.f[0].unpaid);
+}
+
 #[test]
 fn daily_an_empty_treasury_that_cannot_pay_is_in_unrest() {
     let mut x = fixture();

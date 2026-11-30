@@ -105,6 +105,12 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Favours (§8.1, Draft 63): a faction in strife spends credits to slow it, at a price doubling each year of strife; sweep columns for favours spent and the richest treasury.
 - Exit: criteria 3 and 4 hold on natural and levered sweeps.
 
+#### Stage 8d3: Hoards (added 2026-11-30)
+- Administration costs (DESIGN.md §7b factions core, Draft 64): realms spend a share of their surplus that rises with their people.
+- Exit: the richest faction ends 100 years with about 10M credits in the median seed; criteria 1, 3 and 4 hold on natural and levered sweeps.
+
+**Order agreed 2026-11-30: 8d3, then 8f, then 8e**, so pirate income, tolls and the Merchants are tuned once, on the final trade rules.
+
 #### Stage 8e: Pirate clans, fates and the Merchants
 - Pirate clans (cells merge on contact; winners absorb losers), tolls (pay-and-pass; player-facing, so mock-up first), factions hunting pirate havens.
 - Toll stand-ins (DESIGN.md §7b Pirates): a refusal is resolved with the raid roll and standing is a per-clan refusal count; Stage 9 reputation and Stage 14 combat replace them.

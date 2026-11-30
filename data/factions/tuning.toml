@@ -37,6 +37,13 @@ levy = 40
 # (overextension), a compact heartland pays its way.
 upkeep = 10
 upkeep_per_hour = 1
+# Administration: a realm of more than this many million people spends a
+# share of what its levy leaves after upkeep on running itself, equal to the
+# share of its people above this many (twice the allowance costs half the
+# surplus, four times three quarters). Small realms pay nothing, and it
+# never costs more than the surplus. (Without it levies grew with people
+# while upkeep did not, and the richest faction banked 105M in 100 years.)
+admin_free_millions = 50
 # While a faction cannot pay its upkeep, the held world that costs it most
 # for what it pays (never one in its hub system or its home region:
 # heartlands hold) loses this much influence a week (unrest), so an
