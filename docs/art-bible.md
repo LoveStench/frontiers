@@ -44,7 +44,7 @@ What a final version needs:
 - **HUD:** health and shield bars, ammo and magazines, grenade and medkit counts, an interaction prompt by the officer.
 
 ### Galaxy map (Stage 5; dev-only god view now, the player's galaxy map later, DESIGN.md §14b)
-Placeholder: regions as soft tinted circles (the starter region with a dashed outline), systems as dots in their region's colour, unclaimed chokepoint systems as grey diamonds, water worlds as a blue ring, lanes as thin lines with travel hours on the selected system's lanes, all in code (`godot/scripts/galaxy_debug/galaxy_map.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Galaxy artboard). Zoom layers (territory, local group, system, planet, ship) are an open design item (DESIGN.md §15b).
+Placeholder: regions as soft tinted circles (the starter region with a dashed outline), systems as dots in their region's colour, unclaimed chokepoint systems as grey diamonds, water worlds as a blue ring, lanes as thin lines with travel hours on the selected system's lanes, all in code (`godot/scripts/galaxy_debug/galaxy_map.gd`). Mock-up: https://claude.ai/artifact/MqU6xsyqnrEp597Abtrcas (Galaxy artboard). The player map has three scroll-wheel levels (territory, local group, system; DESIGN.md §5f). The system level shows planets and ships in reasonable detail and is where ship combat is seen.
 
 What a final version needs:
 - **Region identity:** a colour and emblem slot per region that can later carry a faction's colours; borders that read as "home" versus "independent" versus no-man's-land.
