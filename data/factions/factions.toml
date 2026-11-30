@@ -91,7 +91,7 @@ tilt = { pact = 15, expand = -5 }
 
 [factions.merchants.traits]
 supplier = { freighters = 2, share_pct = 80, hire_days = 120 }
-growth = { stall_days = 730, expand = 20, pact = 20 }
+growth = { stall_days = 730, expand = 20, pact = 10 }
 
 [factions.cromdar]
 name = "The Brutal Regime of Cromdar"
