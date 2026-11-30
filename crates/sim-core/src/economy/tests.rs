@@ -550,10 +550,22 @@ fn importer_stocked_at(pct: u64) -> (WorldEconomy, Rates) {
 #[test]
 fn world_fed_and_well_stocked_grows() {
     let c = content();
-    let (mut w, r) = importer_stocked_at(90);
+    let (mut w, r) = importer_stocked_at(110);
     let before = w.people;
     w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
     assert!(w.people > before);
+}
+
+/// Worlds that grew on half-empty larders drew the food small worlds near
+/// them needed (seed 93, world 187).
+#[test]
+fn world_fed_but_below_its_wanted_stock_does_not_grow() {
+    let c = content();
+    let (mut w, r) = importer_stocked_at(90);
+    let before = w.people;
+    w.step_day(&r, &c.economy.tuning.market, &c.economy.tuning.production);
+    assert!(w.fed_pct >= c.economy.tuning.production.met_for_growth_pct);
+    assert_eq!(w.people, before);
 }
 
 #[test]
