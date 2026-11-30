@@ -107,7 +107,15 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Merchants supplying both sides of a war and their growth compulsion; the Merchants-Cromdar investment loop waits for currencies.
 - Exit: the Stage 8 exit above.
 
+### Stage 8f: Planets as places (added by DESIGN.md Draft 61) [PROPOSED placement: before Stage 9, whose contracts depend on it]
+- Ships are at a planet; 1 game hour between planets of a system; jumps can target a planet (DESIGN.md §5f).
+- Trade only at that planet, for every trader: replaces the in-system runs of Stage 6b with real flights, and the planner accounts for them.
+- Player commands and the Stage 7 market screen follow (screen change through `/ui-screen`).
+- Decide first: whether being at a planet shows the whole system's live prices (§5f [OPEN]).
+- Exit: every earlier sweep criterion still passes, hunger above all (in-system trade now takes time); speed and generation budgets met; golden hashes updated deliberately and explained.
+
 ### Stage 9: Reputation, contracts and crews
+- Contracts are accepted at the posting planet; local ones on every planet, big ones on hubs (DESIGN.md §5f).
 - Deeds, tags, opinion layers, alignment, tiers and ratchet drift; contracts generated from real state; NPC crews take jobs on the same rules.
 - **Player bot** and the lever test (§4 criterion 6).
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
@@ -134,7 +142,8 @@ The ship-sim groundwork the captain's UI needs (DESIGN.md §11 crew, Draft 57). 
 - Exit: the fixtures give the same incidents, capacity and forecasts every run; parity holds; golden hashes are updated deliberately and explained.
 
 ### Stage 13b: Player UI and the contract loop
-- First, plan the game's views (DESIGN.md §15b zoom layers; whether the deck plan is the main view) and get it approved.
+- First, plan the game's views (the map levels are set in DESIGN.md §5f; still to decide is where the deck plan sits and whether it is the main view) and get it approved.
+- [PROPOSED] A player news view, so the map can explain why things changed (§5f).
 - Then each screen through `/ui-screen`: galaxy map, contract board, deck plan, economy drill-down, belief/truth views, alerts.
 - Take a contract, plan, travel, deal with hazards on the ship sim, deliver; money and reputation change.
 - Exit: **you can play a full contract loop.**
