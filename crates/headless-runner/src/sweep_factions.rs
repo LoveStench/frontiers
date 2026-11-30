@@ -251,6 +251,11 @@ impl FactionRow {
     }
 }
 
+/// Events of every kind in `codes` over the whole run.
+pub fn count_all(sim: &Sim, codes: &[u64]) -> u64 {
+    codes.iter().map(|&c| count(sim, c)).sum()
+}
+
 /// Raids per trade ship per year so far, in tenths.
 fn raid_rate_x10(sim: &Sim) -> u64 {
     let ship_years = sim.economy().traders.len() as u64 * u64::from(sim.economy().day) / 365;

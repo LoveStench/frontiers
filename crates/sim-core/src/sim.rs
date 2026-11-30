@@ -21,6 +21,7 @@ use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
 use crate::factions::{self, Faction};
 use crate::famine::FamineWatch;
+use crate::fates;
 use crate::fleets::Military;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
@@ -317,6 +318,7 @@ impl Sim {
             self.log_all(famines);
             self.watch_hubs();
             self.faction_day();
+            self.fate_day();
             self.hegemony_day();
             self.military_day();
             self.pirate_day();
@@ -367,6 +369,22 @@ impl Sim {
         self.log_all(events);
     }
 
+    /// Beaten factions meet their fates, and some come back.
+    fn fate_day(&mut self) {
+        let mut events = Vec::new();
+        let mut realm = fates::Realm {
+            factions: &mut self.factions,
+            economy: &mut self.economy,
+            control: &self.control,
+            military: &mut self.military,
+            wars: &mut self.wars,
+            pirates: &mut self.pirates,
+            tuning: &self.faction_tuning,
+        };
+        fates::daily(&mut realm, &mut events);
+        self.log_all(events);
+    }
+
     /// Today's true hegemony scores; the hegemon beginning or ending.
     fn hegemony_day(&mut self) {
         let strengths = self.strengths();
@@ -397,6 +415,12 @@ impl Sim {
                 let hub = self.factions[usize::from(faction)].hub;
                 let fleets = self.military.tuning.fleets_max;
                 self.military.grant_fleets(faction, hub, fleets);
+            }
+            Lever::Fall { faction } => {
+                if usize::from(faction) >= self.factions.len() {
+                    return Err(LeverError::UnknownFaction(faction));
+                }
+                lever::dispossess(&mut self.economy, faction);
             }
         }
         self.restart_control(content);
@@ -758,6 +782,9 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::PirateCellGone { .. }
             | EventKind::ClanAbsorbed { .. }
             | EventKind::ClanScattered { .. }
+            | EventKind::FactionAbsorbed { .. }
+            | EventKind::FactionCollapsed { .. }
+            | EventKind::FactionReturned { .. }
             | EventKind::HegemonyBegan { .. }
             | EventKind::HegemonyEnded { .. }
             | EventKind::FavoursBegan { .. }

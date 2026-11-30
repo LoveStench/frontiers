@@ -10,8 +10,9 @@ use sim_beliefs::belief::Beliefs;
 use sim_beliefs::observe::{LocalMarket, Sighting, remember};
 use sim_beliefs::rng::{RngStream, StreamKey};
 use sim_data::Content;
-use sim_data::factions::{LeaderDef, Traits};
+use sim_data::factions::{LeaderDef, PiracyDef, Traits};
 
+use crate::fates::Fate;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
 
@@ -29,7 +30,7 @@ mod leader;
 pub mod navy;
 mod politics;
 mod react;
-mod realm;
+pub(crate) mod realm;
 mod strife;
 mod temper;
 
@@ -80,6 +81,10 @@ pub struct Faction {
     /// The day its internal strife began (when it became the hegemon); it
     /// lasts until its score falls below `strife_until_pct` (§8.1).
     pub strife_since: Option<u32>,
+    /// How near its end it is, or its end (§7b fates).
+    pub fate: Fate,
+    /// What becomes of it when beaten.
+    pub piracy: PiracyDef,
     /// What it has spent on favours (§8.1).
     pub loyalty: Loyalty,
     /// Worlds that seceded from it in strife, with the day; it does not
@@ -158,6 +163,8 @@ fn new_faction(
         coalition: None,
         coalition_left: None,
         strife_since: None,
+        fate: Fate::default(),
+        piracy: def.piracy.clone(),
         loyalty: Loyalty::default(),
         seceded: Vec::new(),
         traits: def.traits,
@@ -263,6 +270,7 @@ impl Faction {
         h.write_u64(left << 32 | u64::from(day));
         h.write_u64(self.strife_since.map_or(u64::MAX, u64::from));
         self.loyalty.hash_into(h);
+        self.fate.hash_into(h);
         for &(w, day) in &self.seceded {
             h.write_u64(u64::from(w) << 32 | u64::from(day));
         }

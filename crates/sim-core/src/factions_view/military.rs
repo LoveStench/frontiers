@@ -128,6 +128,23 @@ pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind, sim: &Sim) -> Optio
             (e.kind, e.a, e.b) = ("clan_scattered", faction.into(), cell.into());
             e.world = haven.into();
         }
+        _ => return fate_entry(e, kind),
+    }
+    Some(e)
+}
+
+/// Fates' headlines, then hegemony's.
+fn fate_entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
+    match *kind {
+        EventKind::FactionAbsorbed { faction, by, .. } => {
+            (e.kind, e.a, e.b) = ("faction_absorbed", faction.into(), by.into());
+        }
+        EventKind::FactionCollapsed { faction, .. } => {
+            (e.kind, e.a) = ("faction_collapsed", faction.into());
+        }
+        EventKind::FactionReturned { faction, world } => {
+            (e.kind, e.a, e.world) = ("faction_returned", faction.into(), world.into());
+        }
         _ => return hegemony_entry(e, kind),
     }
     Some(e)

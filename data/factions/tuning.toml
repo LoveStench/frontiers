@@ -223,6 +223,17 @@ strip_pct = 30
 resist_per_week = 15
 resist_days = 1095
 
+[fates]
+# A faction that has held no world for this many days is beaten (DESIGN.md
+# §7b fates): by its piracy inclination (factions.toml) it turns pirate or
+# joins a friend.
+landless_days = 90
+# A remnant clan with this many ships and credits, this long after the fall,
+# brings its faction back on the free worlds of its haven's system.
+return_days = 3650
+return_ships = 8
+return_credits = 10000
+
 [challenge]
 # Succession by challenge (factions with `challenge`): a leader who loses
 # a war (makes peace having lost more worlds to the enemy than taken), or

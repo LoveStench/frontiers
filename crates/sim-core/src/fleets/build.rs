@@ -232,6 +232,39 @@ impl Military {
         self.fleets.len() - 1
     }
 
+    /// Faction `owner`'s fleets and yards are no more; returns its ships.
+    pub fn disband(&mut self, owner: u8) -> Vec<super::FleetShip> {
+        self.yards.retain(|y| y.owner != owner);
+        let mut ships = Vec::new();
+        for f in self.fleets.iter_mut().filter(|f| f.owner == owner) {
+            ships.append(&mut f.ships);
+        }
+        self.fleets.retain(|f| f.owner != owner);
+        ships
+    }
+
+    /// `ships` join `owner` at `system`, in new supplied fleets of up to
+    /// `ships_max`; those over `fleets_max` fleets are paid off.
+    pub fn muster(&mut self, owner: u8, system: u16, ships: Vec<super::FleetShip>) {
+        let max = usize::try_from(self.tuning.ships_max).unwrap_or(usize::MAX);
+        let fleets_max = usize::try_from(self.tuning.fleets_max).unwrap_or(0);
+        let mut at = None;
+        for ship in ships {
+            let full = at.is_none_or(|i: usize| self.fleets[i].ships.len() >= max);
+            if full {
+                if self.fleets_of(owner).count() >= fleets_max {
+                    return;
+                }
+                at = Some(self.new_fleet(owner, system));
+            }
+            if let Some(i) = at {
+                let class = ship.class;
+                self.fleets[i].ships.push(ship);
+                self.top_up(i, class);
+            }
+        }
+    }
+
     /// A new ship of `class` comes with a full load of supplies for itself.
     pub(crate) fn top_up(&mut self, at: usize, class: u16) {
         let days = self.tuning.supply_days;

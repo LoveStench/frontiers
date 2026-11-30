@@ -295,6 +295,9 @@ pub fn propose(factions: &mut [Faction], f: usize, other: u8, w: &World) -> Opti
     if o >= factions.len() || o == f || factions[f].pacts.iter().any(|p| p.with == other) {
         return None;
     }
+    if factions[o].fate.fallen.is_some() {
+        return None;
+    }
     let me = u8::try_from(f).ok()?;
     let records = Records::of(factions, o, w);
     if !faction::accepts(&records.outlook(&factions[o], o, w), me) {

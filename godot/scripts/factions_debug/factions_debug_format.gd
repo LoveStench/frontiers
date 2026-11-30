@@ -293,6 +293,13 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			]
 		"hegemony_ended":
 			return "%s's hegemony ends after %d days." % [a, entry.get("days", 0)]
+		"faction_absorbed":
+			return "%s is beaten; its survivors join %s." % [a, b]
+		"faction_collapsed":
+			return "%s is beaten; its survivors turn pirate." % a
+		"faction_returned":
+			var home: String = galaxy["worlds"][entry["world"]].get("name", "?")
+			return "%s is back, holding %s." % [a, home]
 		"favours_began":
 			return "%s pays to hold the loyalty of its far worlds." % a
 		"favours_failed":

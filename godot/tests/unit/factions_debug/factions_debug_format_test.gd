@@ -94,6 +94,21 @@ func test_chronicle_lines_for_coalitions() -> void:
 	)
 
 
+func test_chronicle_lines_for_fates() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	var back: Dictionary = _event("faction_returned", 1, -1)
+	back["world"] = 2
+	assert_str(FactionsDebugFormat.chronicle_line(_event("faction_absorbed", 1, 0), g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier is beaten; its survivors join Federation of Sol."
+	)
+	assert_str(FactionsDebugFormat.chronicle_line(_event("faction_collapsed", 1, -1), g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier is beaten; its survivors turn pirate."
+	)
+	assert_str(FactionsDebugFormat.chronicle_line(back, g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier is back, holding Marmund II."
+	)
+
+
 func test_chronicle_lines_for_favours() -> void:
 	var g: Dictionary = TradeFixtures.galaxy()
 	assert_str(FactionsDebugFormat.chronicle_line(_event("favours_began", 1, -1), g, NAMES)).is_equal(

@@ -29,6 +29,18 @@ fn factions_unknown_home_is_error() {
 }
 
 #[test]
+fn factions_piracy_chance_over_100_is_error() {
+    let text = FACTIONS.replace("chance = 50", "chance = 150");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("[factions.merchants]"))
+    );
+}
+
+#[test]
 fn factions_favours_over_100_is_error() {
     let text = FACTIONS.replace("favours = 60", "favours = 101");
     let mut errors = Errors::default();

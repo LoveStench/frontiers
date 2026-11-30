@@ -17,7 +17,9 @@ const RAID_NEWS_DAYS: u32 = 90;
 pub fn navy_day(factions: &[Faction], military: &mut Military, w: &World) {
     let every = w.tuning.decide_every_days.max(1);
     for f in 0..factions.len() {
-        if w.today % every != u32::try_from(f).unwrap_or(0) % every {
+        if w.today % every != u32::try_from(f).unwrap_or(0) % every
+            || factions[f].fate.fallen.is_some()
+        {
             continue;
         }
         let records = Records::of(factions, f, w);

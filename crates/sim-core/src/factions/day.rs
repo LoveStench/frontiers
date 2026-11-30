@@ -148,7 +148,7 @@ fn successions(factions: &mut [Faction], w: &World, events: &mut Vec<EventKind>)
         let overthrown = faction
             .temper
             .challenge_due(&faction.traits, since, w.today, w.tuning);
-        if w.today < faction.leader.until_day && !overthrown {
+        if faction.fate.fallen.is_some() || (w.today < faction.leader.until_day && !overthrown) {
             continue;
         }
         let me = u8::try_from(f).unwrap_or(u8::MAX);
@@ -180,8 +180,22 @@ fn decisions(factions: &mut [Faction], w: &World) -> Vec<(usize, Vec<Action>)> {
     let every = w.tuning.decide_every_days.max(1);
     (0..factions.len())
         .filter(|&f| w.today % every == u32::try_from(f).unwrap_or(0) % every)
-        .map(|f| (f, politics::choose(factions, f, w)))
+        .filter_map(|f| {
+            let standing = factions[f].fate.fallen.is_none();
+            let mut actions = standing.then(|| politics::choose(factions, f, w))?;
+            actions.retain(|a| !against_fallen(factions, *a));
+            Some((f, actions))
+        })
         .collect()
+}
+
+/// War is not declared on a beaten faction.
+fn against_fallen(factions: &[Faction], a: Action) -> bool {
+    let Action::DeclareWar { on } = a else {
+        return false;
+    };
+    let target = factions.get(usize::from(on));
+    target.is_some_and(|o| o.fate.fallen.is_some())
 }
 
 /// Carries out one faction's chosen actions in order.

@@ -299,6 +299,23 @@ pub enum EventKind {
         lost_cell: u8,
         lost_fleet: u8,
     },
+    /// Beaten faction `faction` joined `by`; `cells` clans of deserters
+    /// turned pirate.
+    FactionAbsorbed {
+        faction: u8,
+        by: u8,
+        cells: u8,
+    },
+    /// Beaten faction `faction` broke up into `cells` remnant clans.
+    FactionCollapsed {
+        faction: u8,
+        cells: u8,
+    },
+    /// Faction `faction` is back, holding `world`.
+    FactionReturned {
+        faction: u8,
+        world: u16,
+    },
     /// Faction `faction` became the hegemon with a true score of `score` %
     /// (DESIGN.md §8.1).
     HegemonyBegan {
@@ -483,7 +500,8 @@ impl EventKind {
     }
 
     /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions;
-    /// 62..=63: favours; 64..=69: tolls and clans (`clan_fields`).
+    /// 62..=63: favours; 64..=69: tolls and clans
+    /// (`clan_fields`); 70..=72: fates.
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -512,6 +530,19 @@ impl EventKind {
                 days,
             } => (61, u64::from(member) << 8 | u64::from(against), days.into()),
             _ => return self.clan_fields(),
+        })
+    }
+
+    /// Codes 70..=72: factions beaten and back.
+    fn fate_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::FactionAbsorbed { faction, by, cells } => {
+                (70, u64::from(faction) << 8 | u64::from(by), cells.into())
+            }
+            E::FactionCollapsed { faction, cells } => (71, faction.into(), cells.into()),
+            E::FactionReturned { faction, world } => (72, faction.into(), world.into()),
+            _ => return None,
         })
     }
 
@@ -552,7 +583,7 @@ impl EventKind {
                 u64::from(cell) << 32 | u64::from(system) << 8 | u64::from(faction),
                 u64::from(lost_cell) << 8 | u64::from(lost_fleet),
             ),
-            _ => return None,
+            _ => return self.fate_fields(),
         })
     }
 

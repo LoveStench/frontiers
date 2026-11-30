@@ -24,6 +24,8 @@ pub struct HegemonyTally {
     pub top_score: u32,
     /// Credits all factions spent on favours over the run (`with_money`).
     pub favours: u64,
+    /// Factions absorbed, collapsed or returned (`with_money`).
+    pub fates: u64,
     /// The richest faction's treasury at the end (`with_money`).
     pub richest: u64,
     current: Option<(u8, u32)>,
@@ -68,28 +70,30 @@ impl HegemonyTally {
         self
     }
 
-    /// Adds the run's favours and the richest treasury at its end.
+    /// Adds the run's favours, its fates and the richest treasury at its end.
     #[must_use]
     pub fn with_money(mut self, sim: &Sim) -> Self {
         let factions = sim.factions();
         self.favours = factions.iter().map(|f| f.loyalty.total).sum();
+        self.fates = crate::sweep_factions::count_all(sim, &[70, 71, 72]);
         self.richest = factions.iter().map(|f| f.treasury).max().unwrap_or(0);
         self
     }
 
     /// The tally for the seeds table, in the order of its header
-    /// (hegemonies to richest_treasury).
+    /// (hegemonies to fates).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         format!(
-            "{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{}",
             self.began,
             self.on_time,
             self.overdue,
             self.longest_days,
             self.top_score,
             self.favours,
-            self.richest
+            self.richest,
+            self.fates
         )
     }
 
@@ -128,9 +132,11 @@ pub fn money_line(tallies: &[HegemonyTally]) -> String {
     let spent: Vec<u64> = tallies.iter().map(|t| t.favours).collect();
     let mut rich: Vec<u64> = tallies.iter().map(|t| t.richest).collect();
     rich.sort_unstable();
+    let fates: u64 = tallies.iter().map(|t| t.fates).sum();
+    let fell = tallies.iter().filter(|t| t.fates > 0).count();
     let buyers = spent.iter().filter(|&&s| s > 0).count();
     format!(
-        "money    favours bought in {buyers} seeds, most in one {}k credits; richest treasury at the end (median/max) {}k/{}k",
+        "money    favours bought in {buyers} seeds, most in one {}k credits; richest treasury at the end (median/max) {}k/{}k\nfates    {fates} in {fell} seeds",
         spent.iter().max().unwrap_or(&0) / 1000,
         rich.get(rich.len() / 2).unwrap_or(&0) / 1000,
         rich.last().unwrap_or(&0) / 1000,

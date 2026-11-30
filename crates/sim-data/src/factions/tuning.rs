@@ -22,6 +22,7 @@ pub struct FactionTuning {
     pub war: WarTuning,
     pub hegemony: HegemonyTuning,
     pub favours: FavourTuning,
+    pub fates: FateTuning,
     pub coalitions: CoalitionTuning,
     pub provocation: super::ProvocationTuning,
     pub conquest: super::ConquestTuning,
@@ -93,6 +94,18 @@ impl HegemonyTuning {
     pub fn weights(&self) -> [u32; 4] {
         [self.people, self.strength, self.levy, self.chokepoints]
     }
+}
+
+/// When a faction is beaten, and when its remnants can bring it back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FateTuning {
+    /// Days without a world before it is beaten.
+    pub landless_days: u32,
+    /// Days after its fall, and the clan strength, for a return.
+    pub return_days: u32,
+    pub return_ships: u32,
+    pub return_credits: u64,
 }
 
 /// What a faction in strife pays to keep its far worlds (§8.1 favours).
@@ -283,6 +296,9 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
     }
     check_hegemony(file, &t.hegemony, errors);
     check_favours(file, &t.favours, errors);
+    if t.fates.landless_days == 0 || t.fates.return_ships == 0 {
+        errors.push(file, "fates.landless_days and return_ships must be above 0");
+    }
     super::traits::check_trait_tuning(file, (&t.conquest, &t.challenge), errors);
     let c = &t.coalitions;
     if c.leave_pct > 100 || c.rise_from_pct > 100 {
@@ -482,6 +498,12 @@ mod tests {
         assert_eq!(f.price(0), f.cost);
         assert_eq!(f.price(3), f.cost * 8);
         assert_eq!(f.price(u32::MAX), u64::MAX);
+    }
+
+    #[test]
+    fn tuning_zero_landless_days_is_error() {
+        let text = TUNING.replace("landless_days = 90", "landless_days = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("landless_days")));
     }
 
     #[test]

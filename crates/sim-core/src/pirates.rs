@@ -44,6 +44,8 @@ pub struct Cell {
     pub id: u16,
     /// Its temperament (index in `PirateTuning::tempers`).
     pub temper: u8,
+    /// The beaten faction its ships served, if any (§7b fates).
+    pub origin: Option<u8>,
     /// The faction it holds a grudge against (it prefers that home region).
     pub against: Option<u8>,
     /// Its haven world, and that world's system.
@@ -76,6 +78,16 @@ impl Cell {
         self.credits += credits;
         self.takings += credits;
     }
+}
+
+/// A remnant clan to be formed from a beaten faction.
+pub struct Remnant {
+    pub origin: u8,
+    pub against: Option<u8>,
+    /// Its temperament's id.
+    pub temper: String,
+    pub ships: Vec<FleetShip>,
+    pub credits: u64,
 }
 
 /// What the pirates' day reads besides its own state.
@@ -315,7 +327,7 @@ impl Pirates {
     fn form(&mut self, g: &Ground, m: &mut Military, events: &mut Vec<EventKind>) {
         let (cells, respawn) = (self.tuning.cells, self.tuning.respawn_days);
         let today = g.economy.day;
-        while self.cells.len() < cells as usize
+        while self.innate() < cells as usize
             && (self.formed < cells || today >= self.last_formed + respawn)
         {
             let Some(cell) = self.new_cell(g, m) else {
@@ -329,6 +341,50 @@ impl Pirates {
             self.formed += 1;
             self.last_formed = today;
         }
+    }
+
+    /// Clans that are not a beaten faction's remnants.
+    fn innate(&self) -> usize {
+        self.cells.iter().filter(|c| c.origin.is_none()).count()
+    }
+
+    /// Forms a remnant clan of a beaten faction (with fresh ships if none
+    /// are left to it); false if there is no haven for it.
+    pub fn remnant(
+        &mut self,
+        r: Remnant,
+        (economy, control): (&Economy, &[u8]),
+        m: &mut Military,
+    ) -> bool {
+        let Some(haven) = self.find_haven(economy, control) else {
+            return false;
+        };
+        let class = self.class(m);
+        let mut ships = r.ships;
+        if ships.is_empty() {
+            ships.extend((0..self.tuning.start_ships).filter_map(|_| m.new_ship(class)));
+        }
+        let temper = self.tuning.tempers.iter().position(|t| t.id == r.temper);
+        let mut cell = Cell {
+            id: u16::try_from(self.formed).unwrap_or(u16::MAX),
+            temper: temper.and_then(|t| u8::try_from(t).ok()).unwrap_or(0),
+            origin: Some(r.origin),
+            against: r.against,
+            haven,
+            haven_system: 0,
+            system: 0,
+            move_day: economy.day,
+            takings: 0,
+            ships,
+            credits: r.credits.max(self.ship_price),
+            hungry_days: 0,
+            refusals: Vec::new(),
+            grounds: Vec::new(),
+        };
+        settle(&mut cell, haven, self.tuning.raid_reach_hours, economy);
+        self.formed += 1;
+        self.cells.push(cell);
+        true
     }
 
     /// A new clan with a haven on an independent world in a system no
@@ -349,6 +405,7 @@ impl Pirates {
         let mut cell = Cell {
             id: u16::try_from(self.formed).unwrap_or(u16::MAX),
             temper,
+            origin: None,
             against,
             haven,
             haven_system: 0,
@@ -395,7 +452,8 @@ impl Pirates {
         h.write_u64(self.demand.as_ref().map_or(u64::MAX, |d| d.toll));
         for c in &self.cells {
             h.write_u64(u64::from(c.id) << 48 | u64::from(c.haven) << 32 | u64::from(c.system));
-            h.write_u64(u64::from(c.temper) << 32 | u64::from(c.hungry_days));
+            let origin = u64::from(c.origin.unwrap_or(u8::MAX));
+            h.write_u64(origin << 40 | u64::from(c.temper) << 32 | u64::from(c.hungry_days));
             h.write_u64(c.credits);
             h.write_u64(u64::from(c.move_day));
             h.write_u64(c.takings);
