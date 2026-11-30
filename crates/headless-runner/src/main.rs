@@ -9,6 +9,7 @@ mod bench_economy;
 mod bench_ship;
 mod chronicle;
 mod galaxy_gen;
+mod gate;
 mod hunger;
 mod lint;
 mod sweep;
@@ -29,6 +30,7 @@ const USAGE: &str = "usage:
   headless-runner gen [--seed <string> | --seed-number <n>] [--systems <n>] [--regions <n>]
   headless-runner gen-sweep [--seeds <n>] [--systems <n>] [--regions <n>]
   headless-runner sweep [--seeds <n>] [--years <n>]
+  headless-runner gate [--force yes]
   headless-runner hunger [--seeds <n>] [--years <n>]
   headless-runner bench-ship [--seconds <n>]
   headless-runner bench-combat [--fights <n>]
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
         Cli::Gen(gen_args) => galaxy_gen::gen_one(&gen_args, &build()),
         Cli::GenSweep(sweep_args) => galaxy_gen::sweep(&sweep_args),
         Cli::Sweep(history) => sweep::sweep(&history),
+        Cli::Gate { force } => gate::gate(force),
         Cli::Hunger(history) => hunger::hunger(&history),
         Cli::BenchShip { seconds } => bench_ship::bench_ship(seconds),
         Cli::BenchCombat { fights } => bench_combat::bench_combat(fights),
