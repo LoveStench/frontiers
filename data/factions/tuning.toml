@@ -160,6 +160,17 @@ strife_until_pct = 50
 # retaken the next week.
 secession_days = 3650
 
+[favours]
+# A faction in strife buys loyalty (§8.1 favours): each week it may keep up
+# to `relief_pct` % of the influence strife would take from each far world,
+# for `cost` credits a point (as consolidating: 8,000 for 100), doubling
+# with each full year of strife. Money buys time, never permanence: the
+# relief stays under 100. It spends at most `spend_pct` % of its treasury
+# above its reserve each week, scaled by its own `favours` (factions.toml).
+cost = 80
+relief_pct = 60
+spend_pct = 5
+
 [coalitions]
 # Coalitions against a rising power (DESIGN.md §8.1). Each faction judges
 # the others' hegemony scores from its own beliefs. Its willingness to join

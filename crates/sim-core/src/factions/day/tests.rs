@@ -210,6 +210,8 @@ fn far_world_fixture() -> (Fixture, usize) {
     x.e.worlds[w].influence = vec![0; x.f.len()];
     x.e.worlds[w].influence[0] = 700;
     x.control[w] = 0;
+    // Too poor for favours, so strife is seen on its own.
+    x.f[0].treasury = 0;
     (x, w)
 }
 
@@ -228,6 +230,74 @@ fn daily_a_hegemon_far_worlds_wear_down_from_strife() {
         u32::from(hegemon.e.worlds[w].influence[0]) + loss,
         u32::from(plain.e.worlds[w].influence[0])
     );
+}
+
+/// `far_world_fixture` with faction 0 the hegemon, keen and rich.
+fn rich_hegemon_fixture() -> (Fixture, usize) {
+    let (mut x, w) = far_world_fixture();
+    x.scores[0] = x.t.hegemony.end_pct + 10;
+    x.hegemon = Some((0, 7));
+    x.f[0].treasury = 10_000_000;
+    x.f[0].favours = 100;
+    (x, w)
+}
+
+#[test]
+fn daily_a_rich_hegemon_pays_to_lose_less_to_strife() {
+    let (mut poor, w) = rich_hegemon_fixture();
+    poor.f[0].favours = 0;
+    let (mut rich, _) = rich_hegemon_fixture();
+    poor.day();
+    let events = rich.day();
+    let loss = rich.t.hegemony.strife(rich.scores[0], 0);
+    let kept = rich.t.favours.relief(loss);
+    assert!(kept > 0 && kept < loss);
+    assert_eq!(
+        u32::from(rich.e.worlds[w].influence[0]),
+        u32::from(poor.e.worlds[w].influence[0]) + kept
+    );
+    let cost = u64::from(kept) * rich.t.favours.cost;
+    assert_eq!(rich.f[0].loyalty.total, cost);
+    assert_eq!(rich.f[0].treasury + cost, poor.f[0].treasury);
+    assert!(events.contains(&EventKind::FavoursBegan { faction: 0 }));
+}
+
+#[test]
+fn daily_favours_leave_heartlands_alone() {
+    let (mut poor, _) = rich_hegemon_fixture();
+    poor.f[0].favours = 0;
+    let (mut rich, _) = rich_hegemon_fixture();
+    poor.day();
+    rich.day();
+    let home: Vec<usize> = (0..rich.cores.len())
+        .filter(|&w| rich.cores[w] == 0)
+        .collect();
+    assert!(!home.is_empty());
+    for w in home {
+        assert_eq!(rich.e.worlds[w].influence, poor.e.worlds[w].influence);
+    }
+}
+
+#[test]
+fn daily_a_rich_faction_outside_strife_buys_no_favours() {
+    let (mut x, _) = rich_hegemon_fixture();
+    x.hegemon = None;
+    let events = x.day();
+    assert_eq!(x.f[0].loyalty, crate::factions::Loyalty::default());
+    assert!(!events.contains(&EventKind::FavoursBegan { faction: 0 }));
+}
+
+#[test]
+fn daily_the_end_of_strife_resets_what_it_spent() {
+    let (mut x, _) = rich_hegemon_fixture();
+    x.day();
+    let total = x.f[0].loyalty.total;
+    assert!(x.f[0].loyalty.spent > 0);
+    x.hegemon = None;
+    x.scores[0] = x.t.hegemony.strife_until_pct - 1;
+    x.e.day = 14;
+    x.day();
+    assert_eq!((x.f[0].loyalty.spent, x.f[0].loyalty.total), (0, total));
 }
 
 #[test]

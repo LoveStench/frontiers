@@ -29,6 +29,18 @@ fn factions_unknown_home_is_error() {
 }
 
 #[test]
+fn factions_favours_over_100_is_error() {
+    let text = FACTIONS.replace("favours = 60", "favours = 101");
+    let mut errors = Errors::default();
+    parse_factions(FACTIONS_FILE, &text, &mut errors);
+    assert!(
+        messages(errors)
+            .iter()
+            .any(|m| m.contains("[factions.federation] drives and principle run 0-100"))
+    );
+}
+
+#[test]
 fn factions_too_many_in_one_home_is_error() {
     let text = FACTIONS.replace("home = \"home_central\"", "home = \"home_edge\"");
     let mut errors = Errors::default();

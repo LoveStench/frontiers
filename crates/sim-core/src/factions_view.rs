@@ -72,7 +72,8 @@ pub struct FactionView {
 /// (`a` the cell, `world` its haven), `pirate_cell_gone` (`a` the cell),
 /// `hegemony_began` (`a` the faction, `b` its score, %), `hegemony_ended`
 /// (`a` the faction; `days` its length), `coalition_joined` (`a` the
-/// member, `b` the power) or `coalition_left` (`a`, `b`; `days` served).
+/// member, `b` the power) `coalition_left` (`a`, `b`; `days` served),
+/// `favours_began` (`a`) or `favours_failed` (`a`; `b` credits spent).
 /// Factions are indices, -1 for independence; `world` and `system` are -1
 /// where they do not apply; `days` is a famine's length.
 #[derive(Debug, Clone, PartialEq, Eq)]

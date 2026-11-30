@@ -282,7 +282,7 @@ pub fn run_seed(seed: u64, years: u64, content: &Content, lever: Option<&str>) -
     let counted = years.saturating_sub(1) * DAYS_PER_YEAR;
     (run.hungry_permille, run.worst_world_hungry_permille) = hunger_permille(&hungry_days, counted);
     run.factions = FactionRow::of(&sim, &watch);
-    run.hegemony = run.hegemony.finished();
+    run.hegemony = run.hegemony.finished().with_money(&sim);
     run.churn = ChurnRow::of(&sim, years);
     run.millis = start.elapsed().as_millis();
     run
@@ -375,7 +375,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
          war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,hegemonies,hegemony_on_time,\
-         hegemony_overdue,longest_hegemony_days,top_hegemony_score,churn_mean_x10,churn_quietest,\
+         hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );
     for r in runs {
@@ -440,6 +440,7 @@ fn report(runs: &[SeedRun], seconds: u64) -> Result<(), String> {
     println!("{}", factions_line(runs));
     let tallies: Vec<HegemonyTally> = runs.iter().map(|r| r.hegemony).collect();
     println!("{}", crate::sweep_hegemony::line(&tallies));
+    println!("{}", crate::sweep_hegemony::money_line(&tallies));
     let churn: Vec<ChurnRow> = runs.iter().map(|r| r.churn.clone()).collect();
     println!("{}", crate::sweep_churn::line(&churn));
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");

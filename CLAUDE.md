@@ -121,4 +121,4 @@ The whole build order is one version: the workspace stays `0.0.0` until Stages 0
 - After finishing, summarise what changed, which files were touched, and the tests added.
 
 ## Status
-Design complete (DESIGN.md Draft 60). Build order approved (`docs/build-order.md`). Stages 0-7, 6b and 8a-8d merged (tags `stage-00` to `stage-07`, `stage-06b`, `stage-08a` to `stage-08d`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8e (pirate clans, fates, Merchants). Stage 8 is split into 8a-8e (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.
+Design complete (DESIGN.md Draft 61). Build order approved (`docs/build-order.md`). Stages 0-7, 6b and 8a-8d merged (tags `stage-00` to `stage-07`, `stage-06b`, `stage-08a` to `stage-08d`). Parallel trader planning merged (tag `perf-parallel-planning`). Next: Stage 8e (pirate clans, fates, Merchants). Stage 8 is split into 8a-8e (see `docs/build-order.md`). Keep this section to a few lines; milestone history goes in `docs/changelog.md`.

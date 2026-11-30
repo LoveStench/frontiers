@@ -284,6 +284,13 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			]
 		"hegemony_ended":
 			return "%s's hegemony ends after %d days." % [a, entry.get("days", 0)]
+		"favours_began":
+			return "%s pays to hold the loyalty of its far worlds." % a
+		"favours_failed":
+			return (
+				"%s can no longer buy its far worlds' loyalty (%d credits spent)."
+				% [a, entry.get("b", 0)]
+			)
 		"coalition_joined":
 			return "%s joins the coalition against %s." % [a, b]
 		"coalition_left":

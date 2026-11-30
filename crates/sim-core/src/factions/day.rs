@@ -8,7 +8,7 @@ use sim_data::factions::FactionTuning;
 
 use super::leader::Leader;
 use super::politics::{self, World};
-use super::{Faction, realm};
+use super::{Faction, realm, strife};
 use crate::economy::Economy;
 use crate::event::EventKind;
 use crate::war::Wars;
@@ -43,7 +43,7 @@ pub fn daily(
     collect(factions, economy, control, t);
     tempers(factions, economy, (control, wars), t);
     if today.is_multiple_of(7) {
-        weekly(factions, economy, control, g, today);
+        weekly(factions, economy, control, g, events);
     }
     let w = World {
         economy,
@@ -110,7 +110,13 @@ fn tempers(
     }
 }
 
-fn weekly(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &Ground, today: u32) {
+fn weekly(
+    factions: &mut [Faction],
+    economy: &mut Economy,
+    control: &[u8],
+    g: &Ground,
+    events: &mut Vec<EventKind>,
+) {
     let (t, cores) = (g.tuning, g.cores);
     for (f, faction) in factions.iter_mut().enumerate() {
         let me = u8::try_from(f).unwrap_or(u8::MAX);
@@ -122,46 +128,13 @@ fn weekly(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &G
     for (world, &ruler) in economy.worlds.iter_mut().zip(control) {
         realm::weekly_drift(&mut world.influence, ruler, t);
     }
-    strife(factions, economy, control, g, today);
+    strife::weekly(factions, economy, control, g, events);
     for faction in factions.iter_mut() {
         for g in &mut faction.grudges {
             *g = (*g - 1).max(0);
         }
     }
-    politics::share_beliefs(factions, today);
-}
-
-/// Internal strife (§8.1 slow decay): it begins when a faction becomes
-/// the hegemon and lasts, through the end of its hegemony, until its score
-/// falls below `strife_until_pct`; meanwhile its far worlds lose influence.
-fn strife(factions: &mut [Faction], economy: &mut Economy, control: &[u8], g: &Ground, today: u32) {
-    let h = &g.tuning.hegemony;
-    for (f, faction) in factions.iter_mut().enumerate() {
-        let me = u8::try_from(f).unwrap_or(u8::MAX);
-        let score = g.hegemony.get(f).copied().unwrap_or(0);
-        if let Some((_, since)) = g.hegemon.filter(|&(x, _)| x == me) {
-            faction.strife_since.get_or_insert(since);
-        }
-        if score < h.strife_until_pct {
-            faction.strife_since = None;
-        }
-        let Some(since) = faction.strife_since else {
-            continue;
-        };
-        let loss = h.strife(score, today.saturating_sub(since) / 365);
-        let gone = realm::strife(
-            economy,
-            (control, g.cores),
-            (me, faction.hub),
-            (loss, g.tuning),
-        );
-        faction.seceded.extend(gone.into_iter().map(|w| (w, today)));
-    }
-    for faction in factions.iter_mut() {
-        faction
-            .seceded
-            .retain(|&(_, day)| today.saturating_sub(day) < h.secession_days);
-    }
+    politics::share_beliefs(factions, economy.day);
 }
 
 /// Leaders who have reached their day are succeeded; one facing a

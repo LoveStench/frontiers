@@ -21,6 +21,7 @@ pub(crate) use politics::World;
 pub use react::{Scene, react};
 pub(crate) use realm::add as realm_add;
 pub use realm::{INDEPENDENT, claim_homes, controller, cores};
+pub use strife::Loyalty;
 pub use temper::Temper;
 
 mod day;
@@ -29,6 +30,7 @@ pub mod navy;
 mod politics;
 mod react;
 mod realm;
+mod strife;
 mod temper;
 
 /// RNG subsystem tag for factions (never reuse or renumber).
@@ -51,6 +53,8 @@ pub struct Faction {
     pub navy: u32,
     /// Its appetite for starting wars (0-100).
     pub aggression: i32,
+    /// How keen it is to buy loyalty in strife (0-100).
+    pub favours: u32,
     /// How it feels about each faction, by index (its own entry 0).
     pub affinity: Vec<i32>,
     /// Grudges against each faction (taken off affinity), fading weekly.
@@ -76,6 +80,8 @@ pub struct Faction {
     /// The day its internal strife began (when it became the hegemon); it
     /// lasts until its score falls below `strife_until_pct` (§8.1).
     pub strife_since: Option<u32>,
+    /// What it has spent on favours (§8.1).
+    pub loyalty: Loyalty,
     /// Worlds that seceded from it in strife, with the day; it does not
     /// expand into them for `secession_days`.
     pub seceded: Vec<(u16, u32)>,
@@ -139,6 +145,7 @@ fn new_faction(
         principle: i32::try_from(def.principle).unwrap_or(0),
         navy: def.navy,
         aggression: i32::try_from(def.aggression).unwrap_or(0),
+        favours: def.favours,
         affinity: Vec::new(),
         grudges: Vec::new(),
         betrayals: Vec::new(),
@@ -151,6 +158,7 @@ fn new_faction(
         coalition: None,
         coalition_left: None,
         strife_since: None,
+        loyalty: Loyalty::default(),
         seceded: Vec::new(),
         traits: def.traits,
         temper: Temper::new(content.factions.len()),
@@ -242,6 +250,7 @@ impl Faction {
             .map_or((u64::MAX, 0), |(a, d)| (u64::from(a), d));
         h.write_u64(left << 32 | u64::from(day));
         h.write_u64(self.strife_since.map_or(u64::MAX, u64::from));
+        self.loyalty.hash_into(h);
         for &(w, day) in &self.seceded {
             h.write_u64(u64::from(w) << 32 | u64::from(day));
         }

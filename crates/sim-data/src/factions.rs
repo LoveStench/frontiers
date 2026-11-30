@@ -12,7 +12,8 @@ pub use traits::{
     ChallengeTuning, ConquestTuning, Manpower, ProvocationTuning, Restraint, Traits, WarNeed,
 };
 pub use tuning::{
-    CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, HegemonyTuning, WarTuning, parse_tuning,
+    CoalitionTuning, FACTION_TUNING_FILE, FactionTuning, FavourTuning, HegemonyTuning, WarTuning,
+    parse_tuning,
 };
 
 mod traits;
@@ -38,6 +39,9 @@ pub struct FactionDef {
     pub navy: u32,
     /// Its appetite for starting wars (0-100).
     pub aggression: u32,
+    /// How keen it is to buy loyalty in strife (0-100; §8.1 favours).
+    #[serde(default)]
+    pub favours: u32,
     /// How it feels about each other faction (-100 to 100), by id.
     #[serde(default)]
     pub affinity: BTreeMap<String, i32>,
@@ -152,6 +156,7 @@ fn check_character(
         || f.principle > 100
         || f.navy > 100
         || f.aggression > 100
+        || f.favours > 100
     {
         errors.push(
             file,

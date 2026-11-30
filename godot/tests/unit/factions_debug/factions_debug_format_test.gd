@@ -94,6 +94,17 @@ func test_chronicle_lines_for_coalitions() -> void:
 	)
 
 
+func test_chronicle_lines_for_favours() -> void:
+	var g: Dictionary = TradeFixtures.galaxy()
+	assert_str(FactionsDebugFormat.chronicle_line(_event("favours_began", 1, -1), g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier pays to hold the loyalty of its far worlds."
+	)
+	assert_str(FactionsDebugFormat.chronicle_line(_event("favours_failed", 1, 9000), g, NAMES)).is_equal(
+		"Year 0, day 40: Merchants of the Glacier can no longer buy its far worlds' loyalty "
+		+ "(9000 credits spent)."
+	)
+
+
 func test_chronicle_lines_for_hegemony() -> void:
 	var g: Dictionary = TradeFixtures.galaxy()
 	var began: Dictionary = _event("hegemony_began", 1, 70)
