@@ -218,6 +218,7 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         bulk: false,
         place: Place::Docked {
             system: 0,
+            world: 0,
             until: 0,
         },
         hold: Vec::new(),
@@ -277,6 +278,7 @@ fn outlook<'a>(
 ) -> Outlook<'a> {
     Outlook {
         here: 0,
+        at: 0,
         day: 10,
         local,
         neighbours: &[1],
@@ -637,8 +639,8 @@ fn plan_in_system_ignores_thin_margins() {
     assert_eq!(plan, Plan::Explore { system: 1 });
 }
 
-/// Trader 0 docked in a system with two or more worlds, holding food for
-/// another world there; returns (economy, system, that world, food).
+/// Trader 0 flying between two planets of a system until hour `until`,
+/// holding food for the second; returns (economy, system, that planet, food).
 fn in_system_run(until: u64) -> (Economy, u16, u16, usize) {
     let (_, mut e) = setup(1);
     let food = good("food");
@@ -649,7 +651,14 @@ fn in_system_run(until: u64) -> (Economy, u16, u16, usize) {
     let to = e.system_worlds[usize::from(system)][1];
     let t = &mut e.traders[0];
     t.pilot = Pilot::Planner;
-    t.place = Place::Docked { system, until };
+    t.place = Place::Travelling {
+        from: system,
+        to: system,
+        depart: until.saturating_sub(1),
+        arrive: until,
+        rest: Vec::new(),
+        land: to,
+    };
     t.hold = vec![Cargo {
         good: u8::try_from(food).unwrap_or(0),
         qty: 50,
@@ -660,7 +669,7 @@ fn in_system_run(until: u64) -> (Economy, u16, u16, usize) {
 }
 
 #[test]
-fn in_system_run_sells_when_the_dock_period_ends() {
+fn in_system_run_sells_on_landing() {
     let (mut e, _, to, food) = in_system_run(5);
     let before = e.worlds[usize::from(to)].stock[food];
     e.step_moves(5);
@@ -669,7 +678,7 @@ fn in_system_run_sells_when_the_dock_period_ends() {
 }
 
 #[test]
-fn in_system_run_waits_for_the_dock_period() {
+fn in_system_run_sells_nothing_before_landing() {
     let (mut e, _, _, _) = in_system_run(5);
     e.step_moves(4);
     assert_eq!(e.traders[0].hold.len(), 1);
@@ -681,6 +690,67 @@ fn in_system_run_never_sells_for_a_commanded_trader() {
     e.traders[0].pilot = Pilot::Commands;
     e.step_moves(5);
     assert_eq!(e.traders[0].hold.len(), 1);
+}
+
+#[test]
+fn cargo_for_another_planet_here_is_kept_on_landing() {
+    let (mut e, system, to, food) = in_system_run(5);
+    let other = e.system_worlds[usize::from(system)][0];
+    e.dock(0, system, other, 5);
+    assert_eq!(e.traders[0].hold.len(), 1);
+    let lot = e.traders[0].hold[0];
+    assert!(!e.sells_at(other, lot) && e.sells_at(to, lot));
+    assert_eq!(usize::from(lot.good), food);
+}
+
+#[test]
+fn plan_flies_to_the_planet_where_a_better_run_starts() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    // Nothing for sale at planet 0; planet 1 sells cheap what 2 wants.
+    let (empty, seller, short) = (market(10, 0), market(10, 1000), buyer(40, 100));
+    let here = [empty.view(0), seller.view(1), short.view(2)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(
+        plan,
+        Plan::Fetch {
+            world: 1,
+            system: 0
+        }
+    );
+}
+
+#[test]
+fn plan_prefers_the_same_run_from_the_planet_it_is_at() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let (a, b, short) = (market(10, 1000), market(10, 1000), buyer(40, 100));
+    let here = [a.view(0), b.view(1), short.view(2)];
+    let plan = trader(Vec::new()).plan(&outlook(&here, &routes, &t, &mt));
+    assert!(matches!(plan, Plan::Buy { world: 0, .. }), "{plan:?}");
+}
+
+#[test]
+fn plan_carries_cargo_to_another_planet_of_the_system_that_buys_it() {
+    let routes = line_routes();
+    let (t, mt) = (tuning(), market_tuning());
+    let (none, short) = (market(10, 0), buyer(40, 100));
+    let here = [none.view(0), short.view(1)];
+    let mut tr = trader(Vec::new());
+    tr.hold = vec![Cargo {
+        good: 0,
+        qty: 100,
+        paid: 10,
+        sell_at: 9,
+    }];
+    let plan = tr.plan(&outlook(&here, &routes, &t, &mt));
+    assert_eq!(
+        plan,
+        Plan::Carry {
+            sell_at: 1,
+            system: 0
+        }
+    );
 }
 
 #[test]

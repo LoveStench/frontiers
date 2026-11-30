@@ -11,12 +11,14 @@ pub const NO_WORLD: u16 = u16::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
-    /// Buy `qty` of `good` at `world` (in the system you are docked at).
+    /// Buy `qty` of `good` at `world` (the planet you are docked at).
     Buy { world: u16, good: u8, qty: u32 },
     /// Sell `qty` of `good` from the hold to `world`.
     Sell { world: u16, good: u8, qty: u32 },
-    /// Set off for `system` (or re-route there if already under way).
-    TravelTo { system: u16 },
+    /// Set off for `system` (or re-route there if already under way), to
+    /// arrive at planet `world` of it (its port if none). In the system you
+    /// are docked in, fly to that planet.
+    TravelTo { system: u16, world: Option<u16> },
     /// Stop at the next system on the route.
     Stop,
 }
@@ -28,6 +30,8 @@ pub enum OrderError {
     NotDocked,
     NotTravelling,
     WorldNotHere,
+    /// The planet is in this system, but you are at another.
+    AtAnotherPlanet,
     NoSuchGood,
     NoSuchSystem,
     ZeroQuantity,
@@ -61,6 +65,9 @@ impl std::fmt::Display for OrderError {
             Self::NotDocked => f.write_str("You can only trade while docked."),
             Self::NotTravelling => f.write_str("You aren't under way."),
             Self::WorldNotHere => f.write_str("That world isn't in this system."),
+            Self::AtAnotherPlanet => {
+                f.write_str("You trade only at the planet you are at. Fly there first.")
+            }
             Self::NoSuchGood => f.write_str("Unknown good."),
             Self::NoSuchSystem => f.write_str("Unknown system."),
             Self::ZeroQuantity => f.write_str("Choose at least one unit."),
@@ -93,25 +100,28 @@ impl Economy {
         match order {
             Order::Buy { world, good, qty } => self.order_buy(i, (world, good, qty), hour),
             Order::Sell { world, good, qty } => self.order_sell(i, (world, good, qty), hour),
-            Order::TravelTo { system } => self.order_travel(i, system, hour),
+            Order::TravelTo { system, world } => self.order_travel(i, (system, world), hour),
             Order::Stop => self.order_stop(i),
         }
     }
 
-    /// The system trader `i` is docked at.
-    fn docked_at(&self, i: usize) -> Result<u16, OrderError> {
+    /// The system and planet trader `i` is docked at.
+    fn docked_at(&self, i: usize) -> Result<(u16, u16), OrderError> {
         match self.traders[i].place {
-            Place::Docked { system, .. } => Ok(system),
+            Place::Docked { system, world, .. } => Ok((system, world)),
             Place::Travelling { .. } => Err(OrderError::NotDocked),
         }
     }
 
-    /// Checks `world` is here and `good` exists; returns the good's index.
+    /// Checks trader `i` is at `world` and `good` exists; returns the good's index.
     fn check_market(&self, i: usize, world: u16, good: u8, qty: u32) -> Result<usize, OrderError> {
-        let here = self.docked_at(i)?;
+        let (here, at) = self.docked_at(i)?;
         let w = usize::from(world);
         if self.world_system.get(w) != Some(&here) {
             return Err(OrderError::WorldNotHere);
+        }
+        if world != at {
+            return Err(OrderError::AtAnotherPlanet);
         }
         let g = usize::from(good);
         if g >= self.bases.len() {
@@ -179,33 +189,65 @@ impl Economy {
         Ok(())
     }
 
-    fn order_travel(&mut self, i: usize, system: u16, hour: u64) -> Result<(), OrderError> {
+    fn order_travel(
+        &mut self,
+        i: usize,
+        (system, world): (u16, Option<u16>),
+        hour: u64,
+    ) -> Result<(), OrderError> {
         if usize::from(system) >= self.lanes.len() {
             return Err(OrderError::NoSuchSystem);
         }
+        if world.is_some_and(|w| self.world_system.get(usize::from(w)) != Some(&system)) {
+            return Err(OrderError::WorldNotHere);
+        }
+        let land = world.unwrap_or(NO_WORLD);
         match self.traders[i].place.clone() {
-            Place::Docked { system: here, .. } => {
-                if here == system {
-                    return Err(OrderError::AlreadyThere);
-                }
-                let path = self.route(i, here, system).ok_or(OrderError::NoRoute)?;
-                self.depart(i, here, &path, hour);
-                self.events.push(EventKind::Departed {
-                    trader: u32::try_from(i).unwrap_or(u32::MAX),
-                    from: here,
-                    to: system,
-                });
-            }
-            Place::Travelling { to, .. } => {
-                let rest = if to == system {
-                    Vec::new()
-                } else {
-                    self.route(i, to, system).ok_or(OrderError::NoRoute)?
-                };
-                if let Place::Travelling { rest: r, .. } = &mut self.traders[i].place {
-                    *r = rest;
-                }
-            }
+            Place::Docked {
+                system: here,
+                world: at,
+                ..
+            } => self.set_out(i, (here, at), (system, land), hour),
+            Place::Travelling { to, .. } => self.reroute(i, to, (system, land)),
+        }
+    }
+
+    /// A docked trader leaves planet `at` of `here` for planet `land` of
+    /// `system`.
+    fn set_out(
+        &mut self,
+        i: usize,
+        (here, at): (u16, u16),
+        (system, land): (u16, u16),
+        hour: u64,
+    ) -> Result<(), OrderError> {
+        if here != system {
+            let path = self.route(i, here, system).ok_or(OrderError::NoRoute)?;
+            self.depart(i, here, (&path, land), hour);
+        } else if land == NO_WORLD || land == at {
+            return Err(OrderError::AlreadyThere);
+        } else {
+            self.fly(i, here, land, hour);
+        }
+        self.events.push(EventKind::Departed {
+            trader: u32::try_from(i).unwrap_or(u32::MAX),
+            from: here,
+            to: system,
+        });
+        Ok(())
+    }
+
+    /// A trader under way to `to` goes on from there to planet `land` of
+    /// `system`.
+    fn reroute(&mut self, i: usize, to: u16, (system, land): (u16, u16)) -> Result<(), OrderError> {
+        let path = if to == system {
+            Vec::new()
+        } else {
+            self.route(i, to, system).ok_or(OrderError::NoRoute)?
+        };
+        if let Place::Travelling { rest, land: l, .. } = &mut self.traders[i].place {
+            *rest = path;
+            *l = land;
         }
         Ok(())
     }
@@ -222,7 +264,11 @@ impl Economy {
 
     fn order_stop(&mut self, i: usize) -> Result<(), OrderError> {
         match &mut self.traders[i].place {
-            Place::Travelling { rest, .. } => {
+            Place::Travelling { rest, land, .. } => {
+                // Stopping short: the chosen planet is further on.
+                if !rest.is_empty() {
+                    *land = NO_WORLD;
+                }
                 rest.clear();
                 Ok(())
             }

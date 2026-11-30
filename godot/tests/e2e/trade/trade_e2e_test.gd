@@ -89,6 +89,30 @@ func test_plot_route_sets_off_and_docks_there() -> void:
 	assert_array(_screen().audio.played).contains(["arrive"])
 
 
+func _docked_world() -> int:
+	return _bridge().player_state().get("docked_world", -1)
+
+
+func test_flying_to_another_planet_from_the_market_lands_there() -> void:
+	_runner.simulate_action_pressed("trade_show_market")
+	await _runner.simulate_frames(2)
+	var other: int = -1
+	for w: int in MarketRows.worlds_in(_docked(), _bridge().galaxy_state()):
+		if w != _docked_world():
+			other = w
+	assert_int(other).is_not_negative()
+	_screen().market.select_world(other)
+	(_runner.find_child("ConfirmButton") as Button).pressed.emit()
+	await _runner.await_func_on(self, "_docked").wait_until(3000).is_equal(-1)
+	await _runner.simulate_frames(2)
+	assert_str(_label("LocationLabel").text).starts_with("Flying to")
+	assert_array(_screen().audio.played).contains(["depart"])
+	_runner.simulate_action_pressed("sim_speed_4")
+	await _runner.await_func_on(self, "_docked_world").wait_until(10000).is_equal(other)
+	await _runner.simulate_frames(2)
+	assert_array(_screen().audio.played).contains(["arrive"])
+
+
 func _charted_neighbour(here: int) -> int:
 	var charted: PackedInt64Array = _bridge().player_state()["charted"]
 	for lane: Dictionary in _bridge().galaxy_state()["lanes"]:

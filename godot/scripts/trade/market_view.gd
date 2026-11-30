@@ -1,13 +1,15 @@
 class_name MarketView
 extends HBoxContainer
 ## The market screen (approved mock: Market screen artboard): live prices
-## for the worlds in the system you are docked at, set against what you
-## remember; a trade panel that previews the deal (quotes from Rust) before
+## for the planets of the system you are docked at, set against what you
+## remember. You trade only at your own planet (DESIGN.md §5f): another
+## planet's tab offers the flight there instead. A trade panel that previews the deal (quotes from Rust) before
 ## you confirm; and the system's recent traffic. Asks for trades through
 ## signals; the trade screen sends the orders.
 
 signal buy_requested(world: int, good: int, qty: int)
 signal sell_requested(world: int, good: int, qty: int)
+signal fly_requested(world: int)
 
 const COLUMNS: int = 7
 ## Trades a system's traffic list holds at most (RECENT_TRADES in Rust):
@@ -32,6 +34,7 @@ var _economy: Dictionary = { }
 var _player: Dictionary = { }
 var _goods: Array = []
 var _rows: Array[Dictionary] = []
+var _at: int = -1
 var _cells: Array = []
 
 @onready var _world_tabs: HFlowContainer = %WorldTabs
@@ -46,6 +49,7 @@ var _cells: Array = []
 @onready var _preview: Label = %PreviewLines
 @onready var _confirm: Button = %ConfirmButton
 @onready var _refusal: Label = %RefusalLabel
+@onready var _trade_controls: Array[Control] = [%ModeRow, %QtyTitle, %QtyRow, %ImpactNote]
 
 
 func _ready() -> void:
@@ -71,7 +75,8 @@ func _ready() -> void:
 	_confirm.pressed.connect(confirm)
 
 
-## Shows the latest state. Picks the first world here if none is chosen.
+## Shows the latest state. Picks your planet if none here is chosen, and
+## again whenever you land on another.
 func set_state(galaxy: Dictionary, economy: Dictionary, player: Dictionary, goods: Array) -> void:
 	_galaxy = galaxy
 	_economy = economy
@@ -81,18 +86,37 @@ func set_state(galaxy: Dictionary, economy: Dictionary, player: Dictionary, good
 	var worlds: Array[int] = []
 	if here >= 0:
 		worlds = MarketRows.worlds_in(here, galaxy)
-	if not worlds.has(world):
-		world = worlds[0] if not worlds.is_empty() else -1
+	var at: int = player.get("docked_world", -1)
+	if not worlds.has(world) or (at != _at and at >= 0):
+		world = at if worlds.has(at) else -1
 		good = -1
-	_live_badge.text = "● LIVE · you are docked here" if here >= 0 else "Under way: markets show when you dock"
+	_at = at
+	_live_badge.text = _badge(here)
 	_live_badge.add_theme_color_override("font_color", LIVE_COLOUR if here >= 0 else MUTED_COLOUR)
-	MarketWidgets.sync_world_tabs(_world_tabs, worlds, world, galaxy, select_world)
+	MarketWidgets.sync_world_tabs(_world_tabs, worlds, [world, at], galaxy, select_world)
 	_rows.clear()
 	if here >= 0:
 		_rows = MarketRows.rows(world, economy, player, galaxy, goods)
 	_show_rows()
 	_traffic.text = _traffic_text()
 	_refresh_trade()
+
+
+## Whether the planet shown is the one you are at.
+func is_here() -> bool:
+	return world >= 0 and world == _at
+
+
+func _badge(here: int) -> String:
+	if here < 0:
+		return "Under way: markets show when you dock"
+	if is_here():
+		return "● LIVE · you are docked here"
+	return "● LIVE · %s is %d h away" % [TradeFormat.world_name(world, _galaxy), _flight_hours()]
+
+
+func _flight_hours() -> int:
+	return _player.get("flight_hours", 1)
 
 
 func select_world(w: int) -> void:
@@ -119,8 +143,11 @@ func set_selling(on: bool) -> void:
 	_refresh_trade()
 
 
-## Sends the trade shown in the panel.
+## Sends the trade shown in the panel, or asks for the flight.
 func confirm() -> void:
+	if world >= 0 and not is_here():
+		fly_requested.emit(world)
+		return
 	var qty: int = int(_qty.value)
 	if world < 0 or good < 0 or qty <= 0:
 		return
@@ -163,8 +190,12 @@ func _show_rows() -> void:
 func _traffic_text() -> String:
 	var lines: Array[String] = []
 	var me: int = _player.get("trader", -1)
-	var traffic: Array = _player.get("traffic", [])
-	var raid: Dictionary = _player.get("last_raid", { })
+	# Only the planet shown; a raid is listed at your own.
+	var traffic: Array = _player.get("traffic", []).filter(
+		func(n: Dictionary) -> bool:
+			return n.get("world", -1) == world,
+	)
+	var raid: Dictionary = _player.get("last_raid", { }) if is_here() else { }
 	var raid_shown: bool = raid.is_empty()
 	for i: int in range(traffic.size() - 1, -1, -1):
 		if not raid_shown and int(raid["hour"]) >= int(traffic[i].get("hour", 0)):
@@ -176,7 +207,24 @@ func _traffic_text() -> String:
 	return "No trades seen here yet." if lines.is_empty() else "\n".join(lines)
 
 
+## The panel for a planet you are not at: the flight there.
+func _show_flight() -> void:
+	_trade_title.text = TradeFormat.world_name(world, _galaxy)
+	_trade_held.text = ""
+	_preview.text = "You trade only at the planet you are at. Prices at %s may move before you arrive." \
+			% TradeFormat.world_name(world, _galaxy)
+	_confirm.disabled = false
+	_confirm.text = "Fly here · %d h" % _flight_hours()
+
+
 func _refresh_trade() -> void:
+	var elsewhere: bool = world >= 0 and not is_here()
+	for control: Control in _trade_controls:
+		control.visible = not elsewhere
+	_trade_held.visible = not elsewhere
+	if elsewhere:
+		_show_flight()
+		return
 	var row: Dictionary = _row(good)
 	_qty.max_value = maxi(_max_qty(), 0)
 	var qty: int = int(_qty.value)

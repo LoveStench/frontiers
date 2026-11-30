@@ -107,6 +107,8 @@ pub struct TraderTuning {
     pub bulk_capacity: u32,
     pub start_credits: u32,
     pub dock_hours: u32,
+    /// Hours to fly between two planets of one system (§5f).
+    pub flight_hours: u32,
     pub memory: u32,
     pub stale_pct_per_day: u32,
     pub min_margin_pct: u32,

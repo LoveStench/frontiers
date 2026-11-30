@@ -161,6 +161,7 @@ fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
             depart,
             arrive,
             rest,
+            ..
         } => {
             let span = arrive.saturating_sub(*depart).max(1);
             let done = hour.saturating_sub(*depart).min(span);

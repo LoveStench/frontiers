@@ -63,6 +63,8 @@ bulk_capacity = 1500
 start_credits = 20000
 # Hours spent docked between trips.
 dock_hours = 6
+# Hours to fly between two planets of one system (DESIGN.md 5f).
+flight_hours = 1
 # Markets a trader remembers (its own price sightings, newest kept).
 memory = 16
 # A remembered price is trusted this many % less for each day of age.

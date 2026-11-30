@@ -263,11 +263,11 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 			return "%s and %s make peace after %d days of war." % [a, b, entry["days"]]
 		"battle_fought":
 			return (
-				"Battle at %s: %s loses %d ships, %s loses %d."
+				"Battle at %s: %s loses %s, %s loses %d."
 				% [
 					system_name(entry.get("system", -1), galaxy),
 					a,
-					entry.get("lost_a", 0),
+					_ships(entry.get("lost_a", 0)),
 					b,
 					entry.get("lost_b", 0),
 				]
@@ -298,3 +298,8 @@ static func military_line(entry: Dictionary, galaxy: Dictionary, a: String, b: S
 				"%s leaves the coalition against %s after %d days." % [a, b, entry.get("days", 0)]
 			)
 	return str(entry["kind"])
+
+
+## "1 ship" or "3 ships".
+static func _ships(n: int) -> String:
+	return "%d ship%s" % [n, "" if n == 1 else "s"]

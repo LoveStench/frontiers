@@ -277,8 +277,9 @@ fn war_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
                 .systems
                 .get(usize::from(system))
                 .map_or("?", |s| s.name.as_str());
+            let s = if lost_a == 1 { "" } else { "s" };
             format!(
-                "Battle at {at}: {} loses {lost_a} ships, {} loses {lost_b}.",
+                "Battle at {at}: {} loses {lost_a} ship{s}, {} loses {lost_b}.",
                 name(a),
                 name(b)
             )

@@ -90,7 +90,8 @@ impl Economy {
     #[cfg(test)]
     pub(crate) fn choose(&mut self, i: usize, system: u16) -> Plan {
         let (traders, inputs) = self.split_for_planning();
-        inputs.plan(&mut traders[i], system)
+        let at = docked_world(&traders[i]);
+        inputs.plan(&mut traders[i], (system, at))
     }
 
     /// The traders (mutable) and everything a plan reads (shared).
@@ -119,6 +120,15 @@ fn due(t: &Trader, hour: u64) -> bool {
     t.pilot == Pilot::Planner && matches!(t.place, Place::Docked { until, .. } if hour >= until)
 }
 
+/// The planet trader `t` is docked at.
+#[cfg(test)]
+fn docked_world(t: &Trader) -> u16 {
+    match t.place {
+        Place::Docked { world, .. } => world,
+        Place::Travelling { .. } => super::orders::NO_WORLD,
+    }
+}
+
 /// What a planner reads: the markets as they stand and the public rules.
 struct PlanInputs<'a> {
     worlds: &'a [WorldEconomy],
@@ -138,17 +148,18 @@ impl PlanInputs<'_> {
     /// own memory only (beliefs only, §16 item 3).
     /// A docked trader's plan, with the system it is docked in.
     fn plan_docked(&self, t: &mut Trader) -> Option<(u16, Plan)> {
-        let Place::Docked { system, .. } = t.place else {
+        let Place::Docked { system, world, .. } = t.place else {
             return None;
         };
-        Some((system, self.plan(t, system)))
+        Some((system, self.plan(t, (system, world))))
     }
 
-    fn plan(&self, t: &mut Trader, system: u16) -> Plan {
+    fn plan(&self, t: &mut Trader, (system, at): (u16, u16)) -> Plan {
         let here = &self.system_worlds[usize::from(system)];
         let local = local_markets(self.worlds, self.short, here);
         let outlook = Outlook {
             here: system,
+            at,
             day: self.day,
             local: &local,
             neighbours: &self.neighbours[usize::from(system)],

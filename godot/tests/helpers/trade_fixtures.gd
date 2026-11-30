@@ -83,6 +83,9 @@ static func player() -> Dictionary:
 		"held": 50,
 		"hold": [{ "good": 1, "qty": 50, "paid": 20 }],
 		"docked": 0,
+		"docked_world": 0,
+		"land": -1,
+		"flight_hours": 1,
 		"from": 0,
 		"to": 0,
 		"depart": 0,
@@ -106,6 +109,16 @@ static func player() -> Dictionary:
 	}
 
 
+## Flying from Elsk Prime (world 0) to Elsk Station (world 1).
+static func flying() -> Dictionary:
+	var p: Dictionary = travelling()
+	p["to"] = 0
+	p["land"] = 1
+	p["arrive"] = 101
+	p["rest"] = PackedInt64Array()
+	return p
+
+
 static func memory(world: int, system: int, age_days: int) -> Dictionary:
 	return {
 		"world": world,
@@ -124,6 +137,7 @@ static func memory(world: int, system: int, age_days: int) -> Dictionary:
 static func travelling() -> Dictionary:
 	var p: Dictionary = player()
 	p["docked"] = -1
+	p["docked_world"] = -1
 	p["from"] = 0
 	p["to"] = 1
 	p["depart"] = 100

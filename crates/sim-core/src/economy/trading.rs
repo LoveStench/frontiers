@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::chart::charted_path;
 use super::market;
+use super::orders::NO_WORLD;
 use super::trader::{Cargo, Pilot, Place, Plan};
 use super::{Economy, local_markets};
 use crate::event::EventKind;
@@ -37,14 +38,36 @@ impl Economy {
         }
     }
 
-    /// Arrives at the end of a route: charts the system; a planner-piloted
+    /// The planet a ship arrives at when none was chosen: the system's hub
+    /// world (the most populous, if several), else its most populous world.
+    pub(crate) fn port(&self, system: u16) -> u16 {
+        let here = self.system_worlds.get(usize::from(system));
+        let rank = |w: &u16| {
+            let world = &self.worlds[usize::from(*w)];
+            let hub = Some(world.kind) == self.hub_kind;
+            (hub, world.people, std::cmp::Reverse(*w))
+        };
+        here.and_then(|worlds| worlds.iter().copied().max_by_key(rank))
+            .unwrap_or(NO_WORLD)
+    }
+
+    /// Arrives at the end of a route, at planet `land` (the port if it is
+    /// not one of this system's): charts the system; a planner-piloted
     /// trader sells what it can and waits a dock period before planning.
-    pub(super) fn dock(&mut self, i: usize, system: u16, hour: u64) {
+    pub(super) fn dock(&mut self, i: usize, system: u16, land: u16, hour: u64) {
+        let world = if self.world_system.get(usize::from(land)) == Some(&system) {
+            land
+        } else {
+            self.port(system)
+        };
         self.traders[i].chart.add(system);
-        self.arrivals.push((i, system));
+        // A hop between planets of one system brings no news to it.
+        if !matches!(self.traders[i].place, Place::Travelling { from, to, .. } if from == to) {
+            self.arrivals.push((i, system));
+        }
         let until = match self.traders[i].pilot {
             Pilot::Planner => {
-                self.sell_all(i, system, hour);
+                self.sell_all(i, world, hour);
                 hour + u64::from(self.trading.dock_hours)
             }
             Pilot::Commands => {
@@ -55,45 +78,29 @@ impl Economy {
                 u64::MAX
             }
         };
-        self.traders[i].place = Place::Docked { system, until };
-    }
-
-    /// A docked planner whose dock period is over sells any cargo it
-    /// bought for a world in this same system (an in-system run).
-    pub(super) fn finish_in_system_run(&mut self, i: usize, hour: u64) {
-        let t = &self.traders[i];
-        let Place::Docked { system, until } = t.place else {
-            return;
+        self.traders[i].place = Place::Docked {
+            system,
+            world,
+            until,
         };
-        let for_here = |c: &Cargo| self.world_system[usize::from(c.sell_at)] == system;
-        if t.pilot == Pilot::Planner && hour >= until && t.hold.iter().any(for_here) {
-            self.sell_all(i, system, hour);
-        }
     }
 
-    fn sell_all(&mut self, i: usize, system: u16, hour: u64) {
+    fn sell_all(&mut self, i: usize, world: u16, hour: u64) {
         let lots = self.traders[i].hold.clone();
         for c in lots {
-            if let Some(w) = self.sale_world(system, c) {
-                self.sell(i, w, c.good, c.qty, hour);
+            if self.sells_at(world, c) {
+                self.sell(i, world, c.good, c.qty, hour);
             }
         }
     }
 
-    /// Where a planner sells lot `c` at `system`: its destination world if
-    /// that is here and buying, otherwise the best-paying world here.
-    pub(crate) fn sale_world(&self, system: u16, c: Cargo) -> Option<u16> {
-        let g = usize::from(c.good);
-        let here = &self.system_worlds[usize::from(system)];
-        let buys = |w: &u16| self.worlds[usize::from(*w)].target(g) > 0;
-        here.iter()
-            .find(|w| **w == c.sell_at && buys(w))
-            .or_else(|| {
-                here.iter()
-                    .filter(|w| buys(w))
-                    .max_by_key(|w| self.worlds[usize::from(**w)].price[g])
-            })
-            .copied()
+    /// Whether a planner at planet `world` sells lot `c` there: the planet
+    /// buys it, and the lot is not bound for another planet of this system.
+    pub(crate) fn sells_at(&self, world: u16, c: Cargo) -> bool {
+        let w = usize::from(world);
+        let bound = self.world_system.get(usize::from(c.sell_at));
+        let onward = c.sell_at != world && bound == Some(&self.world_system[w]);
+        !onward && self.worlds[w].target(usize::from(c.good)) > 0
     }
 
     /// Sells `qty` of `good` from trader `i`'s hold to world `w`; returns
@@ -217,7 +224,7 @@ impl Economy {
                 if qty > 0 {
                     self.buy(i, (world, good, qty), sell_at, hour);
                 }
-                Some(to)
+                Some((to, sell_at))
             }
             Plan::Carry {
                 sell_at,
@@ -226,22 +233,51 @@ impl Economy {
                 for c in &mut self.traders[i].hold {
                     c.sell_at = sell_at;
                 }
-                Some(to)
+                Some((to, sell_at))
             }
-            Plan::Fetch { system: to } | Plan::Explore { system: to } => Some(to),
+            Plan::Fetch { world, system: to } => Some((to, world)),
+            Plan::Explore { system: to } => Some((to, NO_WORLD)),
             Plan::Wait => None,
         };
-        // A run within this system stays docked for a dock period.
-        let path = dest
-            .filter(|&d| d != system)
-            .and_then(|d| self.route(i, system, d));
-        match path {
-            Some(path) => self.depart(i, system, &path, hour),
-            None => {
-                let until = hour + u64::from(self.trading.dock_hours.max(1));
-                self.traders[i].place = Place::Docked { system, until };
+        if !dest.is_some_and(|d| self.set_off(i, system, d, hour)) {
+            let wait = hour + u64::from(self.trading.dock_hours.max(1));
+            if let Place::Docked { until, .. } = &mut self.traders[i].place {
+                *until = wait;
             }
         }
+    }
+
+    /// Sets trader `i` (docked in `system`) off for planet `land` of system
+    /// `to`; false if it is there already or there is no route.
+    fn set_off(&mut self, i: usize, system: u16, (to, land): (u16, u16), hour: u64) -> bool {
+        if to != system {
+            let Some(path) = self.route(i, system, to) else {
+                return false;
+            };
+            self.depart(i, system, (&path, land), hour);
+            return true;
+        }
+        let at = match self.traders[i].place {
+            Place::Docked { world, .. } => world,
+            Place::Travelling { .. } => return false,
+        };
+        let known = self.world_system.get(usize::from(land)) == Some(&system);
+        if known && land != at {
+            self.fly(i, system, land, hour);
+        }
+        known && land != at
+    }
+
+    /// Flies between two planets of `system` (§5f).
+    pub(crate) fn fly(&mut self, i: usize, system: u16, land: u16, hour: u64) {
+        self.traders[i].place = Place::Travelling {
+            from: system,
+            to: system,
+            depart: hour,
+            arrive: hour + u64::from(self.trading.flight_hours.max(1)),
+            rest: Vec::new(),
+            land,
+        };
     }
 
     /// The route trader `i` would fly from `from` to `to`, by its chart.
@@ -262,9 +298,9 @@ impl Economy {
             .map_or(super::routes::NO_ROUTE, |(_, h)| *h)
     }
 
-    /// Leaves `from` along `path` (non-empty), first writing down the
-    /// markets there as it last saw them.
-    pub(crate) fn depart(&mut self, i: usize, from: u16, path: &[u16], hour: u64) {
+    /// Leaves `from` along `path` (non-empty) for planet `land` at its end,
+    /// first writing down the markets there as it last saw them.
+    pub(crate) fn depart(&mut self, i: usize, from: u16, (path, land): (&[u16], u16), hour: u64) {
         let here = &self.system_worlds[usize::from(from)];
         let local = local_markets(&self.worlds, &self.short, here);
         let cap = self.traders[i].memory_cap;
@@ -279,6 +315,7 @@ impl Economy {
             depart: hour,
             arrive: hour + u64::from(self.lane_hours(from, to)),
             rest: rest.to_vec(),
+            land,
         };
     }
 }

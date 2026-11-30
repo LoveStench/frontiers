@@ -71,7 +71,50 @@ func test_plot_asks_to_travel() -> void:
 	map.canvas.select(2)
 	var monitor: GdUnitSignalAssert = assert_signal(monitor_signals(map, false))
 	(map.get_node("%PlotButton") as Button).pressed.emit()
-	await monitor.is_emitted("travel_requested", [2])
+	await monitor.is_emitted("travel_requested", [2, -1])
+
+
+func test_plot_asks_for_the_planet_chosen() -> void:
+	var map: TradeMap = _make_map()
+	map.canvas.select(1)
+	var pick: OptionButton = map.get_node("%PlanetPick") as OptionButton
+	assert_int(pick.item_count).is_equal(2)
+	pick.select(1)
+	var monitor: GdUnitSignalAssert = assert_signal(monitor_signals(map, false))
+	(map.get_node("%PlotButton") as Button).pressed.emit()
+	await monitor.is_emitted("travel_requested", [1, 2])
+
+
+func test_choosing_another_planet_here_offers_the_flight() -> void:
+	var map: TradeMap = _make_map()
+	map.canvas.select(0)
+	var pick: OptionButton = map.get_node("%PlanetPick") as OptionButton
+	pick.select(1)
+	pick.item_selected.emit(1)
+	var plot: Button = map.get_node("%PlotButton") as Button
+	assert_bool(plot.disabled).is_false()
+	assert_str(plot.text).is_equal("Fly there · 1 h")
+
+
+func test_the_planet_choice_survives_a_refresh() -> void:
+	var map: TradeMap = _make_map()
+	map.canvas.select(1)
+	var pick: OptionButton = map.get_node("%PlanetPick") as OptionButton
+	pick.select(1)
+	map.set_state(
+		TradeFixtures.galaxy(),
+		TradeFixtures.player(),
+		TradeFixtures.economy(),
+		TradeFixtures.goods(),
+		1,
+	)
+	assert_int(pick.selected).is_equal(1)
+
+
+func test_an_unknown_system_offers_no_planets() -> void:
+	var map: TradeMap = _make_map()
+	map.canvas.select(3)
+	assert_bool((map.get_node("%PlanetPick") as Control).visible).is_false()
 
 
 func test_under_way_shows_the_route_and_allows_stop() -> void:

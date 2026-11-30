@@ -48,7 +48,17 @@ fn depart(e: &mut Economy) -> (u16, u16) {
         .map(|(o, _)| *o)
         .find(|o| e.traders[p].chart.contains(*o))
         .unwrap_or_else(|| panic!("no charted neighbour"));
-    assert_eq!(e.order(p, Order::TravelTo { system: to }, 0), Ok(()));
+    assert_eq!(
+        e.order(
+            p,
+            Order::TravelTo {
+                system: to,
+                world: None,
+            },
+            0
+        ),
+        Ok(())
+    );
     (from, to)
 }
 

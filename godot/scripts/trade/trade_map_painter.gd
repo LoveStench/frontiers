@@ -52,9 +52,11 @@ static func _draw_systems(c: TradeMapCanvas) -> void:
 		if not seen.is_empty():
 			c.draw_arc(at, c.system_radius_px + 9.0, 0.0, TAU, 32, c.pirate_colour, 2.5, true)
 		var name: String = TradeFormat.system_name(s, c.galaxy())
+		# Clear of the ring and the ships drawn around where you are.
+		var beside: float = 28.0 if s == _here(p) else (18.0 if not seen.is_empty() else 10.0)
 		c.draw_string(
 			font,
-			at + Vector2(10, 4),
+			at + Vector2(beside, 4),
 			name,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
@@ -68,13 +70,18 @@ static func _draw_systems(c: TradeMapCanvas) -> void:
 			chip_colour = c.pirate_colour
 		c.draw_string(
 			font,
-			at + Vector2(10, 17),
+			at + Vector2(beside, 17),
 			chip,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			CHIP_SIZE,
 			chip_colour,
 		)
+
+
+## The system the player is docked at, or -1.
+static func _here(p: Dictionary) -> int:
+	return p.get("docked", -1)
 
 
 ## Systems the player has docked at or remembers prices for.

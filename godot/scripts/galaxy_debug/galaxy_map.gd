@@ -79,6 +79,11 @@ var _region_reach: Array[float] = []
 var _traders: Array = []
 ## Systems with a world short of something.
 var _short_systems: Dictionary = { }
+## Name label offsets per system, kept until the zoom or galaxy changes.
+var _label_offsets: Array[Vector2] = []
+var _label_zoom: float = -1.0
+## Region label offsets from each region's centre (pixels), kept as above.
+var _region_offsets: Array[Vector2] = []
 var _press_at: Vector2 = Vector2.ZERO
 var _dragging: bool = false
 
@@ -100,6 +105,7 @@ func set_galaxy(galaxy: Dictionary) -> void:
 			_world_dots[system] = []
 		_world_dots[system].append(GalaxyMap.world_colour(w.get("kind", "")))
 	_region_reach = _reaches(galaxy)
+	_label_zoom = -1.0
 	_traders = []
 	_short_systems.clear()
 	selected = -1
@@ -263,6 +269,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#0b0c0f"))
 	if _galaxy.is_empty():
 		return
+	if _label_zoom != zoom:
+		_place_labels(get_theme_default_font(), _galaxy.get("systems", []))
 	if show_regions:
 		_draw_regions()
 	_draw_lanes()
@@ -283,7 +291,7 @@ func _draw_regions() -> void:
 		if regions[r].get("role", "") == "starter":
 			_draw_dashed_circle(to_px(centre), radius, colour)
 		var label: String = GalaxyDebugFormat.role_text(regions[r].get("role", "")).to_upper()
-		var at: Vector2 = to_px(centre) + Vector2(-radius * 0.6, -radius - 4.0)
+		var at: Vector2 = _region_label_at(r)
 		draw_string(
 			get_theme_default_font(),
 			at,
@@ -293,6 +301,12 @@ func _draw_regions() -> void:
 			11,
 			colour.lightened(0.3),
 		)
+
+
+## Where region `r`'s label starts (pixels).
+func _region_label_at(r: int) -> Vector2:
+	var centre: Vector2 = to_px(_galaxy["regions"][r].get("centre", Vector2.ZERO))
+	return centre + _region_offsets[r]
 
 
 func _draw_dashed_circle(centre: Vector2, radius: float, colour: Color) -> void:
@@ -407,6 +421,52 @@ func _draw_names() -> void:
 	var font: Font = get_theme_default_font()
 	var systems: Array = _galaxy.get("systems", [])
 	for i: int in systems.size():
-		var at: Vector2 = to_px(systems[i].get("pos", Vector2.ZERO)) + Vector2(8, -6)
+		var at: Vector2 = to_px(systems[i].get("pos", Vector2.ZERO)) + _label_offsets[i]
 		var colour: Color = selected_colour if i == selected else text_colour
 		draw_string(font, at, systems[i].get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, colour)
+
+
+## Works out where each name goes at this zoom, clear of the others, the
+## systems and the region labels.
+func _place_labels(font: Font, systems: Array) -> void:
+	var anchors: Array[Vector2] = []
+	var sizes: Array[Vector2] = []
+	for s: Dictionary in systems:
+		anchors.append(to_px(s.get("pos", Vector2.ZERO)))
+		sizes.append(_text_size(font, s.get("name", "")))
+	var taken: Array[Rect2] = _place_region_labels(font, anchors)
+	_label_offsets = LabelPlacer.place(anchors, sizes, system_radius_px, taken)
+	_label_zoom = zoom
+
+
+func _text_size(font: Font, text: String) -> Vector2:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+
+
+## Puts each region's label above its circle, or below it, clear of every
+## system dot if it can; returns the rectangles they cover.
+func _place_region_labels(font: Font, anchors: Array[Vector2]) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	_region_offsets.clear()
+	for r: int in _region_reach.size():
+		var role: String = _galaxy["regions"][r].get("role", "")
+		var text: Vector2 = _text_size(font, GalaxyDebugFormat.role_text(role).to_upper())
+		var radius: float = (_region_reach[r] + 8.0) * zoom
+		var centre: Vector2 = to_px(_galaxy["regions"][r].get("centre", Vector2.ZERO))
+		var pick: Vector2 = Vector2(-radius * 0.6, -radius - 4.0)
+		for option: Vector2 in [
+			pick,
+			Vector2(radius * 0.1, -radius - 4.0),
+			Vector2(-radius * 0.6, radius + 14.0),
+			Vector2(radius * 0.1, radius + 14.0),
+		]:
+			var rect: Rect2 = Rect2(centre + option - Vector2(0.0, text.y * 0.8), text).grow(3.0)
+			if not anchors.any(
+				func(at: Vector2) -> bool:
+					return rect.grow(6.0).has_point(at),
+			):
+				pick = option
+				break
+		_region_offsets.append(pick)
+		out.append(Rect2(centre + pick - Vector2(0.0, text.y * 0.8), text))
+	return out
