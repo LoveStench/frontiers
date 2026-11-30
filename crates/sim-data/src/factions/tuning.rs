@@ -21,6 +21,7 @@ pub struct FactionTuning {
     pub desperation: DesperationTuning,
     pub war: WarTuning,
     pub hegemony: HegemonyTuning,
+    pub favours: FavourTuning,
     pub coalitions: CoalitionTuning,
     pub provocation: super::ProvocationTuning,
     pub conquest: super::ConquestTuning,
@@ -91,6 +92,34 @@ impl HegemonyTuning {
     #[must_use]
     pub fn weights(&self) -> [u32; 4] {
         [self.people, self.strength, self.levy, self.chokepoints]
+    }
+}
+
+/// What a faction in strife pays to keep its far worlds (§8.1 favours).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FavourTuning {
+    /// Credits a point of influence kept, in the first year of strife.
+    pub cost: u64,
+    /// The most of a week's loss favours may keep, % (under 100).
+    pub relief_pct: u32,
+    /// The most of its spare treasury a faction spends a week, %.
+    pub spend_pct: u32,
+}
+
+impl FavourTuning {
+    /// The influence favours may keep at a world that would lose `loss`.
+    #[must_use]
+    pub fn relief(&self, loss: u32) -> u32 {
+        let kept = u64::from(loss) * u64::from(self.relief_pct) / 100;
+        u32::try_from(kept).unwrap_or(loss)
+    }
+
+    /// Credits a point after `years` full years of strife (doubling each
+    /// year; never 0).
+    #[must_use]
+    pub fn price(&self, years: u32) -> u64 {
+        self.cost.saturating_mul(2u64.saturating_pow(years)).max(1)
     }
 }
 
@@ -237,6 +266,7 @@ fn check(file: &str, t: &FactionTuning, errors: &mut Errors) {
         errors.push(file, "desperation.reckless runs 0-100");
     }
     check_hegemony(file, &t.hegemony, errors);
+    check_favours(file, &t.favours, errors);
     super::traits::check_trait_tuning(file, (&t.conquest, &t.challenge), errors);
     let c = &t.coalitions;
     if c.leave_pct > 100 || c.rise_from_pct > 100 {
@@ -260,6 +290,19 @@ fn check_hegemony(file: &str, h: &HegemonyTuning, errors: &mut Errors) {
     }
     if h.strife_until_pct > h.end_pct {
         errors.push(file, "hegemony needs strife_until_pct <= end_pct");
+    }
+}
+
+/// Favours cost something, never cancel strife, and the rest are %.
+fn check_favours(file: &str, f: &FavourTuning, errors: &mut Errors) {
+    if f.cost == 0 {
+        errors.push(file, "favours.cost must be above 0");
+    }
+    if f.relief_pct >= 100 {
+        errors.push(file, "favours.relief_pct must be under 100");
+    }
+    if f.spend_pct > 100 {
+        errors.push(file, "favours.spend_pct runs 0-100");
     }
 }
 
@@ -363,6 +406,41 @@ mod tests {
     fn strife_does_not_overflow() {
         let h = real().hegemony;
         assert_eq!(h.strife(u32::MAX, u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn favour_relief_is_a_share_of_the_loss_rounded_down() {
+        let f = FavourTuning {
+            cost: 80,
+            relief_pct: 60,
+            spend_pct: 5,
+        };
+        assert_eq!((f.relief(10), f.relief(1), f.relief(0)), (6, 0, 0));
+        assert!(f.relief(u32::MAX) < u32::MAX);
+    }
+
+    #[test]
+    fn favour_price_doubles_each_year_without_overflow() {
+        let f = real().favours;
+        assert_eq!(f.price(0), f.cost);
+        assert_eq!(f.price(3), f.cost * 8);
+        assert_eq!(f.price(u32::MAX), u64::MAX);
+    }
+
+    #[test]
+    fn tuning_favours_out_of_range_are_errors() {
+        for (from, to) in [
+            ("relief_pct = 60", "relief_pct = 100"),
+            ("spend_pct = 5\n", "spend_pct = 101\n"),
+            ("\ncost = 80\n", "\ncost = 0\n"),
+        ] {
+            let text = TUNING.replace("\r\n", "\n").replace(from, to);
+            let found = messages(&text);
+            assert!(
+                found.iter().any(|m| m.contains("favours.")),
+                "{to}: {found:?}"
+            );
+        }
     }
 
     #[test]

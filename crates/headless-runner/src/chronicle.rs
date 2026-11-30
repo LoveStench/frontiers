@@ -190,6 +190,8 @@ fn kind_name(code: u64) -> String {
         59 => "hegemonies ended".into(),
         60 => "coalitions joined".into(),
         61 => "coalitions left".into(),
+        62 => "favours begun".into(),
+        63 => "favours failed".into(),
         other => format!("event {other}"),
     }
 }
@@ -315,6 +317,14 @@ fn hegemony_headline(kind: &EventKind, sim: &Sim) -> Option<String> {
             "{}'s hegemony ends after {:.1} years.",
             name(faction),
             f64::from(days) / 365.0
+        ),
+        EventKind::FavoursBegan { faction } => format!(
+            "{} pays to hold the loyalty of its far worlds.",
+            name(faction)
+        ),
+        EventKind::FavoursFailed { faction, spent } => format!(
+            "{} can no longer buy its far worlds' loyalty ({spent} credits spent).",
+            name(faction)
         ),
         EventKind::CoalitionJoined { member, against } => format!(
             "{} joins the coalition against {}.",

@@ -90,7 +90,7 @@ pub(super) fn cells(sim: &Sim) -> Vec<CellLine> {
         .collect()
 }
 
-/// War, pirate and hegemony headlines (fields as described on `ChronicleEntry`).
+/// War and pirate headlines, then hegemony's (fields as described on `ChronicleEntry`).
 pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
     match *kind {
         EventKind::WarDeclared { by, on } => {
@@ -113,11 +113,24 @@ pub(super) fn entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<Chronicle
             (e.kind, e.a, e.world) = ("pirate_cell_formed", cell.into(), haven.into());
         }
         EventKind::PirateCellGone { cell } => (e.kind, e.a) = ("pirate_cell_gone", cell.into()),
+        _ => return hegemony_entry(e, kind),
+    }
+    Some(e)
+}
+
+/// Hegemony, favours and coalition headlines.
+fn hegemony_entry(mut e: ChronicleEntry, kind: &EventKind) -> Option<ChronicleEntry> {
+    match *kind {
         EventKind::HegemonyBegan { faction, score } => {
             (e.kind, e.a, e.b) = ("hegemony_began", faction.into(), score.into());
         }
         EventKind::HegemonyEnded { faction, days } => {
             (e.kind, e.a, e.days) = ("hegemony_ended", faction.into(), days);
+        }
+        EventKind::FavoursBegan { faction } => (e.kind, e.a) = ("favours_began", faction.into()),
+        EventKind::FavoursFailed { faction, spent } => {
+            (e.kind, e.a) = ("favours_failed", faction.into());
+            e.b = i64::try_from(spent).unwrap_or(i64::MAX);
         }
         EventKind::CoalitionJoined { member, against } => {
             (e.kind, e.a, e.b) = ("coalition_joined", member.into(), against.into());

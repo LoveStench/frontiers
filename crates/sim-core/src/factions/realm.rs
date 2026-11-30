@@ -153,6 +153,19 @@ pub fn unrest(
     }
 }
 
+/// The worlds faction `f` holds outside its hub system and its home region
+/// (`cores`): those unrest and strife can shed.
+#[must_use]
+pub fn far_worlds(
+    economy: &Economy,
+    (control, cores): (&[u8], &[u8]),
+    (f, hub): (u8, u16),
+) -> Vec<usize> {
+    (0..control.len())
+        .filter(|&w| control[w] == f && cores[w] != f && economy.world_systems()[w] != hub)
+        .collect()
+}
+
 /// Internal strife in the hegemon (§8.1 slow decay): every world faction
 /// `f` holds outside its hub system and its home region (`cores`) loses
 /// `loss` influence. A world that falls below `keep` secedes: `f`'s
@@ -165,11 +178,8 @@ pub fn strife(
     (loss, t): (u32, &FactionTuning),
 ) -> Vec<u16> {
     let fall = u16::try_from(loss).unwrap_or(u16::MAX);
-    let far: Vec<usize> = (0..control.len())
-        .filter(|&w| control[w] == f && cores[w] != f && economy.world_systems()[w] != hub)
-        .collect();
     let mut seceded = Vec::new();
-    for w in far {
+    for w in far_worlds(economy, (control, cores), (f, hub)) {
         let inf = &mut economy.worlds[w].influence[usize::from(f)];
         *inf = inf.saturating_sub(fall);
         if u32::from(*inf) < t.influence.keep {

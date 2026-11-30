@@ -22,6 +22,10 @@ pub struct HegemonyTally {
     pub longest_days: u32,
     /// The highest true score any faction reached, %.
     pub top_score: u32,
+    /// Credits all factions spent on favours over the run (`with_money`).
+    pub favours: u64,
+    /// The richest faction's treasury at the end (`with_money`).
+    pub richest: u64,
     current: Option<(u8, u32)>,
     today: u32,
 }
@@ -64,13 +68,28 @@ impl HegemonyTally {
         self
     }
 
+    /// Adds the run's favours and the richest treasury at its end.
+    #[must_use]
+    pub fn with_money(mut self, sim: &Sim) -> Self {
+        let factions = sim.factions();
+        self.favours = factions.iter().map(|f| f.loyalty.total).sum();
+        self.richest = factions.iter().map(|f| f.treasury).max().unwrap_or(0);
+        self
+    }
+
     /// The tally for the seeds table, in the order of its header
-    /// (hegemonies to top_hegemony_score).
+    /// (hegemonies to richest_treasury).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         format!(
-            "{},{},{},{},{}",
-            self.began, self.on_time, self.overdue, self.longest_days, self.top_score
+            "{},{},{},{},{},{},{}",
+            self.began,
+            self.on_time,
+            self.overdue,
+            self.longest_days,
+            self.top_score,
+            self.favours,
+            self.richest
         )
     }
 
@@ -100,6 +119,21 @@ pub fn line(tallies: &[HegemonyTally]) -> String {
         f64::from(longest) / f64::from(DAYS_PER_YEAR),
         top.get(top.len() / 2).copied().unwrap_or(0),
         top.last().copied().unwrap_or(0),
+    )
+}
+
+/// Favours and hoards across seeds, as one line.
+#[must_use]
+pub fn money_line(tallies: &[HegemonyTally]) -> String {
+    let spent: Vec<u64> = tallies.iter().map(|t| t.favours).collect();
+    let mut rich: Vec<u64> = tallies.iter().map(|t| t.richest).collect();
+    rich.sort_unstable();
+    let buyers = spent.iter().filter(|&&s| s > 0).count();
+    format!(
+        "money    favours bought in {buyers} seeds, most in one {}k credits; richest treasury at the end (median/max) {}k/{}k",
+        spent.iter().max().unwrap_or(&0) / 1000,
+        rich.get(rich.len() / 2).unwrap_or(&0) / 1000,
+        rich.last().unwrap_or(&0) / 1000,
     )
 }
 
@@ -194,6 +228,19 @@ mod tests {
         t.observe(Some((0, 0)), 0);
         t.observe(Some((1, 700)), 700);
         assert_eq!((t.began, t.on_time), (2, 1));
+    }
+
+    #[test]
+    fn money_line_counts_buyers_and_the_richest() {
+        let row = |favours, richest| HegemonyTally {
+            favours,
+            richest,
+            ..HegemonyTally::default()
+        };
+        let line = money_line(&[row(0, 1000), row(9000, 5000), row(2000, 7000)]);
+        assert!(line.contains("in 2 seeds, most in one 9k"), "{line}");
+        assert!(line.contains("5k/7k"), "{line}");
+        assert!(money_line(&[]).contains("in 0 seeds"));
     }
 
     #[test]

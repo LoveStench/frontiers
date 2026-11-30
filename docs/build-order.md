@@ -101,6 +101,10 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
 - Factions tab and chronicle show hegemony and coalitions (dev-only).
 - Exit: criteria 3 and 4 pass, on natural and levered seeds; AI still cannot reach ground truth; every earlier sweep criterion still passes.
 
+#### Stage 8d2: Holding power (added 2026-11-30)
+- Favours (§8.1, Draft 63): a faction in strife spends credits to slow it, at a price doubling each year of strife; sweep columns for favours spent and the richest treasury.
+- Exit: criteria 3 and 4 hold on natural and levered sweeps.
+
 #### Stage 8e: Pirate clans, fates and the Merchants
 - Pirate clans (cells merge on contact; winners absorb losers), tolls (pay-and-pass; player-facing, so mock-up first), factions hunting pirate havens.
 - Toll stand-ins (DESIGN.md §7b Pirates): a refusal is resolved with the raid roll and standing is a per-clan refusal count; Stage 9 reputation and Stage 14 combat replace them.

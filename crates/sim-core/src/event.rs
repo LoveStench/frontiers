@@ -274,6 +274,16 @@ pub enum EventKind {
         faction: u8,
         days: u32,
     },
+    /// Faction `faction`, in strife, began buying enough loyalty to hold
+    /// its far worlds (§8.1 favours).
+    FavoursBegan {
+        faction: u8,
+    },
+    /// Its favours no longer hold them; it spent `spent` credits.
+    FavoursFailed {
+        faction: u8,
+        spent: u64,
+    },
     /// Faction `member` joined the coalition against `against` (§8.1).
     CoalitionJoined {
         member: u8,
@@ -436,7 +446,8 @@ impl EventKind {
         })
     }
 
-    /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions.
+    /// Codes 55..=57: pirate events; 58..=59: hegemony; 60..=61: coalitions;
+    /// 62..=63: favours.
     fn pirate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -454,6 +465,8 @@ impl EventKind {
             E::PirateCellGone { cell } => (57, cell.into(), 0),
             E::HegemonyBegan { faction, score } => (58, faction.into(), score.into()),
             E::HegemonyEnded { faction, days } => (59, faction.into(), days.into()),
+            E::FavoursBegan { faction } => (62, faction.into(), 0),
+            E::FavoursFailed { faction, spent } => (63, faction.into(), spent),
             E::CoalitionJoined { member, against } => {
                 (60, u64::from(member) << 8 | u64::from(against), 0)
             }

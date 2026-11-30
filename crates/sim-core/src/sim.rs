@@ -701,6 +701,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             | EventKind::PirateCellGone { .. }
             | EventKind::HegemonyBegan { .. }
             | EventKind::HegemonyEnded { .. }
+            | EventKind::FavoursBegan { .. }
+            | EventKind::FavoursFailed { .. }
             | EventKind::CoalitionJoined { .. }
             | EventKind::CoalitionLeft { .. }
             | EventKind::FamineBegan {
