@@ -165,6 +165,7 @@ All of it is integers and data in `data/economy/`; `headless-runner sweep` check
 ### 5b-4. Player trading (Stage 7) [DECIDED]
 The player is a trader like the NPCs (§16 item 4): the same hold, markets, prices, travel and memory rules. The only difference is the **input source**: NPC traders are driven by the planner, the player's by commands from the UI. A test drives a command-piloted trader with the planner's own choices and checks it matches an NPC exactly.
 
+- **Changing (§5f, Draft 61):** the ship will be at a planet, trade only there and take 1 game hour to fly between a system's planets. This section and §5b-3's same-system runs describe the current build until then.
 - **Mixed hold for everyone.** A hold carries several goods up to its capacity (in units). NPC planners still buy one good per run; the player can mix.
 - **Commands:** buy or sell an amount of one good at a world in the system you are docked at; travel to a system (along your charted lanes, or one lane into the unknown); stop at the next system. Trades and departures take effect at once, even while paused. Outside a bubble the galaxy clock always rests on an hour boundary, so a departure is stamped at the current hour and the hourly time model is unchanged.
 - **Same market rules as NPCs:** you can buy only stock above what the world keeps (45 days of use); a trade is priced at the stock halfway through it; a world buys only goods it wants or needs.
@@ -224,11 +225,45 @@ Better prices, access to that faction's tech, more/cooler contracts, better rewa
 
 ## 5e. Time & pacing [DECIDED unless tagged]
 
-- **Real-time with pause.** About 1 real minute ≈ 1 game hour at base speed, with three higher speeds for travel (~3×, ~10×, fast-forward). A neighbouring system is ~6–24 game hours away; a cross-region trip is ~5–10 game days. [To be tuned in play.]
+- **Real-time with pause.** About 1 real minute ≈ 1 game hour at base speed, with three higher speeds for travel (~3×, ~10×, fast-forward). A neighbouring system is ~6–24 game hours away; a cross-region trip is ~5–10 game days; a flight between planets of one system is 1 game hour (§5f, not built yet). [To be tuned in play.]
 - **Mode-based time scale:** travel is compressed; **combat and boarding run ~1:1** (game seconds = real seconds). It is the same underlying sim with the scale changing by mode; alarms drop you to normal speed. Abstract/NPC engagements use the same math (observer rule).
 - **Runs are indefinite.** **History compresses and simplifies the further out it is.** A typical playthrough covers ~10–30 game years (≈1 game year per 1–3 real hours).
 - **New-run config includes *when* you start in the galaxy's history.** [PROPOSED] Keep checkpoints from the pre-history run and offer interesting moments (e.g., Cromdar rising, Federation cracking) as start options.
 - **Orders can be given while paused** (FTL-style). Anything that needs player attention pauses, with **configurable alert categories** (fire, breach, boarding, news, contract deadlines) and **stacking** of events that land close together to reduce popups.
+
+## 5f. Planets and the map [DECIDED unless tagged, Draft 61; not built yet, see Stage 8f]
+
+### Being somewhere
+- **Your ship is at a planet**, not just in a system. A **planet** here is any world of a system, stations included.
+- **Flying between planets of one system takes 1 game hour** (about 1 real minute at base speed). It fits the hourly strategic tick (§16 item 1). Lanes between systems stay at 6–24 hours.
+- **A jump to another system can target a planet**, so arriving needs no extra flight. The lane takes the same time whichever planet is picked.
+- **You buy and sell only at the planet you are at.** Goods are never sent to or from another planet remotely.
+- **You accept a contract only at the planet that posted it.**
+- NPC crews follow the same rules (pillar 6, §16 item 4).
+
+### What planets offer
+- **Every planet:** a market for what it makes and needs (§5b-2) and its own local contracts.
+- **Hub worlds only:** shipyards, major repairs and the big contracts. Not every system has a hub, so reaching one takes planning.
+- If fuel becomes a running cost, basic refuelling must be available beyond hubs so a ship cannot be stranded.
+- Factions' warship yards (§7b, the most populous world of the hub system) stay where they are for now, hub world or not.
+
+### Map levels
+Three levels, moved between with the **scroll wheel**:
+
+| Level | What it is for | What it shows |
+|---|---|---|
+| **Territory** | The state of the faction war | Very low detail: territories; each faction's health and your standing with it; selecting a territory gives a few health measures. Only a very selective view of what you can do there: very large or very profitable contracts, and deliveries you owe there. |
+| **Local group** | Planning what is within reach | Enough about each system to decide what to buy and where to sell, pick a contract, plan deliveries a short to early-middle term ahead, and understand why things have changed. |
+| **System** | Choosing a planet; the most detailed level | The planets, your ship and other ships going about their business, in reasonable detail. Ship-to-ship combat is fought at this level. |
+
+- **Zooming in** goes to whatever is under the mouse. **Zooming out** keeps the place you came from in focus. **Opening the map from any other screen** focuses your ship. A **Centre on ship** button returns to it. The wheel over a side panel scrolls the panel instead.
+- A contract seen from a distance shows **where it is posted, what it pays, its deadline and how old the news is**; it may be gone when you arrive. How far news of contracts travels follows §5d.
+- Everything away from where you are is belief and shows its age (§5d).
+- The local group covers about five days' travel around its focus; tune in play.
+- Trip planning starts as an ordered list of stops with notes, with no automatic route finding.
+- Explaining why things changed needs causes recorded by the sim and delivered to the player as news (§5c). It must never be guessed by the UI.
+- **Information is live for the whole system you are in**, including the prices of its other planets; trading there still means flying there (a price can move during the flight).
+- [OPEN] How the ship's deck plan sits among these views (§15b).
 
 ## 6. Contracts & the ship [DECIDED; generation in §6b]
 
@@ -249,7 +284,7 @@ Every contract should be a set of *constraints on the ship*:
 - **Terms:** deadline, failure terms (reputation cost, possible penalty) and requirements (cargo condition, ship constraints, standing). A contract is **taken down if its deadline becomes impossible to meet**. **High-value contracts require a deposit/bond** (waived by the soft floor, §10b) and **push the sim harder in their direction than normal**: a decent bonus, not a large one.
 - **Consequences are real:** delivered goods enter the world's stock; failure leaves the shortfall. Contracts can chain (a rescue leads to an escort).
 - **Legality and moral cost:** smuggling, selling prisoners and some combat work carry alignment effects and faction-specific legality, via the existing axes. **Illegal contracts are called out** to the player.
-- **Visibility:** a manageable board (a handful per hub, more at big hubs), filtered by what you know and can reach; the sim may generate many more than you see.
+- **Visibility:** a manageable board, filtered by what you know and can reach; the sim may generate many more than you see. Every planet posts local contracts and hub worlds post the big ones; you accept at the posting planet (§5f).
 
 ## 7. Factions
 
@@ -361,7 +396,15 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
 - **Exit:** a cell can **rejoin** the origin faction if it recovers, be hired, or — if the pirate faction does well enough — **rebuild into a legitimate faction**.
 - **Structure:** a **cell** is a few fleets plus a haven; cells merge into **clans** by absorbing others. About **3 innate clans** at start with different temperaments: grab-everything raiders, privateers for hire, smuggler-fences who avoid fights. Clans fight on contact; winners absorb losers.
 - **Economy:** pirates obey the same rules as everyone: they need **prey (traffic)**, a **haven/fence** to sell loot, and supply. Too many pirates starve their own prey; cutting havens cripples them — a natural balancing loop and a target for factions and the player.
-- **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience).
+- **Tolls:** pirates may offer **pay-and-pass protection** to traders and the player (a middle state between raiding and trading; a line of convenience). [Draft 62]
+  - A demand **pauses the game**, because flying on past counts as refusing.
+  - **Refusing leads to ship-to-ship combat.**
+  - **Paying does not improve your standing with the pirates; refusing hurts it.** Once it is bad enough they stop demanding and simply attack.
+  - NPC traders face the same choice and consequences (pillar 6).
+  - Standing is held **per clan**. It is repeated refusals that really hurt it, and the grudge **fades slowly** over time.
+  - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
+  - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
+  - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
 - **Targets:** ships first; appetite for stronger targets (convoys, escorted fleets) grows with size. Outposts and independent worlds only once large (as havens). Not core faction worlds.
 
 ### Information & beliefs [DECIDED]
@@ -670,7 +713,8 @@ Still open:
 - **Player-posted contracts** and hiring NPC crews for jobs (the player isn't part of a faction yet).
 - **Per-faction reputation labels** (flavour overrides over the same tiers).
 - **Deliberate misinformation** (false reports, rumours that turn out wrong, faked reports to move markets): "maybe shelf", may be too hard to communicate.
-- **Zoom layers** [OPEN, to design before the Stage 13 UI whiteboards]: one continuous view of the world with informational layers you move between with the scroll wheel, each showing what matters at that scale: **territory** (factions and borders) → **local group** (nearby systems and lanes) → **system** → **planet** → **ship** (deck plan). Open points: what each layer shows, how belief vs truth reads at each scale, and how the ship layer relates to the player's ship versus other ships. Decided together with a **plan of the game's views** (Stage 13b, first step), including whether the deck plan is the main view (`UI_DESIGN.md`) and how it sits beside the galaxy map and trade screens.
+- **Long-range communications** [OPEN, to think about later]: links that keep information fresher over long distances than ships carrying news, and that can be knocked out (for example a line from a war's front to central command). It would change how news travels (§5c). Direction so far: a network belongs to a **faction**, serves that faction and carries news only from places where it has established links, never the whole galaxy; **comms dominance** is a valid faction strategy, which the Merchants might favour. The player (like any crew, pillar 6) can be **given information** from a network, or with high enough standing be **allowed into it**.
+- **Zoom layers:** the three map levels are decided (§5f). Still [OPEN]: how the ship's deck plan sits beside the map and trade screens and whether it is the main view (`UI_DESIGN.md`). Decided with the **plan of the game's views** (Stage 13b, first step).
 
 ## 16. Technology [DECIDED unless tagged]
 
@@ -710,6 +754,8 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 62 — Pirate tolls (§7b): a demand pauses; refusing means ship combat; paying earns no standing, refusing loses it, and bad enough standing means attack without a demand; tolls are usually cheap; repeated refusals build a per-clan grudge that fades slowly; a refusal is far likelier to end in a raid than an ambush is; in Stage 8e a refusal uses the raid roll and standing is a per-clan refusal count. A crew can be given network information or, with high standing, join the network. Long-range communications direction noted, still [OPEN] (§15b).
+- Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Live information covers the whole system you are in; warship yards unchanged. Long-range communications added to the later pile as [OPEN] (§15b). Not built yet (Stage 8f).
 - Draft 60 — Hunger over 100 years (§5b-3): a world grows only while food and water are at the full wanted stock (`grow_with_cover_pct` 50 to 100). Seed 93's world 187 starved because big worlds kept growing on half-empty larders.
 - Draft 59 — Stage 8d as built (§7b "As built: hegemony, coalitions, Federation and Cromdar"): hegemony score and hegemon, coalitions, generic faction traits (restraint and deterrence, war need, manpower, succession by challenge), occupation costs for every conqueror, and the dev hegemon lever with a full navy. Criterion 4's band agreed: 0.5–6 churn events a decade in at least 80% of seeds (§4).
 - Draft 58 — Internal strife acts on territory (§8.1): from the day a faction becomes the hegemon, its worlds outside its home region and hub system lose influence weekly, more for a higher score and for each year of strife, and strife lasts until its score falls well below the hegemony's end line. Worlds strife breaks away secede and are closed to that faction for about ten years. It replaces strife as extra upkeep, which never bit because a hegemon's levy far exceeded its upkeep.
