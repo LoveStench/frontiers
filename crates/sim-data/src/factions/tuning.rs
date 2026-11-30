@@ -164,6 +164,8 @@ pub struct TreasuryTuning {
     pub upkeep_per_hour: u64,
     /// Influence lost a week on each held world while upkeep goes unpaid.
     pub unrest_per_week: u32,
+    /// Millions of people a realm governs before administration costs it.
+    pub admin_free_millions: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -216,6 +218,20 @@ impl FactionTuning {
         let t = &self.treasury;
         t.upkeep
             .saturating_add(t.upkeep_per_hour.saturating_mul(u64::from(hours)))
+    }
+
+    /// What a realm of `people` spends a day on running itself, out of a
+    /// `levy` and an `upkeep`: the share of its people above the free
+    /// allowance, of what upkeep leaves of the levy.
+    #[must_use]
+    pub fn admin(&self, people: u64, levy: u64, upkeep: u64) -> u64 {
+        let free = self.treasury.admin_free_millions.saturating_mul(1_000_000);
+        let over = u128::from(people.saturating_sub(free));
+        let surplus = u128::from(levy.saturating_sub(upkeep));
+        let cost = (surplus * over)
+            .checked_div(u128::from(people))
+            .unwrap_or(0);
+        u64::try_from(cost).unwrap_or(u64::MAX)
     }
 
     /// Daily levy from a world of `people` whose needs are met `met_pct`.
@@ -358,6 +374,47 @@ mod tests {
             t.world_upkeep(u32::MAX),
             t.world_upkeep(u32::MAX - 1).max(t.world_upkeep(u32::MAX))
         );
+    }
+
+    /// Real tuning with a 100 million free allowance.
+    fn admin_at_100() -> FactionTuning {
+        let mut t = real();
+        t.treasury.admin_free_millions = 100;
+        t
+    }
+
+    #[test]
+    fn admin_takes_the_share_of_people_above_the_allowance() {
+        let t = admin_at_100();
+        assert_eq!(t.admin(200_000_000, 1500, 500), 500);
+        assert_eq!(t.admin(400_000_000, 1500, 500), 750);
+    }
+
+    #[test]
+    fn admin_small_realms_pay_nothing() {
+        let t = admin_at_100();
+        assert_eq!(t.admin(100_000_000, 1500, 500), 0);
+        assert_eq!(t.admin(1, 1500, 500), 0);
+        assert_eq!(t.admin(0, 0, 0), 0);
+    }
+
+    #[test]
+    fn admin_never_exceeds_the_surplus() {
+        let t = admin_at_100();
+        assert_eq!(t.admin(400_000_000, 500, 500), 0);
+        assert_eq!(t.admin(400_000_000, 100, 500), 0);
+        assert!(t.admin(u64::MAX, u64::MAX, 0) < u64::MAX);
+    }
+
+    #[test]
+    fn admin_rises_with_people_for_the_same_surplus() {
+        let t = admin_at_100();
+        let mut last = 0;
+        for m in [50, 100, 150, 200, 400, 800] {
+            let cost = t.admin(m * 1_000_000, 2000, 500);
+            assert!(cost >= last);
+            last = cost;
+        }
     }
 
     #[test]
