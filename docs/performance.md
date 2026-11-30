@@ -74,3 +74,7 @@ Run (project root, `$env:GODOT_BIN` set):
 | 2026-11-28 | 8d | History sweep with hegemony, coalitions, strife and faction traits, 100 seeds x 100 years (unthrottled) | 624 s | <=12 min for 100 x 100 years (§16) | OK (10.4 min) |
 | 2026-11-28 | 8d | History sweep, 100 seeds x 50 years (unthrottled) | 314 s | <=12 min for 100 x 100 years | OK |
 | 2026-11-28 | 8d | Whole sim, throttled (`bench --years 20`) | 21,906 hours/s | 14,600 hours/s | OK (8c: 20,283-20,404) |
+| 2026-11-30 | 8d3 | Whole sim with administration costs, 20 years (throttled) | 21,852 hours/s | 18,980 hours/s | OK |
+| 2026-11-30 | 8f | Whole sim with planets as places, 20 years (throttled; runs that cannot beat the best so far are skipped) | 21,313–21,357 hours/s | 18,980 hours/s | OK (about 12% headroom) |
+| 2026-11-30 | 8f | History sweep, 100 seeds × 100 years (unthrottled, serial planning) | 743 s | ≤12 min (720 s) | **Over** by 3% |
+| 2026-11-30 | 8f | All frame probes (debug extension) | p95 0.4–8.7 ms (Factions tab worst) | 16.6 ms (p95) | OK |
