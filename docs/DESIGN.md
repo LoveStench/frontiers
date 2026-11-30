@@ -236,7 +236,7 @@ Better prices, access to that faction's tech, more/cooler contracts, better rewa
 ### Being somewhere
 - **Your ship is at a planet**, not just in a system. A **planet** here is any world of a system, stations included.
 - **Flying between planets of one system takes 1 game hour** (about 1 real minute at base speed). It fits the hourly strategic tick (§16 item 1). Lanes between systems stay at 6–24 hours.
-- **A jump to another system can target a planet**, so arriving needs no extra flight. [PROPOSED: the lane takes the same time whichever planet is picked.]
+- **A jump to another system can target a planet**, so arriving needs no extra flight. The lane takes the same time whichever planet is picked.
 - **You buy and sell only at the planet you are at.** Goods are never sent to or from another planet remotely.
 - **You accept a contract only at the planet that posted it.**
 - NPC crews follow the same rules (pillar 6, §16 item 4).
@@ -244,8 +244,8 @@ Better prices, access to that faction's tech, more/cooler contracts, better rewa
 ### What planets offer
 - **Every planet:** a market for what it makes and needs (§5b-2) and its own local contracts.
 - **Hub worlds only:** shipyards, major repairs and the big contracts. Not every system has a hub, so reaching one takes planning.
-- If fuel becomes a running cost, basic refuelling must be available beyond hubs so a ship cannot be stranded. [PROPOSED]
-- [OPEN] Whether factions' warship yards (§7b, the most populous world of the hub system) move to hub worlds. They are unchanged for now.
+- If fuel becomes a running cost, basic refuelling must be available beyond hubs so a ship cannot be stranded.
+- Factions' warship yards (§7b, the most populous world of the hub system) stay where they are for now, hub world or not.
 
 ### Map levels
 Three levels, moved between with the **scroll wheel**:
@@ -256,13 +256,13 @@ Three levels, moved between with the **scroll wheel**:
 | **Local group** | Planning what is within reach | Enough about each system to decide what to buy and where to sell, pick a contract, plan deliveries a short to early-middle term ahead, and understand why things have changed. |
 | **System** | Choosing a planet; the most detailed level | The planets, your ship and other ships going about their business, in reasonable detail. Ship-to-ship combat is fought at this level. |
 
-- **Zooming in** goes to whatever is under the mouse. **Zooming out** keeps the place you came from in focus. **Opening the map from any other screen** focuses your ship. A **Centre on ship** button returns to it. [PROPOSED: the wheel over a side panel scrolls the panel instead.]
+- **Zooming in** goes to whatever is under the mouse. **Zooming out** keeps the place you came from in focus. **Opening the map from any other screen** focuses your ship. A **Centre on ship** button returns to it. The wheel over a side panel scrolls the panel instead.
 - A contract seen from a distance shows **where it is posted, what it pays, its deadline and how old the news is**; it may be gone when you arrive. How far news of contracts travels follows §5d.
 - Everything away from where you are is belief and shows its age (§5d).
-- [PROPOSED] The local group covers about five days' travel around its focus; tune in play.
-- [PROPOSED] Trip planning starts as an ordered list of stops with notes, with no automatic route finding.
+- The local group covers about five days' travel around its focus; tune in play.
+- Trip planning starts as an ordered list of stops with notes, with no automatic route finding.
 - Explaining why things changed needs causes recorded by the sim and delivered to the player as news (§5c). It must never be guessed by the UI.
-- [OPEN] Whether being at one planet shows live prices for the whole system or only that planet.
+- **Information is live for the whole system you are in**, including the prices of its other planets; trading there still means flying there (a price can move during the flight).
 - [OPEN] How the ship's deck plan sits among these views (§15b).
 
 ## 6. Contracts & the ship [DECIDED; generation in §6b]
@@ -705,6 +705,7 @@ Still open:
 - **Player-posted contracts** and hiring NPC crews for jobs (the player isn't part of a faction yet).
 - **Per-faction reputation labels** (flavour overrides over the same tiers).
 - **Deliberate misinformation** (false reports, rumours that turn out wrong, faked reports to move markets): "maybe shelf", may be too hard to communicate.
+- **Long-range communications** [OPEN, to think about later]: links that keep information fresher over long distances than ships carrying news, and that can be knocked out (for example a line from a war's front to central command). It would change how news travels (§5c).
 - **Zoom layers:** the three map levels are decided (§5f). Still [OPEN]: how the ship's deck plan sits beside the map and trade screens and whether it is the main view (`UI_DESIGN.md`). Decided with the **plan of the game's views** (Stage 13b, first step).
 
 ## 16. Technology [DECIDED unless tagged]
@@ -745,7 +746,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
-- Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Not built yet (Stage 8f).
+- Draft 61 — Planets and the map (§5f): the ship is at a planet; 1 game hour between planets of a system; trade and contract acceptance only at that planet; jumps can target a planet; every planet has a market and local contracts, hubs hold shipyards, major repairs and big contracts; three scroll-wheel map levels (territory, local group, system), replacing most of the zoom-layers open item (§15b). Live information covers the whole system you are in; warship yards unchanged. Long-range communications added to the later pile as [OPEN] (§15b). Not built yet (Stage 8f).
 - Draft 60 — Hunger over 100 years (§5b-3): a world grows only while food and water are at the full wanted stock (`grow_with_cover_pct` 50 to 100). Seed 93's world 187 starved because big worlds kept growing on half-empty larders.
 - Draft 59 — Stage 8d as built (§7b "As built: hegemony, coalitions, Federation and Cromdar"): hegemony score and hegemon, coalitions, generic faction traits (restraint and deterrence, war need, manpower, succession by challenge), occupation costs for every conqueror, and the dev hegemon lever with a full navy. Criterion 4's band agreed: 0.5–6 churn events a decade in at least 80% of seeds (§4).
 - Draft 58 — Internal strife acts on territory (§8.1): from the day a faction becomes the hegemon, its worlds outside its home region and hub system lose influence weekly, more for a higher score and for each year of strife, and strife lasts until its score falls well below the hegemony's end line. Worlds strife breaks away secede and are closed to that faction for about ten years. It replaces strife as extra upkeep, which never bit because a hegemon's levy far exceeded its upkeep.
