@@ -37,6 +37,11 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 too_many_lines = "warn"
 
+[profile.dev]
+# Tests run the sim for years: light optimisation makes them about five
+# times faster. Overflow checks and debug assertions stay on.
+opt-level = 1
+
 [profile.release]
 # No fast-math anywhere; keep floating-point behaviour identical across platforms.
 codegen-units = 1
