@@ -174,42 +174,51 @@ pub fn galaxy_failures(runs: &[SeedRun]) -> Vec<String> {
 
 /// Medians and extremes of the faction outcomes, as one line.
 fn factions_line(runs: &[SeedRun]) -> String {
-    let stats = |f: fn(&FactionRow) -> u64| {
-        let mut v: Vec<u64> = runs.iter().map(|r| f(&r.factions)).collect();
-        v.sort_unstable();
-        let mid = v.get(v.len() / 2).copied().unwrap_or(0);
-        (
-            v.first().copied().unwrap_or(0),
-            mid,
-            v.last().copied().unwrap_or(0),
-        )
-    };
-    let show = |(lo, mid, hi): (u64, u64, u64)| format!("{lo}/{mid}/{hi}");
+    let show = |f: fn(&FactionRow) -> u64| spread(runs, f);
     format!(
         "factions (min/median/max) largest {}%, smallest {} worlds, independent {}%, changed hands {}, pacts signed {}, lapsed {}, broken {}, successions {}",
-        show(stats(|f| f.largest_pct)),
-        show(stats(|f| f.smallest_worlds)),
-        show(stats(|f| f.independent_pct)),
-        show(stats(|f| f.changed_hands)),
-        show(stats(|f| f.signed)),
-        show(stats(|f| f.lapsed)),
-        show(stats(|f| f.broken)),
-        show(stats(|f| f.successions)),
+        show(|f| f.largest_pct),
+        show(|f| f.smallest_worlds),
+        show(|f| f.independent_pct),
+        show(|f| f.changed_hands),
+        show(|f| f.signed),
+        show(|f| f.lapsed),
+        show(|f| f.broken),
+        show(|f| f.successions),
     ) + &format!(
         "\nwar      (min/median/max) wars {}, battles {}, ships lost {}, longest war {} days, war goods in war {}% of peace",
-        show(stats(|f| f.wars)),
-        show(stats(|f| f.battles)),
-        show(stats(|f| f.ships_lost)),
-        show(stats(|f| u64::from(f.longest_war_days))),
-        show(stats(|f| f.war_price_pct)),
+        show(|f| f.wars),
+        show(|f| f.battles),
+        show(|f| f.ships_lost),
+        show(|f| u64::from(f.longest_war_days)),
+        show(|f| f.war_price_pct),
     ) + &format!(
         "\npirates  (min/median/max) raids {}, per trade ship-year x10 {}, cells at end {}, ships at end {}, trade ships lost {}, clans alive x10 {}",
-        show(stats(|f| f.raids)),
-        show(stats(|f| f.raid_rate_x10)),
-        show(stats(|f| f.pirate_cells)),
-        show(stats(|f| f.pirate_ships)),
-        show(stats(|f| f.traders_lost)),
-        show(stats(|f| f.clans_mean_x10)),
+        show(|f| f.raids),
+        show(|f| f.raid_rate_x10),
+        show(|f| f.pirate_cells),
+        show(|f| f.pirate_ships),
+        show(|f| f.traders_lost),
+        show(|f| f.clans_mean_x10),
+    ) + &format!(
+        "\nstanding (min/median/max) crew-faction pairs per mille: honoured or kin {}, welcome {}, unwelcome or worse {}; worlds turning a crew away {}",
+        show(|f| f.standing.honoured_pm),
+        show(|f| f.standing.welcome_pm),
+        show(|f| f.standing.hostile_pm),
+        show(|f| f.worlds_refusing),
+    )
+}
+
+/// The min/median/max of a faction outcome over `runs`.
+fn spread(runs: &[SeedRun], f: fn(&FactionRow) -> u64) -> String {
+    let mut v: Vec<u64> = runs.iter().map(|r| f(&r.factions)).collect();
+    v.sort_unstable();
+    let at = |k: usize| v.get(k).copied().unwrap_or(0);
+    format!(
+        "{}/{}/{}",
+        at(0),
+        at(v.len() / 2),
+        at(v.len().saturating_sub(1))
     )
 }
 
@@ -500,7 +509,8 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
-         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,hegemonies,hegemony_on_time,\
+         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,\
+         standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,hegemonies,hegemony_on_time,\
          hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );

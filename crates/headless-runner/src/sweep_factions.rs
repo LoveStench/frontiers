@@ -86,6 +86,32 @@ pub struct FactionRow {
     pub traders_lost: u64,
     /// Pirate clans alive on an average day, in tenths.
     pub clans_mean_x10: u64,
+    /// Crew-faction pairs (crews flying at the end) at Honoured or Kin, at
+    /// Welcome, and at Unwelcome or worse, per mille (§5c snowball watch).
+    pub standing: Standing,
+    /// Worlds turning at least one crew away at the end.
+    pub worlds_refusing: u64,
+}
+
+/// How standing is spread over crew-faction pairs, per mille.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Standing {
+    pub honoured_pm: u64,
+    pub welcome_pm: u64,
+    pub hostile_pm: u64,
+}
+
+impl Standing {
+    /// From faction tier counts (Anathema to Kin) over `pairs` pairs.
+    #[must_use]
+    pub fn of(counts: &[u64; 7], pairs: u64) -> Self {
+        let pm = |n: u64| n * 1000 / pairs.max(1);
+        Self {
+            honoured_pm: pm(counts[5] + counts[6]),
+            welcome_pm: pm(counts[4]),
+            hostile_pm: pm(counts[0] + counts[1] + counts[2]),
+        }
+    }
 }
 
 /// Watches a run day by day for war: how long wars last and what war
@@ -197,11 +223,13 @@ impl FactionRow {
             pirate_ships: u64::from(sim.pirates().ships()),
             traders_lost: count(sim, TRADERS_LOST),
             clans_mean_x10: watch.clans_mean_x10(),
+            standing: standing(sim),
+            worlds_refusing: sim.economy().reputation.worlds_refusing(),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to clans_mean_x10).
+    /// order of its header (largest_faction_pct to worlds_refusing).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -225,6 +253,10 @@ impl FactionRow {
             u64::from(self.pirate_gap_days),
             self.traders_lost,
             self.clans_mean_x10,
+            self.standing.honoured_pm,
+            self.standing.welcome_pm,
+            self.standing.hostile_pm,
+            self.worlds_refusing,
         ]
         .iter()
         .map(u64::to_string)
@@ -302,9 +334,36 @@ fn count(sim: &Sim, code: u64) -> u64 {
     old + recent as u64
 }
 
+/// How the factions' standing with the crews flying now is spread.
+fn standing(sim: &Sim) -> Standing {
+    let e = sim.economy();
+    let mut crews: Vec<u32> = e.traders.iter().map(|t| t.crew).collect();
+    crews.sort_unstable();
+    let pairs = crews.len() as u64 * sim.factions().len() as u64;
+    Standing::of(&e.reputation.faction_tier_counts(&crews), pairs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standing_of_spreads_counts_per_mille() {
+        let s = Standing::of(&[1, 1, 2, 0, 10, 3, 1], 100);
+        assert_eq!(
+            s,
+            Standing {
+                honoured_pm: 40,
+                welcome_pm: 100,
+                hostile_pm: 40,
+            }
+        );
+    }
+
+    #[test]
+    fn standing_of_no_pairs_is_zero() {
+        assert_eq!(Standing::of(&[0; 7], 0), Standing::default());
+    }
 
     fn row() -> FactionRow {
         FactionRow {
