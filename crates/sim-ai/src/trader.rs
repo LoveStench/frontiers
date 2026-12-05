@@ -602,3 +602,6 @@ impl Score {
         self.profit / self.hours
     }
 }
+
+#[cfg(test)]
+mod tests;
