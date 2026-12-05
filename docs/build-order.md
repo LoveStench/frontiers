@@ -138,6 +138,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
   - Parts, in order: physical pirates (DESIGN.md §7b, Draft 70), reputation, contracts, crews, player bot. Hunger and trade limits must hold with ships being lost.
   - **Check first (done):** a commanded trader's departure from a docked system was exempt from tolls and raids (`step_moves` cleared `departures` before `Sim::raids` read it). Confirmed with a failing test and fixed.
   - **Physical pirates (part 1): built** (DESIGN.md §7b "As built (Stage 9 part 1)", Draft 71). Owner's choice (2026-12-05): the sim comes first; player decisions and interactions are chosen once it is done, so the player's escape follows the crews' rule until then.
+  - **Reputation (part 2): built** (DESIGN.md §5c "As built (Stage 9 part 2)", Draft 72). Owner's choices (2026-12-05): the deed-tag list as proposed; trading moves standing only a little, killing and contracts most; independent worlds have values of their own.
   - **What the player screens must show** (collected as the stage is built; designed later with `/ui-screen`):
     - The escape choice when attacked, asked first or not: run, dump cargo and run, or surrender, with the odds and what each risks (the game pauses). Today the player's crew answers by the AI rule.
     - The toll card: that refusing means the escape choice, the chance of losing the ship, and the 3 days' passage paying buys.
@@ -145,6 +146,11 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
     - Ship destroyed: where the captain woke, what was lost (ship, cargo) and what was kept (credits, charts, memory).
     - Pirate news heard at hubs: which systems, how old the reports are, and when the ship stops steering clear of them.
     - Where pirates were met, by lane (packs sit on lanes, not whole systems).
+    - Your standing with each faction and with the worlds you deal with: the tier, how near the next one is, and the deeds that moved it (a faction's view changes only when news of a world reaches its hub, so it can lag).
+    - Why a price differs from the posted one: your standing at that world (the quotes already include it).
+    - Being turned away: by the world itself or by its faction's blacklist, until when you will not try again, and a new leader lifting a blacklist.
+    - Your own alignment (principled or mercenary, merciful or ruthless).
+    - The tolls you paid or refused as deeds that factions hear of.
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
 
 ### Stages 10-12: Remaining factions (one stage per group)

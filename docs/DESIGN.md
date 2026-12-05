@@ -194,7 +194,8 @@ A world may love you while its faction hates you; each layer controls what it ac
 - Two axes: **principled ↔ mercenary** and **ruthless ↔ merciful**. Every crew (player and NPC) has them.
 - It is **mechanical, not just flavour**: each deed carries tags; each faction/entity has **values** (weights over tags). The same deed raises standing with one entity and lowers it with another.
 - Alignment is the **running summary of deed tags**: repeated actions strengthen it, opposite actions reverse it (with inertia, so one act doesn't flip it).
-- **Deed tags (Draft 69) [DECIDED: about 12 to start; the list is PROPOSED]:** aid, trade, smuggle, betray, kill, spare, rescue, raid, pay tribute, defy, break contract, explore. Tags and each faction's weights are data, and a missing weight counts as 0, so a new tag changes nothing until something earns it and someone weighs it.
+- **Deed tags (Draft 69; list DECIDED in Draft 72):** aid, trade, smuggle, betray, kill, spare, rescue, raid, pay tribute, defy, break contract, explore. Tags and each faction's weights are data, and a missing weight counts as 0, so a new tag changes nothing until something earns it and someone weighs it. Earned from Stage 9 part 2: trade, aid, pay tribute, defy; with contracts (part 3): smuggle, explore, rescue, break contract; with combat (Stage 14): kill, spare, raid, betray.
+- **Weights by layer (Draft 72) [DECIDED]:** a world weighs deeds with its controller's values; an independent world uses a separate set of values in data.
 - **Desperation:** a desperate faction concedes its values to varying degrees (discounts value-misaligned deeds, accepts pacts with normally disliked parties). [DECIDED in principle; mechanism PROPOSED: a desperation scalar from threat vs strength/resources scales how much value mismatch is tolerated.]
 
 ### News [DECIDED]
@@ -212,7 +213,25 @@ A world may love you while its faction hates you; each layer controls what it ac
 
 ### What reputation unlocks [DECIDED]
 Better prices, access to that faction's tech, more/cooler contracts, better rewards, higher trust, **assistance in fights**. Low rep is the opposite. Access, not artificial difficulty locks.
-- **Cost side** (to counter snowballing): spillover enemies via affinity. **Favours are cut** [DECIDED]. Watch item: the headless "player bot" test must show standing doesn't snowball unchecked.
+- **Cost side** (to counter snowballing): spillover enemies via affinity. **Favours are cut** [DECIDED].
+- **As built (Stage 9 part 2, Draft 72; numbers PROPOSED, in `data/factions/reputation.toml` and each faction's `values` in `factions.toml`):**
+  - **Who holds standing:** every crew, the player's included, has a standing with each faction and each world, a whole number from -1000 to 1000. Tiers at 100, 400 and 800 either side. A crew is identified by its crew, not its ship slot: a planner's replacement crew starts with no standing, while the player's captain keeps theirs after losing a ship.
+  - **Deeds:** each deed moves a holder's standing by the tag's size x the holder's weight / 100. Away from neutral the gain shrinks as standing nears the end of the scale, and stops at the tag's ceiling (trade 150, so trading alone reaches Welcome, never Honoured). Deeds earned so far:
+    - every trade (buying or selling): `trade`;
+    - selling a world a good it needs and is short of: `aid`;
+    - paying a pirate toll: `pay_tribute`;
+    - refusing one: `defy`.
+    A deed also moves the doer's alignment.
+  - **News:** a world reacts at once to deeds on its docks and logs them for 60 days. A faction hears a world's deeds when news of that world reaches its hub: a ship carrying a sighting of the world dated d brings every deed logged there before day d, and a faction watches its own hub's worlds daily. Deeds in space are told by the crew that lived through them, at the next world it docks at. A planner's crew lost with its ship takes what it had to tell with it.
+  - **Spillover:** a faction hearing of a deed done in another faction's world adds that faction's change x its affinity for it / 100 x 50 %.
+  - **Drift:** standing drifts 1 a day toward neutral but never back across the threshold of its tier.
+  - **Effects:**
+    - A world's tier moves its prices for the crew: +10 % at Marked, +5 % Unwelcome, -2 % Welcome, -4 % Honoured, -6 % Kin. Buying costs more and selling earns less when positive. The player's quotes include it.
+    - Anathema with a world, or with the faction holding it (a blacklist), means the world turns the crew away: no trade there.
+    - A crew learns it has been turned away by arriving, and plans no trade at that world for 120 days.
+    - A new leader lifts each of the faction's blacklists with a 25 % chance (back to Marked).
+  - **Not yet:** refused contracts at Marked (part 3); crews' own opinions of ships they have met (part 4); planners pricing their own standing into plans (they plan at posted prices and pay or earn the adjusted ones).
+- **Snowball brakes (Draft 72) [DECIDED]:** trading moves standing only a little; deeds that cost or risk something (killing, contracts and the like) move it most. Three brakes: each tag has a ceiling it cannot push standing past (trade alone reaches Welcome, never Honoured); gains shrink near the top of the scale; and standing gained with one faction spills onto the others through their affinity for it (its rivals cool). Watch item: the headless "player bot" test must show standing doesn't snowball unchecked.
 
 ### Contracts [DECIDED]
 - Posted by **worlds and factions** from real needs (shortages, threats, goals), paid from their budgets. NPC crews take jobs from the same boards, so a job taken is gone.
@@ -793,6 +812,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 72 — Reputation (§5c), decided and built as Stage 9 part 2: the deed-tag list is decided, with which part of the build earns each; trading moves standing only a little; three snowball brakes (per-tag ceilings, shrinking gains, affinity spillover); independent worlds have values of their own. As built: standing per crew with every faction and world, deeds heard through the news of each world, ratchet drift, prices by tier, refused docking at Anathema or a faction's blacklist, blacklists lifted by new leaders.
 - Draft 71 — Physical pirates as built (§7b, Stage 9 part 1): packs on lanes, catch chance, escape and losses, crews replaced at hubs, news only of attacks, clans growing only as far as their prey carries them. Until the player screens, the player's escape follows the crews' rule.
 - Draft 70 — Physical pirates (§7b): packs on lanes, escape while attacked, ships lost and replaced, clans that learn rich lanes. Supersedes the toll decisions on the unmerged `design/map-and-planets` branch.
 - Draft 69 — Stage 9 choices: about 12 deed tags as data, every deed needs a carrier, factions and worlds remember (crews only ships they met), what low tiers do before combat (§5c); first contract types and what makes them worth taking (§6b). All 400 traders become crews that can be killed (build-order Stage 9).
