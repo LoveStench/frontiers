@@ -20,7 +20,7 @@ fn player(e: &Economy) -> usize {
 fn here(e: &Economy) -> u16 {
     match e.traders[player(e)].place {
         Place::Docked { system, .. } => system,
-        Place::Travelling { .. } => panic!("player not docked"),
+        Place::Travelling { .. } | Place::Lost { .. } => panic!("player not docked"),
     }
 }
 
@@ -28,7 +28,7 @@ fn here(e: &Economy) -> u16 {
 fn planet(e: &Economy) -> u16 {
     match e.traders[player(e)].place {
         Place::Docked { world, .. } => world,
-        Place::Travelling { .. } => panic!("player not docked"),
+        Place::Travelling { .. } | Place::Lost { .. } => panic!("player not docked"),
     }
 }
 
@@ -105,7 +105,7 @@ fn buy_spare_stock_moves_goods_and_credits() {
     let (_, mut e) = setup();
     let (w, g, _) = spare_here(&e);
     let stock = e.worlds[usize::from(w)].stock[usize::from(g)];
-    let cost = e.buy_cost(w, g, 10);
+    let cost = e.buy_cost(player(&e), w, g, 10);
     let credits = e.traders[player(&e)].credits;
     assert_eq!(buy(&mut e, (w, g, 10)), Ok(()));
     let t = &e.traders[player(&e)];
@@ -160,7 +160,7 @@ fn buy_without_the_credits_is_refused() {
     let (w, g, _) = spare_here(&e);
     let p = player(&e);
     e.traders[p].credits = 0;
-    let cost = e.buy_cost(w, g, 10);
+    let cost = e.buy_cost(p, w, g, 10);
     assert_eq!(
         buy(&mut e, (w, g, 10)),
         Err(OrderError::CannotAfford { cost, credits: 0 })
@@ -289,6 +289,18 @@ fn travel_sets_off_and_writes_down_the_markets_left_behind() {
     );
     assert!(t.memory.iter().all(|s| s.system == from));
     assert_eq!(t.memory.len(), e.system_worlds[usize::from(from)].len());
+}
+
+#[test]
+fn commanded_departure_is_still_listed_when_the_next_hour_ends() {
+    // Raids read the hour's departures after `step_hour`; a departure
+    // ordered between hours must still be there, as a planner's is.
+    let (_, mut e) = setup();
+    let (to, _) = charted_neighbour(&e);
+    let (from, p) = (here(&e), player(&e));
+    assert_eq!(travel(&mut e, to, 5), Ok(()));
+    e.step_hour(6);
+    assert!(e.departures.contains(&(p, from, to)));
 }
 
 #[test]
@@ -502,6 +514,7 @@ fn same_rules_state(t: &Trader) -> impl PartialEq + std::fmt::Debug {
             land,
             ..
         } => (*from, *to, *arrive, rest.clone(), *land),
+        Place::Lost { system, until } => (*system, 0, *until, Vec::new(), 0),
     };
     let hold: Vec<(u8, u32, u32)> = t.hold.iter().map(|c| (c.good, c.qty, c.paid)).collect();
     (place, hold, t.credits, t.memory.clone(), t.rng.clone())

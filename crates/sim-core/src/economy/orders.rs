@@ -56,6 +56,8 @@ pub enum OrderError {
     },
     AlreadyThere,
     NoRoute,
+    /// The planet turns your crew away (Anathema with it or its holder).
+    Refused,
 }
 
 impl std::fmt::Display for OrderError {
@@ -85,6 +87,7 @@ impl std::fmt::Display for OrderError {
             Self::NotHeld { held } => write!(f, "You only have {held} in the hold."),
             Self::AlreadyThere => f.write_str("You're already there."),
             Self::NoRoute => f.write_str("No route there on your charts."),
+            Self::Refused => f.write_str("They won't deal with your crew here."),
         }
     }
 }
@@ -109,7 +112,7 @@ impl Economy {
     fn docked_at(&self, i: usize) -> Result<(u16, u16), OrderError> {
         match self.traders[i].place {
             Place::Docked { system, world, .. } => Ok((system, world)),
-            Place::Travelling { .. } => Err(OrderError::NotDocked),
+            Place::Travelling { .. } | Place::Lost { .. } => Err(OrderError::NotDocked),
         }
     }
 
@@ -129,6 +132,9 @@ impl Economy {
         }
         if qty == 0 {
             return Err(OrderError::ZeroQuantity);
+        }
+        if self.refuses(i, world) {
+            return Err(OrderError::Refused);
         }
         Ok(g)
     }
@@ -156,7 +162,7 @@ impl Economy {
         if qty > room {
             return Err(OrderError::HoldFull { room });
         }
-        let cost = self.buy_cost(world, good, qty);
+        let cost = self.buy_cost(i, world, good, qty);
         let credits = self.traders[i].credits;
         if cost > credits {
             return Err(OrderError::CannotAfford { cost, credits });
@@ -209,6 +215,7 @@ impl Economy {
                 ..
             } => self.set_out(i, (here, at), (system, land), hour),
             Place::Travelling { to, .. } => self.reroute(i, to, (system, land)),
+            Place::Lost { .. } => Err(OrderError::NotDocked),
         }
     }
 
@@ -272,7 +279,7 @@ impl Economy {
                 rest.clear();
                 Ok(())
             }
-            Place::Docked { .. } => Err(OrderError::NotTravelling),
+            Place::Docked { .. } | Place::Lost { .. } => Err(OrderError::NotTravelling),
         }
     }
 }

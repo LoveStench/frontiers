@@ -196,7 +196,7 @@ fn kind_name(code: u64) -> String {
     }
 }
 
-/// As `kind_name`, for tolls, clans, fates and war supply.
+/// As `kind_name`, for tolls, clans, fates, war supply and stops.
 fn late_kind_name(code: u64) -> String {
     match code {
         64 => "tolls demanded of the player".into(),
@@ -209,6 +209,9 @@ fn late_kind_name(code: u64) -> String {
         71 => "factions collapsed".into(),
         72 => "factions returned".into(),
         73 => "war goods deliveries".into(),
+        74 => "escapes tried".into(),
+        75 => "trade ships lost".into(),
+        76 => "crews restarted".into(),
         other => format!("event {other}"),
     }
 }
@@ -483,5 +486,29 @@ fn print_beliefs(sim: &Sim) {
             ages.len(),
             f.beliefs.heard.len()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kind_name;
+
+    #[test]
+    fn kind_name_every_compacted_code_is_named() {
+        for code in 36..=76 {
+            assert!(!kind_name(code).starts_with("event "), "code {code}");
+        }
+    }
+
+    #[test]
+    fn kind_name_stop_codes_are_named() {
+        assert_eq!(kind_name(74), "escapes tried");
+        assert_eq!(kind_name(75), "trade ships lost");
+        assert_eq!(kind_name(76), "crews restarted");
+    }
+
+    #[test]
+    fn kind_name_unknown_code_shows_the_number() {
+        assert_eq!(kind_name(999), "event 999");
     }
 }

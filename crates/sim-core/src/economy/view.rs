@@ -5,6 +5,7 @@ use super::Economy;
 use super::market::{self, Demand};
 use super::player_view::PlayerView;
 use super::trader::{Place, Trader};
+use super::trading::with_standing;
 use crate::economy::Stats;
 use sim_data::economy::MarketTuning;
 
@@ -63,6 +64,9 @@ pub struct EconomyView {
     pub bases: Vec<u32>,
     pub market: MarketTuning,
     pub player: Option<PlayerView>,
+    /// The price change (%) each world gives the player's crew, from its
+    /// standing there (§5c; empty with no player): quotes include it.
+    pub player_price_pct: Vec<i32>,
 }
 
 /// What a trade would come to at today's stock (§5b-3: priced at the stock
@@ -92,6 +96,7 @@ impl EconomyView {
             bases: e.bases.clone(),
             market: e.market,
             player: e.player.map(|i| PlayerView::of(e, i)),
+            player_price_pct: e.player.map_or_else(Vec::new, |i| price_pcts(e, i)),
         }
     }
 
@@ -108,21 +113,32 @@ impl EconomyView {
             need: m.needed & 1 << g != 0,
         };
         let qty64 = u64::from(qty);
+        let pct = self.player_price_pct.get(w).copied().unwrap_or(0);
         let (total, after) = if sell {
             let after = stock.saturating_add(qty64);
-            (
-                market::sell_value(demand, stock, qty64, &self.market),
-                after,
-            )
+            let posted = market::sell_value(demand, stock, qty64, &self.market);
+            (with_standing(posted, -pct), after)
         } else {
             let after = stock.saturating_sub(qty64);
-            (market::buy_cost(demand, stock, qty64, &self.market), after)
+            let posted = market::buy_cost(demand, stock, qty64, &self.market);
+            (with_standing(posted, pct), after)
         };
         Some(Quote {
             total,
             price_after: market::price(demand, after, &self.market),
         })
     }
+}
+
+/// The price change (%) each world gives trader `i`'s crew.
+fn price_pcts(e: &Economy, i: usize) -> Vec<i32> {
+    let crew = e.traders[i].crew;
+    (0..e.worlds.len())
+        .map(|w| {
+            e.reputation
+                .price_pct(crew, u16::try_from(w).unwrap_or(u16::MAX))
+        })
+        .collect()
 }
 
 fn bits(n: usize, set: impl Fn(usize) -> bool) -> u32 {
@@ -154,7 +170,7 @@ fn market_view(e: &Economy, w: usize) -> MarketView {
 
 fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
     let (from, to, progress, dest) = match &t.place {
-        Place::Docked { system, .. } => (*system, *system, 0, *system),
+        Place::Docked { system, .. } | Place::Lost { system, .. } => (*system, *system, 0, *system),
         Place::Travelling {
             from,
             to,

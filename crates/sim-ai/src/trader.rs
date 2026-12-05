@@ -50,6 +50,9 @@ pub struct Me<'a> {
     /// Systems it steers clear of until a day (raided there): (system,
     /// until day).
     pub avoid: &'a [(u16, u32)],
+    /// Worlds that turned it away, until a day (DESIGN.md §5c): it plans
+    /// no trade there.
+    pub refused: &'a [(u16, u32)],
 }
 
 /// The best trade found so far: (score, plan).
@@ -284,7 +287,8 @@ impl Me<'_> {
         let elsewhere = self.memory.iter().filter(|s| s.system != o.here);
         elsewhere.filter_map(move |s| {
             let hours = o.routes.hours(o.here, s.system);
-            let go = hours != NO_ROUTE && !self.avoids(s.system, o.day);
+            let go =
+                hours != NO_ROUTE && !self.avoids(s.system, o.day) && !self.refuses(s.world, o.day);
             go.then(|| Reach::of(s, hours, o))
         })
     }
@@ -327,6 +331,13 @@ impl Me<'_> {
         self.avoid
             .iter()
             .any(|&(s, until)| s == system && until > day)
+    }
+
+    /// Whether it remembers world `world` turning it away on `day`.
+    fn refuses(&self, world: u16, day: u32) -> bool {
+        self.refused
+            .iter()
+            .any(|&(w, until)| w == world && until > day)
     }
 
     /// Goods some market here has surplus of and this ship may carry, as a

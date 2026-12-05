@@ -43,6 +43,9 @@
 #     of the profit, and a hire lasts at most `hire_days`.
 #   growth: after `stall_days` without gaining a world, `expand` is added to
 #     its drive and `pact` to how it values any pact, until it gains one.
+# values (-100 to 100, by deed tag in reputation.toml; missing counts as 0):
+#   how a deed with that tag moves its opinion of whoever did it, and the
+#   opinion of the worlds it holds (§5c). Numbers PROPOSED.
 
 [factions.federation]
 name = "Federation of Sol"
@@ -54,6 +57,7 @@ navy = 50
 aggression = 10
 favours = 60
 affinity = { merchants = 40, cromdar = -60 }
+values = { trade = 20, aid = 60, pay_tribute = -30, defy = 40, smuggle = -60, explore = 30, rescue = 70, break_contract = -70, kill = -50, spare = 40, raid = -80, betray = -90 }
 
 [[factions.federation.leaders]]
 archetype = "Cautious diplomat"
@@ -78,6 +82,7 @@ navy = 20
 aggression = 25
 favours = 100
 affinity = { federation = 20, cromdar = 0 }
+values = { trade = 60, aid = 30, pay_tribute = 10, defy = -20, smuggle = -20, explore = 40, rescue = 30, break_contract = -90, kill = -30, spare = 10, raid = -70, betray = -60 }
 
 [[factions.merchants.leaders]]
 archetype = "Glacier magnate"
@@ -103,6 +108,7 @@ navy = 80
 aggression = 80
 favours = 30
 affinity = { federation = -70, merchants = 10 }
+values = { trade = 10, aid = 0, pay_tribute = -60, defy = 60, smuggle = -10, explore = 10, rescue = 0, break_contract = -50, kill = 40, spare = -30, raid = 20, betray = -30 }
 
 [[factions.cromdar.leaders]]
 archetype = "Warlord"

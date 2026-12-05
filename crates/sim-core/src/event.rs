@@ -323,6 +323,27 @@ pub enum EventKind {
         good: u8,
         qty: u32,
     },
+    /// Trader `trader`, attacked by clan `cell` at `system`, ran (having
+    /// dumped cargo if `dumped`); `escaped` if it got away (§7b, Draft 70).
+    EscapeTried {
+        cell: u16,
+        trader: u32,
+        system: u16,
+        dumped: bool,
+        escaped: bool,
+    },
+    /// Clan `cell` destroyed trader `trader`'s ship at `system`.
+    TraderLost {
+        cell: u16,
+        trader: u32,
+        system: u16,
+    },
+    /// A crew starts over in lost trader `trader`'s slot at `system` (a new
+    /// crew, or the same captain in a new ship).
+    CrewRestarted {
+        trader: u32,
+        system: u16,
+    },
     /// Faction `faction` became the hegemon with a true score of `score` %
     /// (DESIGN.md §8.1).
     HegemonyBegan {
@@ -540,7 +561,8 @@ impl EventKind {
         })
     }
 
-    /// Codes 70..=72: factions beaten and back; 73: war supply.
+    /// Codes 70..=72: factions beaten and back; 73: war supply; 74..=76:
+    /// ships lost to pirates (`loss_fields`).
     fn fate_fields(&self) -> Option<(u64, u64, u64)> {
         use EventKind as E;
         Some(match *self {
@@ -554,6 +576,35 @@ impl EventKind {
                 u64::from(by) << 16 | u64::from(to) << 8 | u64::from(good),
                 qty.into(),
             ),
+            _ => return self.loss_fields(),
+        })
+    }
+
+    /// Codes 74..=76: escapes, ships lost and crews restarting.
+    fn loss_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        Some(match *self {
+            E::EscapeTried {
+                cell,
+                trader,
+                system,
+                dumped,
+                escaped,
+            } => (
+                74,
+                u64::from(cell) << 48 | u64::from(system) << 32 | u64::from(trader),
+                u64::from(dumped) << 1 | u64::from(escaped),
+            ),
+            E::TraderLost {
+                cell,
+                trader,
+                system,
+            } => (
+                75,
+                u64::from(cell) << 48 | u64::from(system) << 32 | u64::from(trader),
+                0,
+            ),
+            E::CrewRestarted { trader, system } => (76, trader.into(), system.into()),
             _ => return None,
         })
     }

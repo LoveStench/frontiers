@@ -327,3 +327,45 @@ fn sim_once_mobilised_its_fleets_take_their_stations() {
     let far = sim(7).galaxy.systems.len() as u16 - 1;
     assert_ne!(fleet_station_after_a_week(far, 0), far);
 }
+
+#[test]
+fn reputation_factions_hear_of_trade_within_a_season() {
+    let mut s = sim(1);
+    assert!(
+        s.economy()
+            .reputation
+            .factions
+            .iter()
+            .all(|o| o.of.is_empty())
+    );
+    s.step_hours(90 * HOURS_PER_DAY);
+    let r = &s.economy().reputation;
+    assert!(r.factions.iter().any(|o| !o.of.is_empty()));
+    assert!(r.worlds.iter().any(|o| !o.of.is_empty()));
+}
+
+#[test]
+fn reputation_knows_each_worlds_holder_from_the_start() {
+    let s = sim(1);
+    let held = s.control().iter().position(|&c| c != factions::INDEPENDENT);
+    let w = u16::try_from(held.unwrap_or_else(|| panic!("no world held"))).unwrap_or(0);
+    let mut r = s.economy().reputation.clone();
+    let owner = s.control()[usize::from(w)];
+    r.factions[usize::from(owner)].set(1, -900);
+    assert!(r.refuses(1, w));
+}
+
+#[test]
+fn reputation_a_new_leader_may_lift_a_blacklist() {
+    let mut s = sim(1);
+    s.economy.reputation.tuning.lift_pct = 100;
+    s.economy.reputation.factions[0].set(3, -900);
+    s.log_all(vec![EventKind::LeaderSucceeded {
+        faction: 0,
+        archetype: 0,
+        name: 0,
+        desperate: false,
+        overthrown: false,
+    }]);
+    assert_eq!(s.economy().reputation.faction_tier(3, 0), -2);
+}

@@ -11,6 +11,7 @@ pub mod factions;
 mod files;
 pub mod fleets;
 pub mod galaxy;
+pub mod reputation;
 pub mod scenario;
 pub mod systems;
 pub mod tiled;

@@ -194,7 +194,8 @@ A world may love you while its faction hates you; each layer controls what it ac
 - Two axes: **principled ↔ mercenary** and **ruthless ↔ merciful**. Every crew (player and NPC) has them.
 - It is **mechanical, not just flavour**: each deed carries tags; each faction/entity has **values** (weights over tags). The same deed raises standing with one entity and lowers it with another.
 - Alignment is the **running summary of deed tags**: repeated actions strengthen it, opposite actions reverse it (with inertia, so one act doesn't flip it).
-- **Deed tags (Draft 69) [DECIDED: about 12 to start; the list is PROPOSED]:** aid, trade, smuggle, betray, kill, spare, rescue, raid, pay tribute, defy, break contract, explore. Tags and each faction's weights are data, and a missing weight counts as 0, so a new tag changes nothing until something earns it and someone weighs it.
+- **Deed tags (Draft 69; list DECIDED in Draft 72):** aid, trade, smuggle, betray, kill, spare, rescue, raid, pay tribute, defy, break contract, explore. Tags and each faction's weights are data, and a missing weight counts as 0, so a new tag changes nothing until something earns it and someone weighs it. Earned from Stage 9 part 2: trade, aid, pay tribute, defy; with contracts (part 3): smuggle, explore, rescue, break contract; with combat (Stage 14): kill, spare, raid, betray.
+- **Weights by layer (Draft 72) [DECIDED]:** a world weighs deeds with its controller's values; an independent world uses a separate set of values in data.
 - **Desperation:** a desperate faction concedes its values to varying degrees (discounts value-misaligned deeds, accepts pacts with normally disliked parties). [DECIDED in principle; mechanism PROPOSED: a desperation scalar from threat vs strength/resources scales how much value mismatch is tolerated.]
 
 ### News [DECIDED]
@@ -212,7 +213,25 @@ A world may love you while its faction hates you; each layer controls what it ac
 
 ### What reputation unlocks [DECIDED]
 Better prices, access to that faction's tech, more/cooler contracts, better rewards, higher trust, **assistance in fights**. Low rep is the opposite. Access, not artificial difficulty locks.
-- **Cost side** (to counter snowballing): spillover enemies via affinity. **Favours are cut** [DECIDED]. Watch item: the headless "player bot" test must show standing doesn't snowball unchecked.
+- **Cost side** (to counter snowballing): spillover enemies via affinity. **Favours are cut** [DECIDED].
+- **As built (Stage 9 part 2, Draft 72; numbers PROPOSED, in `data/factions/reputation.toml` and each faction's `values` in `factions.toml`):**
+  - **Who holds standing:** every crew, the player's included, has a standing with each faction and each world, a whole number from -1000 to 1000. Tiers at 100, 400 and 800 either side. A crew is identified by its crew, not its ship slot: a planner's replacement crew starts with no standing, while the player's captain keeps theirs after losing a ship.
+  - **Deeds:** each deed moves a holder's standing by the tag's size x the holder's weight / 100. Away from neutral the gain shrinks as standing nears the end of the scale, and stops at the tag's ceiling (trade 150, so trading alone reaches Welcome, never Honoured). Deeds earned so far:
+    - every trade (buying or selling): `trade`;
+    - selling a world a good it needs and is short of: `aid`;
+    - paying a pirate toll: `pay_tribute`;
+    - refusing one: `defy`.
+    A deed also moves the doer's alignment.
+  - **News:** a world reacts at once to deeds on its docks and logs them for 60 days. A faction hears a world's deeds when news of that world reaches its hub: a ship carrying a sighting of the world dated d brings every deed logged there before day d, and a faction watches its own hub's worlds daily. Deeds in space are told by the crew that lived through them, at the next world it docks at. A planner's crew lost with its ship takes what it had to tell with it.
+  - **Spillover:** a faction hearing of a deed done in another faction's world adds that faction's change x its affinity for it / 100 x 50 %.
+  - **Drift:** standing drifts 1 a day toward neutral but never back across the threshold of its tier.
+  - **Effects:**
+    - A world's tier moves its prices for the crew: +10 % at Marked, +5 % Unwelcome, -2 % Welcome, -4 % Honoured, -6 % Kin. Buying costs more and selling earns less when positive. The player's quotes include it.
+    - Anathema with a world, or with the faction holding it (a blacklist), means the world turns the crew away: no trade there.
+    - A crew learns it has been turned away by arriving, and plans no trade at that world for 120 days.
+    - A new leader lifts each of the faction's blacklists with a 25 % chance (back to Marked).
+  - **Not yet:** refused contracts at Marked (part 3); crews' own opinions of ships they have met (part 4); planners pricing their own standing into plans (they plan at posted prices and pay or earn the adjusted ones).
+- **Snowball brakes (Draft 72) [DECIDED]:** trading moves standing only a little; deeds that cost or risk something (killing, contracts and the like) move it most. Three brakes: each tag has a ceiling it cannot push standing past (trade alone reaches Welcome, never Honoured); gains shrink near the top of the scale; and standing gained with one faction spills onto the others through their affinity for it (its rivals cool). Watch item: the headless "player bot" test must show standing doesn't snowball unchecked.
 
 ### Contracts [DECIDED]
 - Posted by **worlds and factions** from real needs (shortages, threats, goals), paid from their budgets. NPC crews take jobs from the same boards, so a job taken is gone.
@@ -419,7 +438,7 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
   - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
   - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
-- **Physical pirates (Draft 70) [DECIDED; numbers PROPOSED; not built, first part of Stage 9].** Replaces the encounter rules below:
+- **Physical pirates (Draft 70) [DECIDED; numbers PROPOSED; built in Stage 9, see "As built (Stage 9 part 1)" below].** Replaces the encounter rules of Stage 8e-1:
   - **Where:** a clan splits into packs of named ships. Each pack sits on one lane out of a system and only catches ships that use that lane, entering or leaving it. Clans and packs fly to a new place along the lanes. Never between planets of one system.
   - **Catching:** a pack stops one ship at a time and is then busy (about 12 hours). The chance depends on pack size, how full the hold is and patrols nearby, not a flat 10%.
   - **Knowing:** news only. Crews that were stopped report it at hubs; reports have an age and go stale.
@@ -427,7 +446,16 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **Escape:** when attacked, asked first or not, the game pauses: run, dump cargo and run, or surrender (half of each lot). The odds come from the number of pirates, how full the hold is and how much is dumped, about 40% in a typical case. A failed escape costs more (about three quarters). Running counts as a refusal only if they asked for a toll first. AI crews choose by the same rules. Fighting joins in Stage 14; engines and crew skill in Stages 13a to 14.
   - **Losses:** a failed escape sometimes destroys the ship (about 1 in 10), the player's too, who respawns as in §10b. A lost AI crew is replaced at a hub after about 90 days. Paying and surrendering are always safe.
   - **Survival:** clans choose lanes from takings and traffic they have seen, not at random; if that is not enough, upkeep comes down until about 3 clans live. Measured before this (24 seeds, 100 years): 0.9 clans alive on average, a median life of 324 days, 69 years in 100 with any clan.
-- **As built (Stage 8e-1, Draft 66; numbers PROPOSED, in `data/fleets/fleets.toml`):**
+- **As built (Stage 9 part 1, Draft 71; numbers PROPOSED, in `data/fleets/fleets.toml` `[pirates.packs]` and `[pirates.escape]`):**
+  - **Packs:** a clan works one system at a time and flies there along the lanes, hunting only once it arrives. Its ships split into packs of up to 3, one to a lane out of that system, busiest lanes first by the traffic it has counted there. A pack stops ships setting out along its lane or arriving down it (before they dock or pass on), one at a time, and is then busy for 12 hours. Ships are not named yet (nothing shows them until the player screens).
+  - **Catching:** 5% a pack ship for a full hold, at most 25%; half that for a nearly empty hold; 30% of it with a faction fleet in the system. An empty hold is never stopped.
+  - **The stop:** temperaments and tolls as in 8e-1 (10% of the cargo's value, in credits, or in cargo from a ship that cannot pay). Paying buys 3 days without trouble from that clan. Crews choose by the least expected loss, counting their ship and lives as 20,000 credits: asked, they nearly always pay; attacked, they surrender (half of each lot) or run. Escape odds: 70%, less 5 a pirate after the first, less 25 for a full hold, plus 40 for a hold dumped whole (dumping and running drops half of each lot, which the pirates scoop up); 40% for two pirates and a full hold. A failed escape loses three quarters of each lot and destroys the ship 1 time in 10. Running after a demand is a refusal; surrendering is not.
+  - **The player (owner's choice, 2026-12-05):** the toll still waits for the player's answer on the toll card. Refusing, or being attacked, the player's crew answers by the same rule as every crew until the player screens are designed (Stage 13b); the card's odds on refusing are that rule's answer. The pause for the escape choice comes with those screens.
+  - **Losses:** a lost trader keeps its slot. After 90 days a new crew (starting credits, knowing only its port) starts in it at a faction hub its faction still holds, picked at random. The player wakes at once at the nearest such hub with their credits, charts and memory in a new ship (no insurance or standing yet, §10b); with no hub held, where the ship was lost.
+  - **News:** crews attacked report the system at the next faction hub they dock at, as before; crews docking at a hub hear the reports there under 90 days old and steer clear of those systems until they go stale. A paid toll is not news (reporting it emptied busy routes and starved worlds).
+  - **Survival:** a clan moving on writes down what its stay paid a day (its last 12 stays) and goes back to the best of them, trying new ground a quarter of the time. It buys a ship only while its takings there would pay the bigger clan's upkeep twice over, so it grows only as far as its prey carries it. Upkeep is 65 credits a ship a day (was 150). Over 100 seeds × 100 years (all pass): 2.3 clans alive on an average day (median seed; was 0.9), 0.2 raids a trade ship-year, 4 trade ships lost a seed (most 26), the hungriest world 216 per mille of days (limit 250), and trade never below 39% of its peak (floor 30%; was 47%).
+  - **Commanded departures** are seen by pirates: an order given between hours used to skip the stop.
+- **As built (Stage 8e-1, Draft 66; numbers PROPOSED, in `data/fleets/fleets.toml`; encounters and the raid roll superseded by Stage 9 part 1 above):**
   - **Encounters:** a loaded ship leaving a system where a clan lies in wait is stopped 10% of the time. The clan's temperament decides: **raiders** demand a toll a quarter of the time and otherwise attack; **privateers** and **smugglers** always ask first. Temperaments, names and a grudge against one major go round in turn, so the first three clans differ. A clan leans towards the home region it hates, and stays on where its takings cover its upkeep twice over.
   - **Tolls:** 10% of the cargo's value at base prices, or that share of the cargo from a ship that cannot pay (which counts as paying). Refusing, or being attacked without a demand, means a raid 60% of the time for half the cargo. From 3 refusals a clan attacks that ship on sight; one refusal is forgotten every 180 days. NPC traders pay when the toll is no more than refusing costs on average. The player's demand pauses the game and waits; flying on without an answer is a refusal.
   - **Ships:** pirate ships are real ships (up to 24 in a clan), and every pirate fight is paired duels, as in a faction battle. **Clans that meet fight**, and the winner takes in the loser's ships and money; smugglers slip away instead.
@@ -784,6 +812,8 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 72 — Reputation (§5c), decided and built as Stage 9 part 2: the deed-tag list is decided, with which part of the build earns each; trading moves standing only a little; three snowball brakes (per-tag ceilings, shrinking gains, affinity spillover); independent worlds have values of their own. As built: standing per crew with every faction and world, deeds heard through the news of each world, ratchet drift, prices by tier, refused docking at Anathema or a faction's blacklist, blacklists lifted by new leaders.
+- Draft 71 — Physical pirates as built (§7b, Stage 9 part 1): packs on lanes, catch chance, escape and losses, crews replaced at hubs, news only of attacks, clans growing only as far as their prey carries them. Until the player screens, the player's escape follows the crews' rule.
 - Draft 70 — Physical pirates (§7b): packs on lanes, escape while attacked, ships lost and replaced, clans that learn rich lanes. Supersedes the toll decisions on the unmerged `design/map-and-planets` branch.
 - Draft 69 — Stage 9 choices: about 12 deed tags as data, every deed needs a carrier, factions and worlds remember (crews only ships they met), what low tiers do before combat (§5c); first contract types and what makes them worth taking (§6b). All 400 traders become crews that can be killed (build-order Stage 9).
 - Draft 68 — Water rule in generation (§5b-3). Fates (§7b): falls should come mostly from the player tipping the scales; measured with player bots from Stage 9, and only nudged if bots do not cause more.

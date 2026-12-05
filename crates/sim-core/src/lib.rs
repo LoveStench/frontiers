@@ -21,6 +21,7 @@ pub mod history;
 pub mod host;
 pub mod lever;
 pub mod pirates;
+pub mod reputation;
 pub mod save;
 pub mod seed;
 pub mod ship;

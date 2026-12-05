@@ -119,6 +119,7 @@ fn me(memory: &[Sighting]) -> Me<'_> {
         cargo: None,
         memory,
         avoid: &[],
+        refused: &[],
     }
 }
 
@@ -322,4 +323,31 @@ fn offers_none_without_memory() {
     let offers = me(&[]).offers(&outlook(&local, &routes, (&t, &m)), 0b1);
     assert!(offers.lots.is_empty());
     assert_eq!(offers.nearest, 0);
+}
+
+#[test]
+fn reachable_skips_worlds_that_turned_it_away() {
+    let memory = vec![seen(5, 1, 10, (0, 100)), seen(9, 2, 10, (0, 100))];
+    let refused = [(9, 30)];
+    let trader = Me {
+        refused: &refused,
+        ..me(&memory)
+    };
+    let (routes, t, m) = (line(), tuning(), market());
+    let o = outlook(&[], &routes, (&t, &m));
+    let worlds: Vec<u16> = trader.reachable(&o).map(|r| r.sighting.world).collect();
+    assert_eq!(worlds, vec![5]);
+}
+
+#[test]
+fn reachable_tries_a_world_again_once_the_refusal_is_over() {
+    let memory = vec![seen(9, 2, 10, (0, 100))];
+    let refused = [(9, 0)];
+    let trader = Me {
+        refused: &refused,
+        ..me(&memory)
+    };
+    let (routes, t, m) = (line(), tuning(), market());
+    let o = outlook(&[], &routes, (&t, &m));
+    assert_eq!(trader.reachable(&o).count(), 1);
 }

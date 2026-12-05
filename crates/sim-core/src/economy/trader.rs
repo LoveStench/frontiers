@@ -44,6 +44,9 @@ pub enum Place {
         rest: Vec<u16>,
         land: u16,
     },
+    /// Its ship was destroyed at `system` (DESIGN.md §7b physical pirates);
+    /// a crew starts over in this slot at a hub from hour `until`.
+    Lost { system: u16, until: u64 },
 }
 
 /// What decides a trader's moves (DESIGN.md §16 item 4: the player is a
@@ -82,6 +85,21 @@ pub struct Trader {
     pub hire: Option<Hire>,
     pub chart: Chart,
     pub rng: RngStream,
+    /// Who crews it: factions and worlds hold opinions of crews, so a new
+    /// crew in this slot starts with none (DESIGN.md §5c).
+    #[serde(default)]
+    pub crew: u32,
+    /// Its alignment: (principled + / mercenary -, merciful + / ruthless -),
+    /// the running summary of its deeds (§5c).
+    #[serde(default)]
+    pub alignment: [i32; 2],
+    /// Worlds that turned it away, and the day it will try them again.
+    #[serde(default)]
+    pub refused: Vec<(u16, u32)>,
+    /// Deeds it did in space, to tell at the next world it docks at: (tag,
+    /// day).
+    #[serde(default)]
+    pub told: Vec<(u8, u32)>,
 }
 
 impl Trader {
@@ -191,6 +209,15 @@ impl Trader {
             .collect()
     }
 
+    /// Hears at a hub of pirates at `system`: steers clear of it until day
+    /// `until`, unless it already does for as long.
+    pub fn hear_of_raid(&mut self, system: u16, today: u32, until: u32) {
+        let known = self.avoid.iter().any(|&(s, u)| s == system && u >= until);
+        if until > today && !known {
+            self.avoid_until(system, today, until);
+        }
+    }
+
     /// Steers clear of `system` until day `until` (forgetting expired
     /// ones; at most `AVOID_MAX` kept, the oldest dropped).
     pub fn avoid_until(&mut self, system: u16, today: u32, until: u32) {
@@ -199,6 +226,20 @@ impl Trader {
             self.avoid.remove(0);
         }
         self.avoid.push((system, until));
+    }
+
+    /// Whether it remembers world `w` turning it away (until a day after
+    /// `day`).
+    #[must_use]
+    pub fn refused_at(&self, w: u16, day: u32) -> bool {
+        self.refused.iter().any(|&(r, until)| r == w && until > day)
+    }
+
+    /// World `w` turned it away on `today`: it keeps clear until `until`
+    /// (forgetting refusals that are over).
+    pub fn turned_away(&mut self, w: u16, today: u32, until: u32) {
+        self.refused.retain(|&(r, u)| u > today && r != w);
+        self.refused.push((w, until));
     }
 
     /// Decides the next run from the local markets and memory only.
@@ -210,6 +251,7 @@ impl Trader {
             cargo: self.hold.first().copied(),
             memory: &self.memory,
             avoid: &self.avoid,
+            refused: &self.refused,
         };
         me.plan(&mut self.rng, o)
     }
@@ -218,6 +260,38 @@ impl Trader {
         h.write_u64(u64::from(self.pilot == Pilot::Commands));
         h.write_u64(u64::from(self.chart.count()));
         h.write_u64(u64::from(self.bulk));
+        self.hash_place(h);
+        self.hash_hold(h);
+        h.write_u64(self.credits);
+        for &(s, until) in &self.avoid {
+            h.write_u64(u64::from(s) << 32 | u64::from(until));
+        }
+        if let Some(r) = &self.last_raid {
+            h.write_u64(r.hour);
+            h.write_u64(u64::from(r.system) << 48 | r.paid);
+        }
+        if let Some(hire) = &self.hire {
+            hire.hash_into(h);
+        }
+        h.write_u64(self.memory.len() as u64);
+        self.rng.hash_into(h);
+        self.hash_crew(h);
+    }
+
+    fn hash_crew(&self, h: &mut StateHasher) {
+        h.write_u64(u64::from(self.crew));
+        for a in self.alignment {
+            h.write_u64(u64::from(a.cast_unsigned()));
+        }
+        for &(w, until) in &self.refused {
+            h.write_u64(u64::from(w) << 32 | u64::from(until));
+        }
+        for &(tag, day) in &self.told {
+            h.write_u64(u64::from(tag) << 32 | u64::from(day));
+        }
+    }
+
+    fn hash_place(&self, h: &mut StateHasher) {
         match &self.place {
             Place::Docked {
                 system,
@@ -239,21 +313,11 @@ impl Trader {
                 h.write_u64(*arrive);
                 h.write_u64(rest.len() as u64);
             }
+            Place::Lost { system, until } => {
+                h.write_u64(u64::MAX - u64::from(*system));
+                h.write_u64(*until);
+            }
         }
-        self.hash_hold(h);
-        h.write_u64(self.credits);
-        for &(s, until) in &self.avoid {
-            h.write_u64(u64::from(s) << 32 | u64::from(until));
-        }
-        if let Some(r) = &self.last_raid {
-            h.write_u64(r.hour);
-            h.write_u64(u64::from(r.system) << 48 | r.paid);
-        }
-        if let Some(hire) = &self.hire {
-            hire.hash_into(h);
-        }
-        h.write_u64(self.memory.len() as u64);
-        self.rng.hash_into(h);
     }
 
     fn hash_hold(&self, h: &mut StateHasher) {

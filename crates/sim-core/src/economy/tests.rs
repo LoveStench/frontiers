@@ -82,7 +82,7 @@ fn economy_traders_stay_on_known_systems() {
     let n = u16::try_from(g.systems.len()).unwrap_or(0);
     for t in &e.traders {
         match &t.place {
-            Place::Docked { system, .. } => assert!(*system < n),
+            Place::Docked { system, .. } | Place::Lost { system, .. } => assert!(*system < n),
             Place::Travelling { from, to, rest, .. } => {
                 assert!(*from < n && *to < n && rest.iter().all(|s| *s < n));
             }
@@ -230,6 +230,10 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         hire: None,
         chart: Chart::all(3),
         rng: RngStream::derive(1, key(99, 0)),
+        crew: 0,
+        alignment: [0, 0],
+        refused: Vec::new(),
+        told: Vec::new(),
     }
 }
 
@@ -241,6 +245,7 @@ fn me_of(t: &Trader) -> super::trader::Me<'_> {
         cargo: t.hold.first().copied(),
         memory: &t.memory,
         avoid: &t.avoid,
+        refused: &t.refused,
     }
 }
 
