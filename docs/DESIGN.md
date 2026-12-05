@@ -419,6 +419,14 @@ Numbers live in the `[hegemony]`, `[coalitions]`, `[provocation]`, `[conquest]` 
   - **A toll is usually not much money**, so paying is the normal choice; refusing risks the ship and cargo.
   - **Until later stages (Stage 8e):** a refusal is resolved with the raid roll, and standing is a per-clan count of refusals. Stage 9 reputation replaces the count; combat and its penalties come later (Stage 14).
   - The roll after a refusal is far likelier than the 10% ambush chance, and the toll is set from the cargo's value so that paying is clearly cheaper than the expected loss. Numbers are data.
+- **Physical pirates (Draft 70) [DECIDED; numbers PROPOSED; not built, first part of Stage 9].** Replaces the encounter rules below:
+  - **Where:** a clan splits into packs of named ships. Each pack sits on one lane out of a system and only catches ships that use that lane, entering or leaving it. Clans and packs fly to a new place along the lanes. Never between planets of one system.
+  - **Catching:** a pack stops one ship at a time and is then busy (about 12 hours). The chance depends on pack size, how full the hold is and patrols nearby, not a flat 10%.
+  - **Knowing:** news only. Crews that were stopped report it at hubs; reports have an age and go stale.
+  - **The stop:** temperament still decides whether they ask first. A toll can be paid in cargo, or refused. Paying buys 3 days without trouble from that clan. One refusal is forgotten every 180 days.
+  - **Escape:** when attacked, asked first or not, the game pauses: run, dump cargo and run, or surrender (half of each lot). The odds come from the number of pirates, how full the hold is and how much is dumped, about 40% in a typical case. A failed escape costs more (about three quarters). Running counts as a refusal only if they asked for a toll first. AI crews choose by the same rules. Fighting joins in Stage 14; engines and crew skill in Stages 13a to 14.
+  - **Losses:** a failed escape sometimes destroys the ship (about 1 in 10), the player's too, who respawns as in §10b. A lost AI crew is replaced at a hub after about 90 days. Paying and surrendering are always safe.
+  - **Survival:** clans choose lanes from takings and traffic they have seen, not at random; if that is not enough, upkeep comes down until about 3 clans live. Measured before this (24 seeds, 100 years): 0.9 clans alive on average, a median life of 324 days, 69 years in 100 with any clan.
 - **As built (Stage 8e-1, Draft 66; numbers PROPOSED, in `data/fleets/fleets.toml`):**
   - **Encounters:** a loaded ship leaving a system where a clan lies in wait is stopped 10% of the time. The clan's temperament decides: **raiders** demand a toll a quarter of the time and otherwise attack; **privateers** and **smugglers** always ask first. Temperaments, names and a grudge against one major go round in turn, so the first three clans differ. A clan leans towards the home region it hates, and stays on where its takings cover its upkeep twice over.
   - **Tolls:** 10% of the cargo's value at base prices, or that share of the cargo from a ship that cannot pay (which counts as paying). Refusing, or being attacked without a demand, means a raid 60% of the time for half the cargo. From 3 refusals a clan attacks that ship on sight; one refusal is forgotten every 180 days. NPC traders pay when the toll is no more than refusing costs on average. The player's demand pauses the game and waits; flying on without an answer is a refusal.
@@ -776,6 +784,7 @@ Validated on their own before the full build:
 
 ## 17. Changelog
 
+- Draft 70 — Physical pirates (§7b): packs on lanes, escape while attacked, ships lost and replaced, clans that learn rich lanes. Supersedes the toll decisions on the unmerged `design/map-and-planets` branch.
 - Draft 69 — Stage 9 choices: about 12 deed tags as data, every deed needs a carrier, factions and worlds remember (crews only ships they met), what low tiers do before combat (§5c); first contract types and what makes them worth taking (§6b). All 400 traders become crews that can be killed (build-order Stage 9).
 - Draft 68 — Water rule in generation (§5b-3). Fates (§7b): falls should come mostly from the player tipping the scales; measured with player bots from Stage 9, and only nudged if bots do not cause more.
 - Draft 67 — Fates (§7b Fates) and the Merchants' war supply and growth compulsion (§7b Merchants) as built.

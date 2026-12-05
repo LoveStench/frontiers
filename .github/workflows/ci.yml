@@ -1,13 +1,9 @@
 name: CI
 
-# Runs after a merge into main (docs-only changes skipped), or by hand from
-# the Actions tab ("Run workflow"). Stage branches are checked locally.
+# Runs only by hand, when cutting a release candidate:
+# `gh workflow run CI --ref <branch>` or "Run workflow" in the Actions tab.
+# Day-to-day work is checked locally (CLAUDE.md, Validation).
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   workflow_dispatch:
 
 # A newer run on the same ref cancels an older one still in progress.
@@ -20,42 +16,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # A merge whose code matches a commit that already passed CI (the stage
-  # branch just merged) is not built again; docs do not count as code.
-  already-green:
-    name: Already checked?
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      skip: ${{ steps.match.outputs.skip }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: match
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          skip=false
-          if [ "${{ github.event_name }}" = "push" ]; then
-            shas=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?status=success&event=workflow_dispatch&per_page=20" --jq '.workflow_runs[].head_sha')
-            for sha in $shas; do
-              git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
-              if git diff --quiet "$sha" HEAD -- . ':(exclude)docs' ':(exclude,glob)**/*.md'; then
-                echo "Same code as $sha, which passed CI."
-                skip=true
-                break
-              fi
-            done
-          fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
-
   build:
     name: ${{ matrix.name }}
-    needs: already-green
-    if: needs.already-green.outputs.skip != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -195,4 +157,6 @@ jobs:
         with:
           name: frontiers-${{ matrix.name }}
           path: build/
-          retention-days: 14
+          # Short, to stay inside the account's artifact storage; download
+          # the RC build soon after the run.
+          retention-days: 2
