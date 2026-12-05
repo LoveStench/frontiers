@@ -203,11 +203,13 @@ fn factions_line(runs: &[SeedRun]) -> String {
         show(stats(|f| u64::from(f.longest_war_days))),
         show(stats(|f| f.war_price_pct)),
     ) + &format!(
-        "\npirates  (min/median/max) raids {}, per trade ship-year x10 {}, cells at end {}, ships at end {}",
+        "\npirates  (min/median/max) raids {}, per trade ship-year x10 {}, cells at end {}, ships at end {}, trade ships lost {}, clans alive x10 {}",
         show(stats(|f| f.raids)),
         show(stats(|f| f.raid_rate_x10)),
         show(stats(|f| f.pirate_cells)),
         show(stats(|f| f.pirate_ships)),
+        show(stats(|f| f.traders_lost)),
+        show(stats(|f| f.clans_mean_x10)),
     )
 }
 
@@ -498,7 +500,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
         "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
-         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,hegemonies,hegemony_on_time,\
+         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,hegemonies,hegemony_on_time,\
          hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );

@@ -50,6 +50,7 @@ const LAPSED: u64 = 47;
 const BROKEN: u64 = 48;
 const SUCCEEDED: u64 = 49;
 const RAIDED: u64 = 56;
+const TRADERS_LOST: u64 = 75;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FactionRow {
@@ -81,6 +82,10 @@ pub struct FactionRow {
     /// Days at the end since a pirate cell was last alive (0 if one is).
     pub pirate_gap_days: u32,
     pub pirate_ships: u64,
+    /// Trade ships pirates destroyed over the run.
+    pub traders_lost: u64,
+    /// Pirate clans alive on an average day, in tenths.
+    pub clans_mean_x10: u64,
 }
 
 /// Watches a run day by day for war: how long wars last and what war
@@ -94,6 +99,8 @@ pub struct WarWatch {
     /// The last day a pirate cell was alive, and the latest day seen.
     pirates_seen: u32,
     today: u32,
+    /// Clans alive summed over the days watched.
+    clan_days: u64,
 }
 
 impl WarWatch {
@@ -118,6 +125,7 @@ impl WarWatch {
         if !sim.pirates().cells.is_empty() {
             self.pirates_seen = today;
         }
+        self.clan_days += sim.pirates().cells.len() as u64;
         let at_war = usize::from(!sim.wars().wars.is_empty());
         for w in &sim.wars().wars {
             self.longest = self.longest.max(today.saturating_sub(w.since));
@@ -138,6 +146,13 @@ impl WarWatch {
         }
         self.days[at_war] += 1;
         self.price_sum[at_war] += sum / n.max(1);
+    }
+
+    /// Pirate clans alive on an average day watched, in tenths.
+    #[must_use]
+    pub fn clans_mean_x10(&self) -> u64 {
+        let days = self.days[0] + self.days[1];
+        self.clan_days * 10 / days.max(1)
     }
 
     /// War-day prices as % of peace-day prices (0 without both).
@@ -180,11 +195,13 @@ impl FactionRow {
             pirate_cells: sim.pirates().cells.len() as u64,
             pirate_gap_days: watch.today.saturating_sub(watch.pirates_seen),
             pirate_ships: u64::from(sim.pirates().ships()),
+            traders_lost: count(sim, TRADERS_LOST),
+            clans_mean_x10: watch.clans_mean_x10(),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to pirate_gap_days).
+    /// order of its header (largest_faction_pct to clans_mean_x10).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -206,6 +223,8 @@ impl FactionRow {
             self.pirate_cells,
             self.pirate_ships,
             u64::from(self.pirate_gap_days),
+            self.traders_lost,
+            self.clans_mean_x10,
         ]
         .iter()
         .map(u64::to_string)
