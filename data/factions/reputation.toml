@@ -1,0 +1,122 @@
+# Reputation (DESIGN.md §5c; Stage 9 part 2, Draft 72). Numbers PROPOSED.
+#
+# Every crew (the player's too) has a standing with each faction and each
+# world: a whole number from -scale to scale, 0 neutral. Deeds move it:
+# one deed with tag T moves an entity's standing by size(T) x its weight
+# for T / 100 (weights -100..100: a faction's `values` in factions.toml,
+# an independent world's `[independent]` below; a world held by a faction
+# weighs deeds as its holder does). A world reacts at once to what is done
+# on its docks; a faction hears of it when news of that world reaches its
+# hub. Deeds in space (a toll paid or refused) are told by the crew that
+# lived through them, at the next world it docks at.
+
+[standing]
+# Standing runs -scale..scale.
+scale = 1000
+# Tier thresholds either side of neutral: Welcome / Unwelcome, Honoured /
+# Marked, Kin / Anathema (names provisional, §5c).
+tiers = [100, 400, 800]
+# Each day standing drifts this far toward neutral, but never back across
+# the threshold of the tier it is in (the ratchet, §5c).
+drift_per_day = 1
+# A faction hearing of a deed done in another faction's world also moves
+# by that faction's own change x its affinity for it / 100 x spill_pct /
+# 100: pleasing one faction cools its rivals (a snowball brake).
+spill_pct = 50
+# Days a world keeps its log of deeds for news to carry off.
+log_days = 60
+# Days a crew remembers being turned away from a world before trying again.
+refused_days = 120
+# Chance (%) a faction's new leader lifts each of its blacklists (crews
+# at Anathema with it go back to Marked).
+lift_pct = 25
+# Price change (%) a world gives at each tier, from Anathema to Kin:
+# positive buys dearer and sells cheaper. Anathema refuses docking.
+price_pct = [0, 10, 5, 0, -2, -4, -6]
+
+# Deed tags (the list is decided, Draft 72). size: standing moved by one
+# deed for an entity that weighs the tag 100. ceiling: the furthest from
+# neutral this tag alone can push standing (trade reaches Welcome, never
+# Honoured). principled / merciful: how one deed moves the doer's
+# alignment (per mille of the scale; minus is mercenary / ruthless).
+# Earned from part 2: trade, aid, pay_tribute, defy. Contracts (part 3):
+# smuggle, explore, rescue, break_contract. Combat (Stage 14): kill, spare,
+# raid, betray.
+
+[tags.trade]
+size = 5
+ceiling = 150
+
+[tags.aid]
+# Selling a world a good it needs and is short of.
+size = 30
+ceiling = 450
+merciful = 20
+
+[tags.pay_tribute]
+# Paying pirates a toll.
+size = 20
+ceiling = 250
+principled = -10
+
+[tags.defy]
+# Refusing pirates a toll.
+size = 20
+ceiling = 250
+principled = 10
+
+[tags.smuggle]
+size = 60
+ceiling = 1000
+principled = -20
+
+[tags.explore]
+size = 20
+ceiling = 300
+
+[tags.rescue]
+size = 150
+ceiling = 1000
+principled = 10
+merciful = 30
+
+[tags.break_contract]
+size = 150
+ceiling = 1000
+principled = -40
+
+[tags.kill]
+size = 200
+ceiling = 1000
+merciful = -40
+
+[tags.spare]
+size = 80
+ceiling = 600
+merciful = 40
+
+[tags.raid]
+size = 120
+ceiling = 1000
+principled = -30
+merciful = -30
+
+[tags.betray]
+size = 300
+ceiling = 1000
+principled = -60
+
+# What independent worlds value (-100..100 by tag; missing counts as 0).
+[independent]
+trade = 30
+aid = 70
+pay_tribute = -10
+defy = 20
+smuggle = -30
+explore = 20
+rescue = 60
+break_contract = -60
+kill = -40
+spare = 30
+raid = -70
+betray = -60

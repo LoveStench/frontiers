@@ -2,7 +2,8 @@
 //! `ships/<id>.tmj`, `ship/systems.toml`, `ship/sim.toml`, `scenarios/<id>.toml`,
 //! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`,
 //! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`,
-//! `factions/factions.toml`, `history/history.toml`.
+//! `factions/factions.toml`, `factions/reputation.toml`,
+//! `history/history.toml`.
 
 mod economy_files;
 
@@ -18,6 +19,7 @@ use crate::factions::{
 };
 use crate::fleets::{self, FLEETS_FILE, FleetsContent};
 use crate::galaxy::{self, GalaxyContent, Generation, NameTables, WorldTypeDef};
+use crate::reputation::{self, REPUTATION_FILE, ReputationContent};
 use crate::scenario::{self, ScenarioDef};
 use crate::systems::{self, SystemDef};
 use crate::tiled::{self, ShipLayoutDef};
@@ -44,6 +46,7 @@ pub struct Content {
     pub faction_tuning: FactionTuning,
     pub history: HistoryTuning,
     pub fleets: FleetsContent,
+    pub reputation: ReputationContent,
 }
 
 mod embedded {
@@ -92,6 +95,9 @@ impl Content {
         if !loaded.saw_systems {
             errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
         }
+        let Some(reputation) = loaded.reputation(&mut errors) else {
+            return Err(errors.into_vec());
+        };
         let content = Self {
             ships: loaded.ships,
             systems: loaded.systems,
@@ -104,6 +110,7 @@ impl Content {
             faction_tuning,
             history,
             fleets,
+            reputation,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -128,6 +135,16 @@ impl Content {
         let scenarios: Vec<&String> = self.scenarios.keys().collect();
         let goods: Vec<&String> = self.economy.goods.keys().collect();
         fleets::check(&self.fleets, &scenarios, &goods, errors);
+        for (id, f) in &self.factions {
+            let what = format!("[factions.{id}]");
+            reputation::check_values(
+                factions::FACTIONS_FILE,
+                &what,
+                &f.values,
+                &self.reputation,
+                errors,
+            );
+        }
     }
 
     fn check_scenario(&self, file: &str, scenario: &ScenarioDef, errors: &mut Errors) {
@@ -249,6 +266,7 @@ struct Loaded {
     faction_tuning: Option<FactionTuning>,
     history: Option<HistoryTuning>,
     fleets: Option<FleetsContent>,
+    reputation: Option<ReputationContent>,
 }
 
 impl Loaded {
@@ -294,6 +312,14 @@ impl Loaded {
     }
 
     /// The galaxy content, or an error for each missing file.
+    fn reputation(&mut self, errors: &mut Errors) -> Option<ReputationContent> {
+        let r = self.reputation.take();
+        if r.is_none() {
+            errors.push(REPUTATION_FILE, "missing (reputation needs it)");
+        }
+        r
+    }
+
     fn galaxy(&mut self, errors: &mut Errors) -> Option<GalaxyContent> {
         let generation = self.generation.take();
         let world_types = self.world_types.take();
@@ -325,6 +351,8 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
         loaded.fleets = fleets::parse(path, text, errors);
     } else if path == FACTION_TUNING_FILE {
         loaded.faction_tuning = factions::parse_tuning(path, text, errors);
+    } else if path == REPUTATION_FILE {
+        loaded.reputation = reputation::parse(path, text, errors);
     } else if path == HISTORY_FILE {
         loaded.history = factions::parse_history(path, text, errors);
     } else if path == SYSTEMS_FILE {

@@ -21,6 +21,7 @@ const CORVETTE_CREW: &str = include_str!("../../../../data/scenarios/corvette_cr
 const FRIGATE_CREW: &str = include_str!("../../../../data/scenarios/frigate_crew.toml");
 const CRUISER_CREW: &str = include_str!("../../../../data/scenarios/cruiser_crew.toml");
 const HISTORY: &str = include_str!("../../../../data/history/history.toml");
+const REPUTATION: &str = include_str!("../../../../data/factions/reputation.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -45,6 +46,7 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("scenarios/frigate_crew.toml", FRIGATE_CREW.to_owned()),
         ("scenarios/cruiser_crew.toml", CRUISER_CREW.to_owned()),
         ("history/history.toml", HISTORY.to_owned()),
+        ("factions/reputation.toml", REPUTATION.to_owned()),
     ]
 }
 
@@ -270,4 +272,46 @@ fn content_missing_history_file_is_error() {
             .iter()
             .any(|m| m.contains("history/history.toml: missing"))
     );
+}
+
+#[test]
+fn content_missing_reputation_file_is_error() {
+    let files: Vec<_> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "factions/reputation.toml")
+        .collect();
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("factions/reputation.toml: missing"))
+    );
+}
+
+#[test]
+fn content_faction_value_for_unknown_tag_is_error() {
+    let mut files = real_files();
+    for (p, t) in &mut files {
+        if *p == "factions/factions.toml" {
+            *t = t.replacen(
+                "values = { trade = 20,",
+                "values = { bribe = 5, trade = 20,",
+                1,
+            );
+        }
+    }
+    assert!(
+        messages(load(&files))
+            .iter()
+            .any(|m| m.contains("[factions.federation] values unknown deed tag `bribe`")),
+        "{:?}",
+        messages(load(&files))
+    );
+}
+
+#[test]
+fn content_real_factions_value_every_tag_in_range() {
+    let content = load(&real_files()).unwrap_or_else(|e| panic!("{e:?}"));
+    for f in content.factions.values() {
+        assert!(f.values.values().all(|w| w.abs() <= 100));
+    }
 }

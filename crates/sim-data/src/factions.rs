@@ -55,6 +55,10 @@ pub struct FactionDef {
     /// none unless given.
     #[serde(default)]
     pub traits: Traits,
+    /// How each deed tag moves its opinion of whoever did it (-100 to
+    /// 100, by tag id; §5c, `reputation.toml`).
+    #[serde(default)]
+    pub values: BTreeMap<String, i32>,
 }
 
 /// What becomes of a beaten faction (DESIGN.md §7b fates).
