@@ -292,6 +292,18 @@ fn travel_sets_off_and_writes_down_the_markets_left_behind() {
 }
 
 #[test]
+fn commanded_departure_is_still_listed_when_the_next_hour_ends() {
+    // Raids read the hour's departures after `step_hour`; a departure
+    // ordered between hours must still be there, as a planner's is.
+    let (_, mut e) = setup();
+    let (to, _) = charted_neighbour(&e);
+    let (from, p) = (here(&e), player(&e));
+    assert_eq!(travel(&mut e, to, 5), Ok(()));
+    e.step_hour(6);
+    assert!(e.departures.contains(&(p, from)));
+}
+
+#[test]
 fn trading_while_under_way_is_refused() {
     let (_, mut e) = setup();
     let (w, g, _) = spare_here(&e);

@@ -90,8 +90,9 @@ pub struct Economy {
     /// the sim hands their news to any faction hub there.
     #[serde(skip)]
     pub(crate) arrivals: Vec<(usize, u16)>,
-    /// Traders that set out along a lane this hour, with the system they
-    /// left (pirates there may raid them).
+    /// Traders that set out along a lane since the sim's raids last read
+    /// the list (they clear it), with the system they left (pirates there
+    /// may raid them). Includes departures ordered between hours.
     #[serde(skip)]
     pub(crate) departures: Vec<(usize, u16)>,
     /// War goods hired freighters delivered, for the supply day to pay.
@@ -205,7 +206,6 @@ impl Economy {
     /// order; those reaching the end of their route dock (and planners sell).
     pub(crate) fn step_moves(&mut self, hour: u64) {
         self.arrivals.clear();
-        self.departures.clear();
         for i in 0..self.traders.len() {
             if let Place::Travelling {
                 to,
