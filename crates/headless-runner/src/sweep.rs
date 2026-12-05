@@ -41,6 +41,9 @@ const SMOOTH_DAYS: usize = 30;
 /// seed: all worlds' hungry days, and the worst single world's.
 pub const SEED_HUNGRY_MAX: u64 = 20;
 pub const SEED_WORST_WORLD_MAX: u64 = 250;
+/// Seeds `sweep_stopping` runs before deciding whether to go on.
+const FIRST_BATCH: u64 = 32;
+
 /// Across seeds: the median seed's figures.
 pub const MEDIAN_HUNGRY_MAX: u64 = 5;
 pub const MEDIAN_WORST_WORLD_MAX: u64 = 100;
@@ -77,6 +80,8 @@ pub struct SeedRun {
     pub churn: ChurnRow,
     /// The run as it stood after `MID_YEARS`, if it went on longer.
     pub mid: Option<Box<SeedRun>>,
+    /// The sim's state hash at the end.
+    pub end_hash: u64,
     pub millis: u128,
 }
 
@@ -95,6 +100,7 @@ impl SeedRun {
             hegemony: HegemonyTally::default(),
             churn: ChurnRow::default(),
             mid: None,
+            end_hash: 0,
             millis: 0,
         }
     }
@@ -111,6 +117,7 @@ impl SeedRun {
         self.factions = FactionRow::of(sim, watch);
         self.hegemony = self.hegemony.finished().with_money(sim);
         self.churn = ChurnRow::of(sim, years);
+        self.end_hash = sim.state_hash();
     }
 
     /// Which criteria the run breaks (empty when it passes).
@@ -225,24 +232,49 @@ pub fn sweep(args: &HistoryArgs) -> Result<(), String> {
         println!("lever    {}", lever_text(id));
     }
     let start = Instant::now();
-    let runs = run_all(args, &content);
-    write_tables(&runs)?;
-    report(&runs, start.elapsed().as_secs());
+    let runs = run_all(args, 1..=args.seeds, &content);
+    judge(args, &runs, start)
+}
+
+/// As `sweep` with no lever, but stops after the first batch if a seed
+/// there breaks a criterion of its own: the sweep fails whatever the rest do.
+pub fn sweep_stopping(args: &HistoryArgs) -> Result<(), String> {
+    let content = Arc::new(Content::embedded().map_err(|e| format!("{e:?}"))?);
+    let start = Instant::now();
+    let first = args.seeds.min(FIRST_BATCH);
+    let mut runs = run_all(args, 1..=first, &content);
+    if certain_failure(&runs) {
+        println!("sweep    stopped after {first} seeds");
+    } else {
+        runs.extend(run_all(args, first + 1..=args.seeds, &content));
+    }
+    judge(args, &runs, start)
+}
+
+/// Whether a seed already breaks a criterion, at the end or midway.
+fn certain_failure(runs: &[SeedRun]) -> bool {
+    seed_failures(runs).is_some() || seed_failures(&mid_runs(runs)).is_some()
+}
+
+/// Writes the tables, reports the runs and gives the verdict.
+fn judge(args: &HistoryArgs, runs: &[SeedRun], start: Instant) -> Result<(), String> {
+    write_tables(runs)?;
+    report(runs, start.elapsed().as_secs());
     println!("tables   {YEARS_CSV}, {SEEDS_CSV}");
     if args
         .lever
         .as_deref()
         .is_some_and(|l| l.starts_with("fall:"))
     {
-        return fall_verdict(&runs);
+        return fall_verdict(runs);
     }
-    let mid = mid_runs(&runs);
+    let mid = mid_runs(runs);
     if args.lever.is_some() || mid.is_empty() {
-        return verdict(&runs, args.lever.is_some());
+        return verdict(runs, args.lever.is_some());
     }
     println!("--- as it stood after {MID_YEARS} years");
     report(&mid, 0);
-    both(verdict(&mid, false), verdict(&runs, false))
+    both(verdict(&mid, false), verdict(runs, false))
 }
 
 /// The runs as they stood after `MID_YEARS` (none if they went no longer).
@@ -261,11 +293,14 @@ fn both(mid: Result<(), String>, end: Result<(), String>) -> Result<(), String> 
     }
 }
 
-/// Runs every seed, each thread taking the next one as it finishes.
-fn run_all(args: &HistoryArgs, content: &Arc<Content>) -> Vec<SeedRun> {
+/// Runs `seeds`, each thread taking the next one as it finishes.
+pub fn run_all(
+    args: &HistoryArgs,
+    seeds: std::ops::RangeInclusive<u64>,
+    content: &Arc<Content>,
+) -> Vec<SeedRun> {
     let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-    let seeds: Vec<u64> = (1..=args.seeds).collect();
-    let seeds = Arc::new(Mutex::new(seeds.into_iter()));
+    let seeds = Arc::new(Mutex::new(seeds));
     let handles: Vec<_> = (0..threads)
         .map(|_| {
             let content = Arc::clone(content);
@@ -637,9 +672,28 @@ mod tests {
             hegemony: HegemonyTally::default(),
             churn: ChurnRow::default(),
             mid: None,
+            end_hash: 0,
             millis: 0,
         };
         assert_eq!(run.failures().len(), 3);
+    }
+
+    #[test]
+    fn certain_failure_healthy_runs_go_on() {
+        assert!(!certain_failure(&[fed(0, 0), fed(0, 0)]));
+    }
+
+    #[test]
+    fn certain_failure_one_bad_seed_is_enough() {
+        let bad = fed(SEED_HUNGRY_MAX + 1, 0);
+        assert!(certain_failure(&[fed(0, 0), bad]));
+    }
+
+    #[test]
+    fn certain_failure_sees_a_seed_bad_midway() {
+        let mut run = fed(0, 0);
+        run.mid = Some(Box::new(fed(SEED_HUNGRY_MAX + 1, 0)));
+        assert!(certain_failure(&[run]));
     }
 
     #[test]
@@ -726,6 +780,7 @@ mod tests {
             hegemony: HegemonyTally::default(),
             churn: ChurnRow { decades: vec![2] },
             mid: None,
+            end_hash: 0,
             millis: 0,
         }
     }

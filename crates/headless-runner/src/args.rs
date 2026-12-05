@@ -97,6 +97,10 @@ pub enum Cli {
     Gen(GenArgs),
     GenSweep(SweepArgs),
     Sweep(HistoryArgs),
+    /// Every sweep a stage must pass (`force`: even if nothing changed).
+    Gate {
+        force: bool,
+    },
     /// Why worlds go hungry (Stage 6b diagnosis).
     Hunger(HistoryArgs),
     /// Benchmark the ship sim for this many game seconds.
@@ -147,6 +151,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         "gen" => parse_gen(rest),
         "gen-sweep" => parse_gen_sweep(rest),
         "sweep" => parse_history(rest, true).map(Cli::Sweep),
+        "gate" => parse_gate(rest),
         "hunger" => parse_history(rest, false).map(Cli::Hunger),
         "bench-ship" => parse_bench_ship(rest),
         "bench-combat" => parse_bench_combat(rest),
@@ -242,6 +247,18 @@ fn parse_bench_combat(args: &[String]) -> Result<Cli, String> {
     Ok(Cli::BenchCombat { fights })
 }
 
+fn parse_gate(args: &[String]) -> Result<Cli, String> {
+    let mut force = false;
+    for (_, value) in pairs(args, &["--force"])? {
+        force = match value {
+            "yes" => true,
+            "no" => false,
+            other => return Err(format!("`--force` takes yes or no, got `{other}`")),
+        };
+    }
+    Ok(Cli::Gate { force })
+}
+
 fn parse_history(args: &[String], lever: bool) -> Result<HistoryArgs, String> {
     let mut out = HistoryArgs {
         seeds: DEFAULT_SWEEP_SEEDS,
@@ -332,6 +349,15 @@ mod tests {
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn parse_gate_runs_only_what_changed_unless_forced() {
+        let parsed = |list: &[&str]| parse(&args(list));
+        assert_eq!(parsed(&["gate"]), Ok(Cli::Gate { force: false }));
+        let forced = parsed(&["gate", "--force", "yes"]);
+        assert_eq!(forced, Ok(Cli::Gate { force: true }));
+        assert!(parsed(&["gate", "--force", "maybe"]).is_err());
     }
 
     #[test]

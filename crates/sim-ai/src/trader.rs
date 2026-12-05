@@ -86,7 +86,7 @@ impl Me<'_> {
                 let on_sale = self.buyable_here(o);
                 // Nothing on sale here: no buy-here run, so no views.
                 let here = (on_sale != 0)
-                    .then(|| self.best_buy(o, &self.views(o, on_sale), on_sale))
+                    .then(|| self.best_buy(o, &self.offers(o, on_sale)))
                     .flatten();
                 better(here, self.best_in_system(o, on_sale))
             }
@@ -127,44 +127,35 @@ impl Me<'_> {
     }
 
     /// The most profitable buy-here, sell-there run per hour it remembers.
-    /// Only goods in `on_sale` are looked at: no other good can be bought
-    /// here, so the result is the same as looking at every good.
-    fn best_buy(&self, o: &Outlook, views: &[View], on_sale: u32) -> Best {
-        let goods = o.local.first().map_or(0, |m| m.prices.len()).min(MAX_GOODS);
-        let candidates: Vec<usize> = (0..goods).filter(|&g| on_sale & 1 << g != 0).collect();
-        let top = best_expected(&candidates, views);
+    fn best_buy(&self, o: &Outlook, offers: &Offers) -> Best {
         let margin = 100 + u64::from(o.tuning.min_margin_pct);
-        let nearest = views.iter().map(|v| v.trip).min().unwrap_or(0);
         let mut best: Option<(Score, Plan)> = None;
         for m in o.local {
-            for &g in &candidates {
-                let buy = u64::from(m.prices[g]);
-                if top[g] <= buy * margin || (self.bulk && o.bulk_goods & 1 << g == 0) {
+            let extra = o.hours_to_planet(m.world);
+            for lot in &offers.lots {
+                let buy = u64::from(m.prices[lot.good]);
+                if lot.top <= buy * margin {
                     continue;
                 }
-                let qty = self.affordable(m, g, o.tuning);
+                let qty = self.affordable(m, lot.good, o.tuning);
                 if qty == 0 {
                     continue;
                 }
-                let extra = o.hours_to_planet(m.world);
-                // No view can beat the best price, in full, at the nearest:
+                // No offer can beat the best price, in full, at the nearest:
                 // skip the good if even that would not beat the best run.
-                let most = (top[g] - buy * 100) * u64::from(qty);
-                let bound = Score::new(most, nearest + extra);
+                let most = (lot.top - buy * 100) * u64::from(qty);
+                let bound = Score::new(most, offers.nearest + extra);
                 if best.is_some_and(|(b, _)| !bound.beats(b)) {
                     continue;
                 }
-                for v in views {
-                    let expect = v.expect[g];
-                    let units = qty.min(v.room[g]);
-                    if units == 0 || expect <= buy * margin {
-                        continue;
-                    }
-                    let hours = v.trip + extra;
-                    let score = Score::new((expect - buy * 100) * u64::from(units), hours);
+                let worth = &offers.all[lot.from..lot.to];
+                for v in worth.iter().filter(|v| v.expect > buy * margin) {
+                    let units = qty.min(v.room);
+                    let profit = (v.expect - buy * 100) * u64::from(units);
+                    let score = Score::new(profit, v.trip + extra);
                     if best.is_none_or(|(b, _)| score.beats(b)) {
-                        let to = (v.sighting.world, v.sighting.system);
-                        best = Some((score, o.start_run(m.world, (g, units), to)));
+                        let to = (v.world, v.system);
+                        best = Some((score, o.start_run(m.world, (lot.good, units), to)));
                     }
                 }
             }
@@ -181,9 +172,13 @@ impl Me<'_> {
         }
         let margin = 100 + u64::from(o.tuning.min_margin_pct);
         let mut best: Option<(Score, Plan)> = None;
+        let dearest = dearest_here(o, on_sale);
         for m in o.local {
             let hours = o.planet_trip() + o.hours_to_planet(m.world);
-            for g in (0..MAX_GOODS).filter(|&g| on_sale & 1 << g != 0) {
+            for g in goods_in(on_sale) {
+                if dearest[g] * 100 <= u64::from(m.prices[g]) * margin {
+                    continue;
+                }
                 let qty = self.affordable(m, g, o.tuning);
                 if qty == 0 {
                     continue;
@@ -280,11 +275,49 @@ impl Me<'_> {
     fn views<'a>(&'a self, o: &Outlook, goods: u32) -> Vec<View<'a>> {
         // Sized once: views are large, so growing the list would copy them.
         let mut out = Vec::with_capacity(self.memory.len());
-        for s in self.memory.iter().filter(|s| s.system != o.here) {
+        out.extend(self.reachable(o).map(|r| View::of(&r, o, goods)));
+        out
+    }
+
+    /// Each remembered market elsewhere that can be reached.
+    fn reachable<'a>(&'a self, o: &Outlook) -> impl Iterator<Item = Reach<'a>> {
+        let elsewhere = self.memory.iter().filter(|s| s.system != o.here);
+        elsewhere.filter_map(move |s| {
             let hours = o.routes.hours(o.here, s.system);
-            if hours != NO_ROUTE && !self.avoids(s.system, o.day) {
-                out.push(View::of(s, hours, o, goods));
-            }
+            let go = hours != NO_ROUTE && !self.avoids(s.system, o.day);
+            go.then(|| Reach::of(s, hours, o))
+        })
+    }
+
+    /// What remembered markets would pay for each good in `on_sale`, leaving
+    /// out every offer that could not make the least margin even on the
+    /// cheapest lot here: no buy-here run can use one.
+    fn offers(&self, o: &Outlook, on_sale: u32) -> Offers {
+        let margin = 100 + u64::from(o.tuning.min_margin_pct);
+        let mut reach = Vec::with_capacity(self.memory.len());
+        reach.extend(self.reachable(o));
+        let mut out = Offers {
+            nearest: reach.iter().map(|r| r.trip).min().unwrap_or(0),
+            all: Vec::with_capacity(reach.len() * 4),
+            lots: Vec::with_capacity(MAX_GOODS),
+        };
+        for good in goods_in(on_sale) {
+            let selling = o.local.iter().filter(|m| m.for_sale(good) > 0);
+            let Some(cheapest) = selling.map(|m| u64::from(m.prices[good])).min() else {
+                continue;
+            };
+            let from = out.all.len();
+            let least = cheapest * margin;
+            out.all
+                .extend(reach.iter().filter_map(|r| r.offer(good, least, o)));
+            let top = out.all[from..].iter().map(|v| v.expect).max();
+            let to = out.all.len();
+            out.lots.extend(top.map(|top| Lot {
+                good,
+                top,
+                from,
+                to,
+            }));
         }
         out
     }
@@ -392,6 +425,121 @@ fn trust(s: &Sighting, o: &Outlook) -> u32 {
     trust_pct(o.day.saturating_sub(s.day), o.tuning.stale_pct_per_day)
 }
 
+/// The goods in a bitset, lowest first.
+fn goods_in(mut set: u32) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        let g = (set != 0).then(|| set.trailing_zeros() as usize)?;
+        set &= set - 1;
+        Some(g)
+    })
+}
+
+/// The most any planet here with room pays for each good in `goods`.
+fn dearest_here(o: &Outlook, goods: u32) -> [u64; MAX_GOODS] {
+    let mut out = [0; MAX_GOODS];
+    for g in goods_in(goods) {
+        let roomy = o.local.iter().filter(|m| m.target[g] > m.stock[g]);
+        out[g] = roomy.map(|m| u64::from(m.prices[g])).max().unwrap_or(0);
+    }
+    out
+}
+
+/// A remembered market that can be reached from here.
+struct Reach<'a> {
+    sighting: &'a Sighting,
+    /// Hours to get there and dock.
+    trip: u64,
+    /// Days since it was seen, on arrival.
+    days: u64,
+    /// How far the sighting is trusted (%).
+    trust: u64,
+}
+
+impl<'a> Reach<'a> {
+    fn of(s: &'a Sighting, hours: u32, o: &Outlook) -> Self {
+        Self {
+            sighting: s,
+            trip: u64::from(hours) + u64::from(o.tuning.dock_hours).max(1),
+            days: u64::from(o.day.saturating_sub(s.day)) + u64::from(hours) / 24,
+            trust: u64::from(trust(s, o)),
+        }
+    }
+
+    /// The stock of good `g` it is expected to hold on arrival, assuming it
+    /// has kept using the good at its usual rate (its wanted stock over the
+    /// cover days) since it was seen.
+    fn left(&self, g: usize, o: &Outlook) -> u64 {
+        let cover = u64::from(o.market.cover_days.max(1));
+        expected_left(self.sighting, g, self.days, cover)
+    }
+
+    /// The price (x trust %) it is expected to pay for good `g` with `left`
+    /// in stock.
+    fn expect(&self, (g, left): (usize, u64), o: &Outlook) -> u64 {
+        u64::from(price_at(self.sighting, g, left, o.bases, o.market)) * self.trust
+    }
+
+    /// What it would pay for good `g`, if more than `least` and it has room.
+    fn offer(&self, g: usize, least: u64, o: &Outlook) -> Option<Offer> {
+        let s = self.sighting;
+        let target = u64::from(s.target.get(g).copied().unwrap_or(0));
+        if target == 0 {
+            return None;
+        }
+        let left = self.left(g, o);
+        let room = target.saturating_sub(left);
+        if room == 0 || self.certainly_under(least, (g, left), o) {
+            return None;
+        }
+        let expect = self.expect((g, left), o);
+        (expect > least).then(|| Offer {
+            world: s.world,
+            system: s.system,
+            trip: self.trip,
+            expect,
+            room: u32::try_from(room).unwrap_or(u32::MAX),
+        })
+    }
+
+    /// Whether `expect` is sure to be `least` or less, found without
+    /// working out the price (which divides): the price is at most the
+    /// larger of the floor and base x target / stock.
+    fn certainly_under(&self, least: u64, (g, left): (usize, u64), o: &Outlook) -> bool {
+        let base = u64::from(o.bases[g]);
+        let floor = (base * u64::from(o.market.price_floor_pct) / 100).max(1);
+        let wanted = u128::from(base * u64::from(self.sighting.target[g]));
+        floor * self.trust <= least
+            && wanted * u128::from(self.trust) <= u128::from(least) * u128::from(left.max(1))
+    }
+}
+
+/// What a remembered market would pay for one good on arrival.
+struct Offer {
+    world: u16,
+    system: u16,
+    trip: u64,
+    /// The expected price (x trust %, so in hundredths).
+    expect: u64,
+    /// Units it is expected to take.
+    room: u32,
+}
+
+/// The offers for one good: `Offers::all[from..to]`, and the best of them.
+struct Lot {
+    good: usize,
+    top: u64,
+    from: usize,
+    to: usize,
+}
+
+/// Offers worth buying for, good by good.
+struct Offers {
+    all: Vec<Offer>,
+    lots: Vec<Lot>,
+    /// The shortest trip to any remembered market.
+    nearest: u64,
+}
+
 /// A remembered market seen from here: per good, the expected price on
 /// arrival (x trust %, so in hundredths) and how much it is expected to take.
 /// Fixed-size per-good arrays (lint caps goods at `MAX_GOODS`), so building
@@ -405,12 +553,8 @@ struct View<'a> {
 }
 
 impl<'a> View<'a> {
-    /// Assumes the market has kept using each good at its usual rate (its
-    /// wanted stock over the cover days) since it was seen.
-    fn of(s: &'a Sighting, hours: u32, o: &Outlook, only: u32) -> Self {
-        let days = u64::from(o.day.saturating_sub(s.day)) + u64::from(hours) / 24;
-        let trust = u64::from(trust(s, o));
-        let cover = u64::from(o.market.cover_days.max(1));
+    fn of(r: &Reach<'a>, o: &Outlook, only: u32) -> Self {
+        let s = r.sighting;
         let goods = s.stock.len().min(MAX_GOODS);
         let mut expect = [0; MAX_GOODS];
         let mut room = [0; MAX_GOODS];
@@ -419,28 +563,18 @@ impl<'a> View<'a> {
             if target == 0 || only & 1 << g == 0 {
                 continue;
             }
-            let left = expected_left(s, g, days, cover);
-            expect[g] = u64::from(price_at(s, g, left, o.bases, o.market)) * trust;
+            let left = r.left(g, o);
+            expect[g] = r.expect((g, left), o);
             room[g] = u32::try_from(target.saturating_sub(left)).unwrap_or(u32::MAX);
         }
         Self {
             sighting: s,
-            trip: u64::from(hours) + u64::from(o.tuning.dock_hours).max(1),
+            trip: r.trip,
             goods,
             expect,
             room,
         }
     }
-}
-
-/// The best remembered price of each candidate good (trust applied), to
-/// skip goods nowhere pays more for.
-fn best_expected(candidates: &[usize], views: &[View]) -> [u64; MAX_GOODS] {
-    let mut top = [0u64; MAX_GOODS];
-    for &g in candidates {
-        top[g] = views.iter().map(|v| v.expect[g]).max().unwrap_or(0);
-    }
-    top
 }
 
 /// Profit (in hundredths of a credit) per trip hour, kept as a fraction so
@@ -468,3 +602,6 @@ impl Score {
         self.profit / self.hours
     }
 }
+
+#[cfg(test)]
+mod tests;

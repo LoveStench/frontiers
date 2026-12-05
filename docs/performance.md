@@ -21,6 +21,7 @@ Run (project root, `$env:GODOT_BIN` set):
 - Boarding: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-boarding --seconds 300` (budget: 200 µs per tick, the ship plus three 60 Hz boarding steps).
 - Economy: `.\tools\throttle.ps1 target\release\headless-runner.exe bench-economy --days 365` splits the strategic hour into traders (hourly) and worlds (daily); `bench` gives the whole-sim rate against the budget.
 - Galaxy generation: `.\tools\throttle.ps1 target\release\headless-runner.exe gen-sweep --seeds 100` (no budget of its own; it is a small part of the Stage 6 generation-time budget).
+- Sweep gate: `cargo run -p headless-runner --release -- gate` runs every sweep a stage must pass (unthrottled, all cores). It first runs 8 natural and 4+4 levered seeds and compares them, with the judging code, against the committed `tools/sweep-fingerprint.txt`: if nothing changed, the full sweeps are skipped. The natural sweep stops after 32 seeds if one already fails. `--force yes` runs everything.
 - Frames: from `godot/`, `..\tools\throttle.ps1 addons\gdUnit4\runtest.cmd -a res://tests/perf` (opens a window).
 
 | Date | Stage | What | Throttled result | Budget | Status |
