@@ -20,7 +20,7 @@ fn player(e: &Economy) -> usize {
 fn here(e: &Economy) -> u16 {
     match e.traders[player(e)].place {
         Place::Docked { system, .. } => system,
-        Place::Travelling { .. } => panic!("player not docked"),
+        Place::Travelling { .. } | Place::Lost { .. } => panic!("player not docked"),
     }
 }
 
@@ -28,7 +28,7 @@ fn here(e: &Economy) -> u16 {
 fn planet(e: &Economy) -> u16 {
     match e.traders[player(e)].place {
         Place::Docked { world, .. } => world,
-        Place::Travelling { .. } => panic!("player not docked"),
+        Place::Travelling { .. } | Place::Lost { .. } => panic!("player not docked"),
     }
 }
 
@@ -300,7 +300,7 @@ fn commanded_departure_is_still_listed_when_the_next_hour_ends() {
     let (from, p) = (here(&e), player(&e));
     assert_eq!(travel(&mut e, to, 5), Ok(()));
     e.step_hour(6);
-    assert!(e.departures.contains(&(p, from)));
+    assert!(e.departures.contains(&(p, from, to)));
 }
 
 #[test]
@@ -514,6 +514,7 @@ fn same_rules_state(t: &Trader) -> impl PartialEq + std::fmt::Debug {
             land,
             ..
         } => (*from, *to, *arrive, rest.clone(), *land),
+        Place::Lost { system, until } => (*system, 0, *until, Vec::new(), 0),
     };
     let hold: Vec<(u8, u32, u32)> = t.hold.iter().map(|c| (c.good, c.qty, c.paid)).collect();
     (place, hold, t.credits, t.memory.clone(), t.rng.clone())

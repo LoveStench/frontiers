@@ -1,10 +1,12 @@
-//! Pirate decisions (DESIGN.md §7b pirates): a clan lies in wait in a
-//! system within reach of its haven, picked at random from public geography
-//! with a lean to the home region of the faction it hates, so it needs no
-//! ground truth; and a trader's answer to a toll.
+//! Pirate decisions (DESIGN.md §7b pirates): where a clan hunts, from
+//! public geography and what it has seen (`ground`), and how a stopped crew
+//! answers (`stop`), so none of it needs ground truth.
 
 use sim_beliefs::rng::RngStream;
 use sim_beliefs::routes::{NO_ROUTE, Routes};
+
+pub mod ground;
+pub mod stop;
 
 /// Systems within `reach` hours of `haven` (the haven included), in index
 /// order.
@@ -27,25 +29,6 @@ pub fn choose_target(haven: u16, (grounds, hated): (&[u16], &[u16]), rng: &mut R
     let from = if lean { hated } else { grounds };
     let i = usize::try_from(rng.below(from.len() as u64)).unwrap_or(0);
     from.get(i).copied().unwrap_or(haven)
-}
-
-/// What a trader weighs when a clan demands a toll.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Terms {
-    pub toll: u64,
-    /// Its cargo's value at base prices.
-    pub value: u64,
-    /// Chance (%) of a raid if it refuses, and the share (%) a raid takes.
-    pub raid_pct: u32,
-    pub take_pct: u32,
-}
-
-/// Whether a trader pays: the toll is no more than refusing would cost it
-/// on average.
-#[must_use]
-pub fn pays(t: &Terms) -> bool {
-    let risk = u128::from(t.value) * u128::from(t.raid_pct) * u128::from(t.take_pct);
-    u128::from(t.toll) * 10_000 <= risk
 }
 
 #[cfg(test)]
@@ -109,32 +92,5 @@ mod tests {
             .filter(|_| choose_target(0, (&[0, 1, 2, 3], &[3]), &mut r) == 3)
             .count();
         assert!((90..160).contains(&picks), "{picks}");
-    }
-
-    fn terms(toll: u64) -> Terms {
-        Terms {
-            toll,
-            value: 1000,
-            raid_pct: 60,
-            take_pct: 50,
-        }
-    }
-
-    #[test]
-    fn pays_a_toll_up_to_what_refusing_would_cost() {
-        assert!(pays(&terms(100)));
-        assert!(pays(&terms(300)));
-        assert!(!pays(&terms(301)));
-    }
-
-    #[test]
-    fn pays_huge_values_do_not_overflow() {
-        let t = Terms {
-            toll: u64::MAX,
-            value: u64::MAX,
-            raid_pct: 100,
-            take_pct: 100,
-        };
-        assert!(pays(&t));
     }
 }

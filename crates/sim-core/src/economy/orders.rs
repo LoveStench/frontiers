@@ -109,7 +109,7 @@ impl Economy {
     fn docked_at(&self, i: usize) -> Result<(u16, u16), OrderError> {
         match self.traders[i].place {
             Place::Docked { system, world, .. } => Ok((system, world)),
-            Place::Travelling { .. } => Err(OrderError::NotDocked),
+            Place::Travelling { .. } | Place::Lost { .. } => Err(OrderError::NotDocked),
         }
     }
 
@@ -209,6 +209,7 @@ impl Economy {
                 ..
             } => self.set_out(i, (here, at), (system, land), hour),
             Place::Travelling { to, .. } => self.reroute(i, to, (system, land)),
+            Place::Lost { .. } => Err(OrderError::NotDocked),
         }
     }
 
@@ -272,7 +273,7 @@ impl Economy {
                 rest.clear();
                 Ok(())
             }
-            Place::Docked { .. } => Err(OrderError::NotTravelling),
+            Place::Docked { .. } | Place::Lost { .. } => Err(OrderError::NotTravelling),
         }
     }
 }

@@ -154,7 +154,7 @@ fn market_view(e: &Economy, w: usize) -> MarketView {
 
 fn trader_view(e: &Economy, t: &Trader, hour: u64) -> TraderView {
     let (from, to, progress, dest) = match &t.place {
-        Place::Docked { system, .. } => (*system, *system, 0, *system),
+        Place::Docked { system, .. } | Place::Lost { system, .. } => (*system, *system, 0, *system),
         Place::Travelling {
             from,
             to,

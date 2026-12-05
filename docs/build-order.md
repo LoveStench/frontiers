@@ -136,7 +136,15 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
   - Sim and dev views only: the player screens are designed later, once everything they must show is known. Keep a list of it as the stage is built.
   - The 14.5M median richest treasury is left alone until contract payments have been measured.
   - Parts, in order: physical pirates (DESIGN.md §7b, Draft 70), reputation, contracts, crews, player bot. Hunger and trade limits must hold with ships being lost.
-  - **Check first:** a commanded trader's departure from a docked system looks exempt from tolls and raids (`Economy::depart` adds it to `departures`, and the next `step_moves` clears that before `Sim::raids` reads it). Seen in the code, not yet confirmed: start with a failing test.
+  - **Check first (done):** a commanded trader's departure from a docked system was exempt from tolls and raids (`step_moves` cleared `departures` before `Sim::raids` read it). Confirmed with a failing test and fixed.
+  - **Physical pirates (part 1): built** (DESIGN.md §7b "As built (Stage 9 part 1)", Draft 71). Owner's choice (2026-12-05): the sim comes first; player decisions and interactions are chosen once it is done, so the player's escape follows the crews' rule until then.
+  - **What the player screens must show** (collected as the stage is built; designed later with `/ui-screen`):
+    - The escape choice when attacked, asked first or not: run, dump cargo and run, or surrender, with the odds and what each risks (the game pauses). Today the player's crew answers by the AI rule.
+    - The toll card: that refusing means the escape choice, the chance of losing the ship, and the 3 days' passage paying buys.
+    - What happened in a stop: escaped, dumped and escaped, surrendered, caught (cargo lost), or ship destroyed.
+    - Ship destroyed: where the captain woke, what was lost (ship, cargo) and what was kept (credits, charts, memory).
+    - Pirate news heard at hubs: which systems, how old the reports are, and when the ship stops steering clear of them.
+    - Where pirates were met, by lane (packs sit on lanes, not whole systems).
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
 
 ### Stages 10-12: Remaining factions (one stage per group)

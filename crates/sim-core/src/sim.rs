@@ -304,10 +304,17 @@ impl Sim {
     /// (worlds, factions watching their hubs, compaction) at midnight.
     fn strategic_step(&mut self) {
         let hour = self.clock.0 / TICKS_PER_HOUR;
+        let patrolled = self.patrolled();
+        let mut events = Vec::new();
+        let catch = (hour, patrolled.as_slice());
+        self.pirates
+            .intercept(&mut self.economy, catch, &mut events);
+        self.log_all(events);
         self.economy.step_hour(hour);
         self.military.move_hour(&self.economy, hour);
         self.battles();
-        self.raids();
+        self.raids(&patrolled);
+        self.restart_crews(hour);
         self.deliver_news();
         self.drain_economy_events();
         if self.clock.is_day_boundary() {
@@ -327,15 +334,17 @@ impl Sim {
         }
     }
 
-    /// Ships that docked this hour hand their sightings to any hub there.
+    /// Ships that docked this hour hand their sightings and the pirates
+    /// they met to any hub there, and hear of the pirates reported there.
     fn deliver_news(&mut self) {
         let today = self.economy.day;
-        for &(i, system) in &self.economy.arrivals {
+        let arrivals = std::mem::take(&mut self.economy.arrivals);
+        for &(i, system) in &arrivals {
             let t = &self.economy.traders[i];
             let raids = t.raid_reports(self.economy.raid_memory_days);
             factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
+            self.hear_raids(i, system);
         }
-        self.economy.arrivals.clear();
     }
 
     fn watch_hubs(&mut self) {
@@ -495,12 +504,14 @@ impl Sim {
             .collect()
     }
 
-    /// The hour's pirate raids (on the hour's departures, then cleared).
-    fn raids(&mut self) {
+    /// The hour's pirate stops on lanes ships set out along (the list is
+    /// cleared); `patrolled`: systems with a faction fleet in them.
+    fn raids(&mut self, patrolled: &[bool]) {
         let mut events = Vec::new();
         let hour = self.clock.0 / TICKS_PER_HOUR;
-        self.pirates.raid_hour(&mut self.economy, hour, &mut events);
-        self.economy.departures.clear();
+        let catch = (hour, patrolled);
+        self.pirates
+            .raid_hour(&mut self.economy, catch, &mut events);
         self.log_all(events);
     }
 
@@ -815,6 +826,8 @@ pub fn is_headline(kind: &EventKind) -> bool {
             }
     )
 }
+
+mod crews;
 
 #[cfg(test)]
 mod tests;

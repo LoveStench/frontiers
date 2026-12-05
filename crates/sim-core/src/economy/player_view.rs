@@ -118,6 +118,7 @@ fn planets(place: &Place) -> (Option<u16>, Option<u16>) {
     match place {
         Place::Docked { world, .. } => (Some(*world), None),
         Place::Travelling { land, .. } => (None, Some(*land).filter(|w| *w != NO_WORLD)),
+        Place::Lost { .. } => (None, None),
     }
 }
 
@@ -127,6 +128,7 @@ type PlaceParts = (Option<u16>, u16, u16, u64, u64, Vec<u16>);
 fn place_parts(place: &Place) -> PlaceParts {
     match place {
         Place::Docked { system, .. } => (Some(*system), *system, *system, 0, 0, Vec::new()),
+        Place::Lost { system, .. } => (None, *system, *system, 0, 0, Vec::new()),
         Place::Travelling {
             from,
             to,

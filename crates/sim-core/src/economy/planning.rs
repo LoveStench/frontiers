@@ -127,7 +127,7 @@ fn due(t: &Trader, hour: u64) -> bool {
 fn docked_world(t: &Trader) -> u16 {
     match t.place {
         Place::Docked { world, .. } => world,
-        Place::Travelling { .. } => super::orders::NO_WORLD,
+        Place::Travelling { .. } | Place::Lost { .. } => super::orders::NO_WORLD,
     }
 }
 

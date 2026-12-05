@@ -6,6 +6,7 @@
 
 pub use sim_beliefs::{chart, market};
 mod hire;
+mod losses;
 pub mod orders;
 mod planning;
 mod player;
@@ -91,10 +92,10 @@ pub struct Economy {
     #[serde(skip)]
     pub(crate) arrivals: Vec<(usize, u16)>,
     /// Traders that set out along a lane since the sim's raids last read
-    /// the list (they clear it), with the system they left (pirates there
-    /// may raid them). Includes departures ordered between hours.
+    /// the list (they clear it), as (trader, from, to): pirates on that
+    /// lane may stop them. Includes departures ordered between hours.
     #[serde(skip)]
-    pub(crate) departures: Vec<(usize, u16)>,
+    pub(crate) departures: Vec<(usize, u16, u16)>,
     /// War goods hired freighters delivered, for the supply day to pay.
     #[serde(default)]
     pub(crate) deliveries: Vec<Delivery>,
@@ -235,7 +236,7 @@ impl Economy {
         let next = rest.remove(0);
         let rest = std::mem::take(rest);
         let hours = self.lane_hours(at, next);
-        self.departures.push((i, at));
+        self.departures.push((i, at, next));
         let t = &mut self.traders[i];
         t.chart.add(at);
         t.place = Place::Travelling {

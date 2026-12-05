@@ -58,11 +58,7 @@ pub struct PirateTuning {
     pub class: String,
     pub raid_reach_hours: u32,
     pub stay_days: u32,
-    /// Chance (%) a loaded ship leaving is stopped.
-    pub raid_chance_pct: u32,
     pub toll_pct: u32,
-    /// Chance (%) of a raid after a refusal or an attack without a demand.
-    pub refuse_raid_pct: u32,
     pub grudge_refusals: u32,
     pub grudge_fade_days: u32,
     pub ships_max: u32,
@@ -75,6 +71,56 @@ pub struct PirateTuning {
     pub caught_pct: u32,
     pub names: Vec<String>,
     pub tempers: Vec<TemperDef>,
+    pub packs: PackTuning,
+    pub escape: EscapeTuning,
+}
+
+/// Packs on lanes (DESIGN.md §7b physical pirates, Draft 70).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackTuning {
+    /// Most ships in one pack.
+    pub pack_ships: u32,
+    /// Hours a pack is busy after stopping a ship.
+    pub busy_hours: u32,
+    /// Chance (%) per pack ship of stopping a full ship, up to `catch_max_pct`.
+    pub catch_per_ship_pct: u32,
+    pub catch_max_pct: u32,
+    /// Share (%) of that chance left for a nearly empty hold.
+    pub light_hold_pct: u32,
+    /// Share (%) of that chance left with a faction fleet in the system.
+    pub patrol_pct: u32,
+    /// Days a paid toll keeps a ship safe from that clan.
+    pub pass_days: u32,
+    /// Chance (%) a clan tries somewhere new rather than its best ground.
+    pub explore_pct: u32,
+    /// Stays a clan remembers.
+    pub ledger_max: u32,
+}
+
+/// Escaping an attack (DESIGN.md §7b physical pirates, Draft 70).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EscapeTuning {
+    /// Odds (%) of a lone pirate with an empty hold, less `per_ship_pct`
+    /// for each further pirate and `full_hold_pct` for a full hold, plus
+    /// `dump_bonus_pct` for a hold dumped whole; held to `min_pct`-`max_pct`.
+    pub base_pct: u32,
+    pub per_ship_pct: u32,
+    pub full_hold_pct: u32,
+    pub dump_bonus_pct: u32,
+    pub min_pct: u32,
+    pub max_pct: u32,
+    /// Share (%) of each lot dumped when dumping and running.
+    pub dump_share_pct: u32,
+    /// Share (%) of each lot a failed escape loses.
+    pub fail_take_pct: u32,
+    /// Chance (%) a failed escape destroys the ship.
+    pub destroy_pct: u32,
+    /// What a crew counts its ship and lives as worth, in credits.
+    pub ship_worth: u64,
+    /// Days until a lost crew is replaced at a hub.
+    pub replace_days: u32,
 }
 
 /// A clan temperament.
@@ -138,21 +184,10 @@ fn check_pirates(file: &str, f: &FleetsContent, errors: &mut Errors) {
             format!("[pirates] class `{}` is not a class", p.class),
         );
     }
-    let asks = p.tempers.iter().map(|t| t.demand_pct);
-    if [
-        p.raid_chance_pct,
-        p.raid_take_pct,
-        p.fence_pct,
-        p.toll_pct,
-        p.refuse_raid_pct,
-        p.caught_pct,
-    ]
-    .into_iter()
-    .chain(asks)
-    .any(|v| v > 100)
-    {
+    if pirate_pcts(p).any(|v| v > 100) {
         errors.push(file, "[pirates] percentages run 0-100");
     }
+    let (k, e) = (&p.packs, &p.escape);
     if p.tempers.is_empty() || p.names.is_empty() {
         errors.push(file, "[pirates] needs at least one temper and one name");
     }
@@ -162,6 +197,42 @@ fn check_pirates(file: &str, f: &FleetsContent, errors: &mut Errors) {
             "[pirates] ships_max and grudge_fade_days must be above 0",
         );
     }
+    if k.pack_ships == 0 || k.busy_hours == 0 || k.ledger_max == 0 {
+        errors.push(
+            file,
+            "[pirates.packs] pack_ships, busy_hours and ledger_max must be above 0",
+        );
+    }
+    if e.min_pct > e.max_pct {
+        errors.push(file, "[pirates.escape] min_pct must not exceed max_pct");
+    }
+}
+
+/// Every pirate percentage, tempers' included.
+fn pirate_pcts(p: &PirateTuning) -> impl Iterator<Item = u32> + '_ {
+    let (k, e) = (&p.packs, &p.escape);
+    [
+        p.raid_take_pct,
+        p.fence_pct,
+        p.toll_pct,
+        p.caught_pct,
+        k.catch_per_ship_pct,
+        k.catch_max_pct,
+        k.light_hold_pct,
+        k.patrol_pct,
+        k.explore_pct,
+        e.base_pct,
+        e.per_ship_pct,
+        e.full_hold_pct,
+        e.dump_bonus_pct,
+        e.min_pct,
+        e.max_pct,
+        e.dump_share_pct,
+        e.fail_take_pct,
+        e.destroy_pct,
+    ]
+    .into_iter()
+    .chain(p.tempers.iter().map(|t| t.demand_pct))
 }
 
 /// Every class's scenario and goods exist.
@@ -261,6 +332,24 @@ mod tests {
                 .iter()
                 .any(|m| m.contains("grudge_fade_days"))
         );
+    }
+
+    #[test]
+    fn pirates_zero_pack_ships_is_error() {
+        let text = FLEETS.replace("pack_ships = 3", "pack_ships = 0");
+        assert!(messages(&text).iter().any(|m| m.contains("pack_ships")));
+    }
+
+    #[test]
+    fn pirates_escape_over_100_is_error() {
+        let text = FLEETS.replace("destroy_pct = 10", "destroy_pct = 101");
+        assert!(messages(&text).iter().any(|m| m.contains("percentages")));
+    }
+
+    #[test]
+    fn pirates_escape_min_above_max_is_error() {
+        let text = FLEETS.replace("min_pct = 5", "min_pct = 99");
+        assert!(messages(&text).iter().any(|m| m.contains("min_pct")));
     }
 
     #[test]

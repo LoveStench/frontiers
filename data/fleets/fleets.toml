@@ -57,38 +57,34 @@ supply_reach_hours = 72
 cells = 3
 start_ships = 2
 class = "corvette"
-# Systems within this many hours of its haven a cell may raid; it lies in
-# wait in one of them (picked at random) for `stay_days`, then moves on.
+# Systems within this many hours of its haven a cell may work; it works one
+# of them (back to the one that paid best, or new ground) for `stay_days`,
+# staying on while its takings pay its upkeep twice over.
 raid_reach_hours = 60
 stay_days = 7
-# A loaded trade ship leaving a system where pirates lie in wait (setting
-# out or passing through) is stopped with this chance (%). By its clan's
-# temperament it is asked for a toll or attacked.
-raid_chance_pct = 10
-# A toll is this % of the cargo's value at base prices (taken in cargo from
-# a ship that cannot pay). A ship that refuses, or is attacked without a
-# demand, is raided with this chance (%): on average a refusal costs
-# refuse_raid_pct x raid_take_pct, so paying is clearly cheaper.
+# A toll is this % of each lot carried (DESIGN.md §7b, Draft 70: paid in
+# cargo). Paying buys `packs.pass_days` without trouble from that clan.
 toll_pct = 10
-refuse_raid_pct = 60
 # A clan attacks a trader on sight once it has refused this many tolls; one
 # refusal is forgotten every `grudge_fade_days`.
 grudge_refusals = 3
 grudge_fade_days = 180
-# A raid takes this % of each lot; the clan fences the loot at its haven (it
-# goes on that market) for this % of its value there.
+# Surrendering gives up this % of each lot; the clan fences all loot at its
+# haven (it goes on that market) for this % of its value there.
 raid_take_pct = 50
 fence_pct = 50
 # A pirate ship costs this many credits a day (food, fuel and crew bought
 # quietly); a cell that cannot pay loses a ship every `fleets.starve_days`.
 # A clan starts with one ship's price (its class's build goods at base
-# prices); with more than twice that to spare it buys another ship, up to
+# prices); with more than twice that to spare, and takings this stay that
+# would pay the bigger clan's upkeep twice over, it buys another ship, up to
 # `ships_max` (a major's navy). A clan with no ships is gone.
 ships_max = 24
-upkeep_per_ship = 150
+upkeep_per_ship = 65
 # While fewer than `cells` remain, a new cell forms this many days apart.
 respawn_days = 1095
-# A trade ship avoids a system for this many days after being raided there.
+# A trade ship avoids a system for this many days after being attacked there
+# or hearing of an attack there at a faction hub (paid tolls are no news).
 avoid_days = 90
 # A clan outmatched by a fleet that finds it slips away to its haven; with
 # this chance (%) it is caught first, and fights one round of duels. One at
@@ -116,3 +112,46 @@ avoids_fights = false
 id = "smugglers"
 demand_pct = 100
 avoids_fights = true
+
+# Packs (DESIGN.md §7b physical pirates, Draft 70; numbers PROPOSED). A
+# clan works one system at a time and splits into packs of up to
+# `pack_ships`, each on its own lane out of that system; a pack stops only
+# ships leaving along its lane or arriving down it, one at a time.
+[pirates.packs]
+pack_ships = 3
+busy_hours = 12
+# Chance a pack stops a ship: catch_per_ship_pct a pack ship (at most
+# catch_max_pct) for a full hold, down to light_hold_pct of that for a
+# nearly empty one; patrol_pct of it with a faction fleet in the system.
+# An empty hold is never stopped.
+catch_per_ship_pct = 5
+catch_max_pct = 25
+light_hold_pct = 50
+patrol_pct = 30
+pass_days = 3
+# A clan moving on tries new ground this often (%), else goes back to the
+# ground that paid best of the last `ledger_max` stays.
+explore_pct = 25
+ledger_max = 12
+
+# Escaping an attack (Draft 70; numbers PROPOSED). A ship attacked, asked
+# first or not, runs, dumps cargo and runs, or surrenders (raid_take_pct of
+# each lot). Escape odds: base_pct, less per_ship_pct a pirate after the
+# first and full_hold_pct for a full hold, plus dump_bonus_pct for a hold
+# dumped whole (the pirates scoop up what is dumped). About 40% for two
+# pirates and a full hold. A failed escape loses fail_take_pct of each lot
+# and destroys the ship destroy_pct of the time. Crews choose by expected
+# loss, counting their ship and lives as ship_worth credits; a lost crew is
+# replaced at a hub after replace_days.
+[pirates.escape]
+base_pct = 70
+per_ship_pct = 5
+full_hold_pct = 25
+dump_bonus_pct = 40
+min_pct = 5
+max_pct = 95
+dump_share_pct = 50
+fail_take_pct = 75
+destroy_pct = 10
+ship_worth = 20000
+replace_days = 90

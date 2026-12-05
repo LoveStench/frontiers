@@ -82,7 +82,7 @@ fn economy_traders_stay_on_known_systems() {
     let n = u16::try_from(g.systems.len()).unwrap_or(0);
     for t in &e.traders {
         match &t.place {
-            Place::Docked { system, .. } => assert!(*system < n),
+            Place::Docked { system, .. } | Place::Lost { system, .. } => assert!(*system < n),
             Place::Travelling { from, to, rest, .. } => {
                 assert!(*from < n && *to < n && rest.iter().all(|s| *s < n));
             }

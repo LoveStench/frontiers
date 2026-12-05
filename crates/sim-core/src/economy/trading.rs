@@ -267,7 +267,7 @@ impl Economy {
         }
         let at = match self.traders[i].place {
             Place::Docked { world, .. } => world,
-            Place::Travelling { .. } => return false,
+            Place::Travelling { .. } | Place::Lost { .. } => return false,
         };
         let known = self.world_system.get(usize::from(land)) == Some(&system);
         if known && land != at {
@@ -316,7 +316,7 @@ impl Economy {
         let Some((&to, rest)) = path.split_first() else {
             return;
         };
-        self.departures.push((i, from));
+        self.departures.push((i, from, to));
         self.traders[i].place = Place::Travelling {
             from,
             to,

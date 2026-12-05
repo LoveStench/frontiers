@@ -44,6 +44,9 @@ pub enum Place {
         rest: Vec<u16>,
         land: u16,
     },
+    /// Its ship was destroyed at `system` (DESIGN.md §7b physical pirates);
+    /// a crew starts over in this slot at a hub from hour `until`.
+    Lost { system: u16, until: u64 },
 }
 
 /// What decides a trader's moves (DESIGN.md §16 item 4: the player is a
@@ -191,6 +194,15 @@ impl Trader {
             .collect()
     }
 
+    /// Hears at a hub of pirates at `system`: steers clear of it until day
+    /// `until`, unless it already does for as long.
+    pub fn hear_of_raid(&mut self, system: u16, today: u32, until: u32) {
+        let known = self.avoid.iter().any(|&(s, u)| s == system && u >= until);
+        if until > today && !known {
+            self.avoid_until(system, today, until);
+        }
+    }
+
     /// Steers clear of `system` until day `until` (forgetting expired
     /// ones; at most `AVOID_MAX` kept, the oldest dropped).
     pub fn avoid_until(&mut self, system: u16, today: u32, until: u32) {
@@ -218,6 +230,24 @@ impl Trader {
         h.write_u64(u64::from(self.pilot == Pilot::Commands));
         h.write_u64(u64::from(self.chart.count()));
         h.write_u64(u64::from(self.bulk));
+        self.hash_place(h);
+        self.hash_hold(h);
+        h.write_u64(self.credits);
+        for &(s, until) in &self.avoid {
+            h.write_u64(u64::from(s) << 32 | u64::from(until));
+        }
+        if let Some(r) = &self.last_raid {
+            h.write_u64(r.hour);
+            h.write_u64(u64::from(r.system) << 48 | r.paid);
+        }
+        if let Some(hire) = &self.hire {
+            hire.hash_into(h);
+        }
+        h.write_u64(self.memory.len() as u64);
+        self.rng.hash_into(h);
+    }
+
+    fn hash_place(&self, h: &mut StateHasher) {
         match &self.place {
             Place::Docked {
                 system,
@@ -239,21 +269,11 @@ impl Trader {
                 h.write_u64(*arrive);
                 h.write_u64(rest.len() as u64);
             }
+            Place::Lost { system, until } => {
+                h.write_u64(u64::MAX - u64::from(*system));
+                h.write_u64(*until);
+            }
         }
-        self.hash_hold(h);
-        h.write_u64(self.credits);
-        for &(s, until) in &self.avoid {
-            h.write_u64(u64::from(s) << 32 | u64::from(until));
-        }
-        if let Some(r) = &self.last_raid {
-            h.write_u64(r.hour);
-            h.write_u64(u64::from(r.system) << 48 | r.paid);
-        }
-        if let Some(hire) = &self.hire {
-            hire.hash_into(h);
-        }
-        h.write_u64(self.memory.len() as u64);
-        self.rng.hash_into(h);
     }
 
     fn hash_hold(&self, h: &mut StateHasher) {

@@ -169,7 +169,9 @@ pub struct TollView {
     pub refusals: u32,
     /// Refusals at which the clan attacks on sight.
     pub refusals_max: u32,
-    /// Chance (%) of a raid on refusing, and the share of cargo it takes.
+    /// On refusing, the chance (%) of losing cargo and the share of each lot
+    /// lost then, as the player's crew would answer the attack (the player
+    /// does not choose how yet: run, dump and run, or surrender).
     pub raid_pct: u32,
     pub take_pct: u32,
     /// The trader cannot afford it: it would be taken in cargo.
@@ -195,8 +197,8 @@ impl TollView {
             value: d.value,
             refusals: d.refusals,
             refusals_max: p.tuning.grudge_refusals,
-            raid_pct: p.tuning.refuse_raid_pct,
-            take_pct: p.tuning.raid_take_pct,
+            raid_pct: d.refuse_pct,
+            take_pct: d.refuse_take_pct,
             in_cargo: credits < d.toll,
         })
     }
