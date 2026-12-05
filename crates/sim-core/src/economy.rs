@@ -24,6 +24,7 @@ use sim_data::economy::{MarketTuning, ProductionTuning, TraderTuning};
 use crate::event::EventKind;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
+use crate::reputation::Reputation;
 use crate::rng::{RngStream, StreamKey};
 use chart::Chart;
 pub use hire::{Delivery, Hire};
@@ -104,6 +105,10 @@ pub struct Economy {
     /// sweep leaves it off because it already runs a sim per core.
     #[serde(skip)]
     pub parallel: bool,
+    /// What factions and worlds think of every crew (DESIGN.md §5c).
+    pub reputation: Reputation,
+    /// The id the next new crew gets.
+    pub(crate) next_crew: u32,
 }
 
 impl Economy {
@@ -141,15 +146,21 @@ impl Economy {
             departures: Vec::new(),
             deliveries: Vec::new(),
             parallel: false,
+            reputation: Reputation::of_content(content, galaxy.worlds.len(), seed),
+            next_crew: 0,
         };
-        let bases = economy.bases.clone();
-        for w in &mut economy.worlds {
-            w.reprice_all(&bases, &economy.market);
-        }
+        economy.reprice_all();
         economy.place_traders(galaxy.systems.len(), seed, &mut rng);
         economy.add_player(galaxy, seed);
         economy.stats.people = economy.worlds.iter().map(|w| w.people).sum();
         economy
+    }
+
+    /// Every world's prices from its stock.
+    fn reprice_all(&mut self) {
+        for w in &mut self.worlds {
+            w.reprice_all(&self.bases, &self.market);
+        }
     }
 
     fn place_traders(&mut self, systems: usize, seed: u64, rng: &mut RngStream) {
@@ -175,6 +186,10 @@ impl Economy {
                 hire: None,
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
+                crew: self.new_crew(),
+                alignment: [0, 0],
+                refused: Vec::new(),
+                told: Vec::new(),
             };
             let here = &self.system_worlds[usize::from(system)];
             t.observe(
@@ -185,6 +200,30 @@ impl Economy {
             );
             self.traders.push(t);
         }
+    }
+
+    /// A new crew's id.
+    pub(crate) fn new_crew(&mut self) -> u32 {
+        let id = self.next_crew;
+        self.next_crew += 1;
+        id
+    }
+
+    /// Trader `i` did a deed tagged `tag` in space today: its alignment
+    /// moves, and it tells of it at the next world it docks at.
+    pub fn tell(&mut self, i: usize, tag: u8) {
+        let day = self.day;
+        let t = &mut self.traders[i];
+        self.reputation.align(&mut t.alignment, tag);
+        t.told.push((tag, day));
+    }
+
+    /// The worlds of `system`.
+    #[must_use]
+    pub fn worlds_of(&self, system: u16) -> &[u16] {
+        self.system_worlds
+            .get(usize::from(system))
+            .map_or(&[][..], Vec::as_slice)
     }
 
     /// The markets at a system, as a docked trader sees them.
@@ -396,6 +435,8 @@ impl Economy {
             h.write_u64(v);
         }
         h.write_u64(u64::from(s.shortage_worlds));
+        h.write_u64(u64::from(self.next_crew));
+        self.reputation.hash_into(h);
     }
 }
 

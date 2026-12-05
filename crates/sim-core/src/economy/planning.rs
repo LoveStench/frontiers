@@ -159,7 +159,9 @@ impl PlanInputs<'_> {
 
     fn plan(&self, t: &mut Trader, (system, at): (u16, u16)) -> Plan {
         let here = &self.system_worlds[usize::from(system)];
-        let local = local_markets(self.worlds, self.short, here);
+        let mut local = local_markets(self.worlds, self.short, here);
+        // Planets that turned it away are no market to it (§5c).
+        local.retain(|m| !t.refused_at(m.world, self.day));
         let outlook = Outlook {
             here: system,
             at,

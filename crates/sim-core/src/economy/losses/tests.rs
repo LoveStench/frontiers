@@ -164,3 +164,47 @@ fn hear_of_raid_already_over_is_ignored() {
     t.hear_of_raid(3, 10, 10);
     assert!(t.avoid.is_empty());
 }
+
+#[test]
+fn restart_planner_gets_a_crew_with_no_standing() {
+    let mut e = setup();
+    let old = e.traders[0].crew;
+    e.traders[0].alignment = [300, -200];
+    e.traders[0].refused.push((1, 500));
+    e.lose(0, 0, 0);
+    e.restart(0, 0, 0);
+    let t = &e.traders[0];
+    assert_ne!(t.crew, old);
+    assert!(e.traders.iter().filter(|o| o.crew == t.crew).count() == 1);
+    assert_eq!(t.alignment, [0, 0]);
+    assert!(t.refused.is_empty());
+}
+
+#[test]
+fn restart_commanded_keeps_its_crew() {
+    let mut e = setup();
+    let p = e.player.unwrap_or_else(|| panic!("no player"));
+    let crew = e.traders[p].crew;
+    e.traders[p].alignment = [300, -200];
+    e.lose(p, 0, 0);
+    e.restart(p, 0, 0);
+    assert_eq!(e.traders[p].crew, crew);
+    assert_eq!(e.traders[p].alignment, [300, -200]);
+}
+
+#[test]
+fn lose_planner_takes_its_untold_deeds_with_it() {
+    let mut e = setup();
+    e.traders[0].told.push((1, 0));
+    e.lose(0, 0, 10);
+    assert!(e.traders[0].told.is_empty());
+}
+
+#[test]
+fn lose_commanded_captain_still_has_deeds_to_tell() {
+    let mut e = setup();
+    let p = e.player.unwrap_or_else(|| panic!("no player"));
+    e.traders[p].told.push((1, 0));
+    e.lose(p, 0, 10);
+    assert_eq!(e.traders[p].told, vec![(1, 0)]);
+}

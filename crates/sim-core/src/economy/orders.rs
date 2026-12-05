@@ -56,6 +56,8 @@ pub enum OrderError {
     },
     AlreadyThere,
     NoRoute,
+    /// The planet turns your crew away (Anathema with it or its holder).
+    Refused,
 }
 
 impl std::fmt::Display for OrderError {
@@ -85,6 +87,7 @@ impl std::fmt::Display for OrderError {
             Self::NotHeld { held } => write!(f, "You only have {held} in the hold."),
             Self::AlreadyThere => f.write_str("You're already there."),
             Self::NoRoute => f.write_str("No route there on your charts."),
+            Self::Refused => f.write_str("They won't deal with your crew here."),
         }
     }
 }
@@ -130,6 +133,9 @@ impl Economy {
         if qty == 0 {
             return Err(OrderError::ZeroQuantity);
         }
+        if self.refuses(i, world) {
+            return Err(OrderError::Refused);
+        }
         Ok(g)
     }
 
@@ -156,7 +162,7 @@ impl Economy {
         if qty > room {
             return Err(OrderError::HoldFull { room });
         }
-        let cost = self.buy_cost(world, good, qty);
+        let cost = self.buy_cost(i, world, good, qty);
         let credits = self.traders[i].credits;
         if cost > credits {
             return Err(OrderError::CannotAfford { cost, credits });

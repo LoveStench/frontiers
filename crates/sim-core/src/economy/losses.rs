@@ -43,12 +43,17 @@ impl Economy {
     }
 
     /// Trader `i`'s ship is destroyed at `system`: cargo and hire are gone
-    /// and its slot waits for a crew from hour `until`.
+    /// and its slot waits for a crew from hour `until`. A planner's crew
+    /// dies with it, and what it had to tell with them (§5c: no witness, no
+    /// news); a commanded trader's captain lives to tell it.
     pub fn lose(&mut self, i: usize, system: u16, until: u64) {
         let t = &mut self.traders[i];
         t.hold.clear();
         t.hire = None;
         t.place = Place::Lost { system, until };
+        if t.pilot == Pilot::Planner {
+            t.told.clear();
+        }
     }
 
     /// Lost traders whose replacement is due by `hour`, as (trader, the
@@ -68,8 +73,8 @@ impl Economy {
 
     /// A crew starts over in lost trader `i`'s slot, docked at the port of
     /// `system`. A planner's is a new crew with fresh credits that knows
-    /// only that port's markets; a commanded trader keeps its captain's
-    /// credits, charts and memory.
+    /// only that port's markets and has no standing anywhere; a commanded
+    /// trader keeps its captain's credits, charts, memory and standing.
     pub fn restart(&mut self, i: usize, system: u16, hour: u64) {
         let world = self.port(system);
         let day = self.day;
@@ -78,7 +83,12 @@ impl Economy {
         sim_beliefs::observe::remember(&mut fresh, system, day, &local, self.trading.memory);
         let start = u64::from(self.trading.start_credits);
         let dock = u64::from(self.trading.dock_hours);
+        let crew = match self.traders[i].pilot {
+            Pilot::Planner => self.new_crew(),
+            Pilot::Commands => self.traders[i].crew,
+        };
         let t = &mut self.traders[i];
+        t.crew = crew;
         t.hold.clear();
         t.hire = None;
         t.chart.add(system);
@@ -88,6 +98,8 @@ impl Economy {
                 t.memory = fresh;
                 t.avoid.clear();
                 t.last_raid = None;
+                t.alignment = [0, 0];
+                t.refused.clear();
                 hour + dock
             }
             Pilot::Commands => u64::MAX,

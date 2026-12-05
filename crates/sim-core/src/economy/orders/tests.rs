@@ -105,7 +105,7 @@ fn buy_spare_stock_moves_goods_and_credits() {
     let (_, mut e) = setup();
     let (w, g, _) = spare_here(&e);
     let stock = e.worlds[usize::from(w)].stock[usize::from(g)];
-    let cost = e.buy_cost(w, g, 10);
+    let cost = e.buy_cost(player(&e), w, g, 10);
     let credits = e.traders[player(&e)].credits;
     assert_eq!(buy(&mut e, (w, g, 10)), Ok(()));
     let t = &e.traders[player(&e)];
@@ -160,7 +160,7 @@ fn buy_without_the_credits_is_refused() {
     let (w, g, _) = spare_here(&e);
     let p = player(&e);
     e.traders[p].credits = 0;
-    let cost = e.buy_cost(w, g, 10);
+    let cost = e.buy_cost(p, w, g, 10);
     assert_eq!(
         buy(&mut e, (w, g, 10)),
         Err(OrderError::CannotAfford { cost, credits: 0 })

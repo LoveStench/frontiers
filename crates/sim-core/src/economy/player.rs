@@ -22,6 +22,7 @@ impl Economy {
             }
         }
         let id = self.traders.len();
+        let crew = self.new_crew();
         let world = self.port(system);
         self.traders.push(Trader {
             pilot: Pilot::Commands,
@@ -40,6 +41,10 @@ impl Economy {
             hire: None,
             chart,
             rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
+            crew,
+            alignment: [0, 0],
+            refused: Vec::new(),
+            told: Vec::new(),
         });
         self.player = Some(id);
     }

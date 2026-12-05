@@ -29,6 +29,7 @@ use crate::hegemony::{self, HegemonyWatch};
 use crate::history::History;
 use crate::lever::{self, Lever, LeverError};
 use crate::pirates::{self, Pirates};
+use crate::reputation::Reputation;
 use crate::ship::{Ship, ShipCommand, ShipCommandError};
 use crate::time::{DAYS_PER_YEAR, HOURS_PER_DAY, TICKS_PER_HOUR, Tick};
 use crate::war::{self, Wars};
@@ -74,11 +75,11 @@ impl Sim {
         let mut economy = Economy::new(&galaxy, content, config.seed);
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
+        economy.reputation = start_reputation(content, &factions, &control, config.seed);
         let cores = factions::cores(&galaxy, &factions);
-        let factions_len = factions.len();
         let pirates = Pirates::new(content, config.seed, economy.bases());
         let hegemony =
-            HegemonyWatch::at_start((&galaxy, &economy), &control, factions_len, content);
+            HegemonyWatch::at_start((&galaxy, &economy), &control, factions.len(), content);
         let mut log = EventLog::default();
         log.push(
             Tick::ZERO,
@@ -184,6 +185,12 @@ impl Sim {
     }
 
     fn log_all(&mut self, events: Vec<EventKind>) {
+        for e in &events {
+            // A new leader may lift the old one's blacklists (§5c).
+            if let EventKind::LeaderSucceeded { faction, .. } = e {
+                self.economy.reputation.lift(*faction);
+            }
+        }
         let scene = factions::Scene {
             wars: &self.wars,
             tuning: &self.faction_tuning,
@@ -326,6 +333,7 @@ impl Sim {
             self.watch_hubs();
             self.faction_day();
             self.fate_day();
+            self.reputation_day();
             self.supply_day(hour);
             self.hegemony_day();
             self.military_day();
@@ -343,16 +351,43 @@ impl Sim {
             let t = &self.economy.traders[i];
             let raids = t.raid_reports(self.economy.raid_memory_days);
             factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
+            self.hear_deeds(i, system);
             self.hear_raids(i, system);
+        }
+    }
+
+    /// Trader `i`, docked at `system`, brings any faction hub there news of
+    /// the deeds done at every world it carries a sighting of (§5c).
+    fn hear_deeds(&mut self, i: usize, system: u16) {
+        let e = &mut self.economy;
+        for (f, faction) in self.factions.iter().enumerate() {
+            if faction.hub != system {
+                continue;
+            }
+            for s in &e.traders[i].memory {
+                e.reputation.hear(f, s.world, s.day);
+            }
         }
     }
 
     fn watch_hubs(&mut self) {
         let today = self.economy.day;
-        for f in &mut self.factions {
+        for (k, f) in self.factions.iter_mut().enumerate() {
             let hub = f.hub;
             factions::watch(f, hub, &self.economy.local(hub), today);
+            let worlds = self.economy.worlds_of(hub).to_vec();
+            for w in worlds {
+                self.economy.reputation.hear(k, w, today);
+            }
         }
+    }
+
+    /// Worlds' holders as they stand today, and the day's drift (§5c).
+    fn reputation_day(&mut self) {
+        let today = self.economy.day;
+        let r = &mut self.economy.reputation;
+        r.set_owners(&self.control);
+        r.daily(today);
     }
 
     /// Levies, decisions, pacts, wars, leaders and worlds changing hands.
@@ -831,3 +866,17 @@ mod crews;
 
 #[cfg(test)]
 mod tests;
+
+/// Reputation for the placed factions (in their index order), each world
+/// known by its holder at the start.
+fn start_reputation(
+    content: &Content,
+    factions: &[factions::Faction],
+    control: &[u8],
+    seed: u64,
+) -> Reputation {
+    let ids: Vec<String> = factions.iter().map(|f| f.id.clone()).collect();
+    let mut r = Reputation::new(content, &ids, control.len(), seed);
+    r.set_owners(control);
+    r
+}

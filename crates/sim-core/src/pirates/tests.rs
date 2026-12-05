@@ -1045,3 +1045,35 @@ fn a_faction_that_beats_a_clan_learns_its_haven() {
     hunted(&mut s);
     assert_eq!(s.factions[0].beliefs.havens, vec![haven]);
 }
+
+#[test]
+fn toll_paid_is_a_tribute_deed_to_tell() {
+    let mut s = asking();
+    departing(&mut s);
+    s.e.traders[0].credits = 100_000;
+    s.raid_hour(5);
+    let tribute = s.e.reputation.known.pay_tribute;
+    let told: Vec<u8> = s.e.traders[0].told.iter().map(|t| t.0).collect();
+    assert_eq!(told, vec![tribute]);
+}
+
+#[test]
+fn toll_refused_and_escaped_is_a_defy_deed_to_tell() {
+    let mut s = asking();
+    runners(&mut s);
+    escapes(&mut s, 100);
+    s.p.tuning.toll_pct = 90;
+    departing(&mut s);
+    s.raid_hour(5);
+    let defy = s.e.reputation.known.defy;
+    let told: Vec<u8> = s.e.traders[0].told.iter().map(|t| t.0).collect();
+    assert_eq!(told, vec![defy]);
+}
+
+#[test]
+fn a_surrender_is_no_deed() {
+    let mut s = formed();
+    loaded(&mut s, 0);
+    s.settle(Choice::Surrender);
+    assert!(s.e.traders[0].told.is_empty());
+}

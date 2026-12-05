@@ -4,7 +4,9 @@
 //! the pack, the hold and what was dumped, and otherwise loses more and now
 //! and then the ship. Paying and surrendering are always safe. A crew
 //! attacked remembers where, and reports it at hubs (a toll paid is the
-//! cost of the run, not news to steer clear of).
+//! cost of the run, not news to steer clear of). Paying is a `pay_tribute`
+//! deed and refusing a `defy` one, told at the next world the crew docks at
+//! if it lives (DESIGN.md §5c).
 
 use sim_ai::pirate::stop::{Choice, escape_pct};
 
@@ -36,6 +38,7 @@ impl Pirates {
                 self.cells[c].passes.retain(|p| p.0 != trader);
                 self.cells[c].passes.push((trader, hour + days * 24));
                 events.push(EventKind::TollPaid { cell, trader, toll });
+                economy.tell(i, economy.reputation.known.pay_tribute);
             }
             Choice::Surrender => {
                 let take = self.tuning.raid_take_pct;
@@ -45,6 +48,7 @@ impl Pirates {
                 if asked {
                     self.remember_refusal(c, trader, economy.day);
                     events.push(EventKind::TollRefused { cell, trader });
+                    economy.tell(i, economy.reputation.known.defy);
                 }
                 let dump = choice == Choice::DumpAndRun;
                 self.run(c, (i, hour), (ships, dump), economy, events);

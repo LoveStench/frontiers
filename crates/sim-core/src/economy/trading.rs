@@ -52,8 +52,9 @@ impl Economy {
     }
 
     /// Arrives at the end of a route, at planet `land` (the port if it is
-    /// not one of this system's): charts the system; a planner-piloted
-    /// trader sells what it can and waits a dock period before planning.
+    /// not one of this system's): charts the system and tells of its deeds
+    /// in space; a planner-piloted trader sells what it can (unless the
+    /// planet turns it away) and waits a dock period before planning.
     pub(super) fn dock(&mut self, i: usize, system: u16, land: u16, hour: u64) {
         let world = if self.world_system.get(usize::from(land)) == Some(&system) {
             land
@@ -61,6 +62,8 @@ impl Economy {
             self.port(system)
         };
         self.traders[i].chart.add(system);
+        self.tell_deeds(i, world);
+        self.turn_away(i, world);
         // A hop between planets of one system brings no news to it.
         if !matches!(self.traders[i].place, Place::Travelling { from, to, .. } if from == to) {
             self.arrivals.push((i, system));
@@ -86,7 +89,7 @@ impl Economy {
     }
 
     pub(super) fn sell_all(&mut self, i: usize, world: u16, hour: u64) {
-        if self.blockaded(i, world) {
+        if self.blockaded(i, world) || self.refuses(i, world) {
             return;
         }
         let lots = self.traders[i].hold.clone();
@@ -111,14 +114,17 @@ impl Economy {
     pub(crate) fn sell(&mut self, i: usize, w: u16, good: u8, qty: u32, hour: u64) -> u64 {
         let g = usize::from(good);
         let paid = self.traders[i].paid_for(good);
+        let pct = self.standing_pct(i, w);
+        let aid = self.relieves(w, g);
         let world = &mut self.worlds[usize::from(w)];
         let before = world.price[g];
-        let earned = market::sell_value(
+        let posted = market::sell_value(
             world.demand(g, &self.bases),
             world.stock[g],
             u64::from(qty),
             &self.market,
         );
+        let earned = with_standing(posted, -pct);
         world.stock[g] += u64::from(qty);
         world.reprice(g, &self.bases, &self.market);
         let after = world.price[g];
@@ -127,6 +133,10 @@ impl Economy {
         self.stats.traded_today += u64::from(qty);
         self.note(i, w, (good, qty, true), (before, after), hour);
         self.settle_hire(i, (w, good), (qty, paid, earned));
+        self.record(i, w, self.reputation.known.trade);
+        if aid {
+            self.record(i, w, self.reputation.known.aid);
+        }
         earned
     }
 
@@ -140,14 +150,9 @@ impl Economy {
         hour: u64,
     ) -> u64 {
         let g = usize::from(good);
+        let cost = self.buy_cost(i, w, good, qty);
         let world = &mut self.worlds[usize::from(w)];
         let before = world.price[g];
-        let cost = market::buy_cost(
-            world.demand(g, &self.bases),
-            world.stock[g],
-            u64::from(qty),
-            &self.market,
-        );
         world.stock[g] -= u64::from(qty);
         world.reprice(g, &self.bases, &self.market);
         let after = world.price[g];
@@ -155,19 +160,65 @@ impl Economy {
         t.credits -= cost;
         t.load(good, qty, cost, sell_at);
         self.note(i, w, (good, qty, false), (before, after), hour);
+        self.record(i, w, self.reputation.known.trade);
         cost
     }
 
-    /// What buying `qty` of `good` at world `w` costs now.
-    pub(crate) fn buy_cost(&self, w: u16, good: u8, qty: u32) -> u64 {
+    /// What buying `qty` of `good` at world `w` costs trader `i` now (the
+    /// posted cost, moved by its standing there).
+    pub(crate) fn buy_cost(&self, i: usize, w: u16, good: u8, qty: u32) -> u64 {
         let g = usize::from(good);
         let world = &self.worlds[usize::from(w)];
-        market::buy_cost(
+        let posted = market::buy_cost(
             world.demand(g, &self.bases),
             world.stock[g],
             u64::from(qty),
             &self.market,
-        )
+        );
+        with_standing(posted, self.standing_pct(i, w))
+    }
+
+    /// The price change (%) world `w` gives trader `i`'s crew.
+    fn standing_pct(&self, i: usize, w: u16) -> i32 {
+        self.reputation.price_pct(self.traders[i].crew, w)
+    }
+
+    /// Whether world `w` turns trader `i`'s crew away.
+    pub(crate) fn refuses(&self, i: usize, w: u16) -> bool {
+        self.reputation.refuses(self.traders[i].crew, w)
+    }
+
+    /// Whether selling good `g` to world `w` relieves it: it needs the good
+    /// and is short of it (an `aid` deed, §5c).
+    fn relieves(&self, w: u16, g: usize) -> bool {
+        let k = usize::from(w);
+        let short = self.short.get(k).copied().unwrap_or(0);
+        g < 32 && (short & self.worlds[k].needed) >> g & 1 == 1
+    }
+
+    /// Trader `i`'s crew did a deed tagged `tag` at world `w` today.
+    fn record(&mut self, i: usize, w: u16, tag: u8) {
+        let day = self.day;
+        let t = &mut self.traders[i];
+        self.reputation.deed(t.crew, tag, w, day);
+        self.reputation.align(&mut t.alignment, tag);
+    }
+
+    /// Trader `i`, docking at world `w`, tells of what it did in space.
+    fn tell_deeds(&mut self, i: usize, w: u16) {
+        let day = self.day;
+        let t = &mut self.traders[i];
+        for (tag, _) in t.told.drain(..) {
+            self.reputation.tell(t.crew, tag, w, day);
+        }
+    }
+
+    /// If world `w` turns trader `i` away, the trader remembers it.
+    fn turn_away(&mut self, i: usize, w: u16) {
+        if self.refuses(i, w) {
+            let (today, keep) = (self.day, self.reputation.tuning.refused_days);
+            self.traders[i].turned_away(w, today, today.saturating_add(keep));
+        }
     }
 
     /// The planner's buy size at today's stock: `qty`, no more than the
@@ -185,7 +236,7 @@ impl Economy {
     pub(crate) fn affordable(&self, i: usize, w: u16, good: u8, qty: u32) -> u32 {
         let credits = self.traders[i].credits;
         let mut qty = qty;
-        while qty > 0 && self.buy_cost(w, good, qty) > credits {
+        while qty > 0 && self.buy_cost(i, w, good, qty) > credits {
             qty = qty * 9 / 10;
         }
         qty
@@ -215,7 +266,8 @@ impl Economy {
         });
     }
 
-    /// Acts on trader `i`'s plan: buys, then sets off (or waits).
+    /// Acts on trader `i`'s plan: buys (unless the planet turns it away),
+    /// then sets off (or waits).
     pub(super) fn carry_out(&mut self, i: usize, system: u16, plan: Plan, hour: u64) {
         let dest = match plan {
             Plan::Buy {
@@ -226,7 +278,7 @@ impl Economy {
                 system: to,
             } => {
                 let qty = self.buyable(i, world, good, qty);
-                if qty > 0 {
+                if qty > 0 && !self.refuses(i, world) {
                     self.buy(i, (world, good, qty), sell_at, hour);
                 }
                 Some((to, sell_at))
@@ -371,3 +423,12 @@ impl Economy {
         (units, paid)
     }
 }
+
+/// `credits` moved by `pct` % (positive: more).
+pub(crate) fn with_standing(credits: u64, pct: i32) -> u64 {
+    let factor = u64::try_from(100 + i64::from(pct)).unwrap_or(0);
+    credits.saturating_mul(factor) / 100
+}
+
+#[cfg(test)]
+mod tests;
