@@ -1077,3 +1077,42 @@ fn a_surrender_is_no_deed() {
     s.settle(Choice::Surrender);
     assert!(s.e.traders[0].told.is_empty());
 }
+
+/// A system no clan has its haven in.
+fn empty_system(s: &Setup) -> u16 {
+    let used: Vec<u16> =
+        s.p.cells
+            .iter()
+            .flat_map(|c| [c.haven_system, c.system])
+            .collect();
+    (0..u16::MAX).find(|x| !used.contains(x)).unwrap_or(0)
+}
+
+#[test]
+fn seen_empty_fleet_at_a_believed_empty_haven_forgets_it() {
+    let mut s = formed();
+    let empty = empty_system(&s);
+    s.factions[0].beliefs.learn_haven(empty);
+    fleet_at(&mut s, empty);
+    hunted(&mut s);
+    assert!(s.factions[0].beliefs.havens.is_empty());
+}
+
+#[test]
+fn seen_empty_believed_haven_without_a_fleet_there_is_kept() {
+    let mut s = formed();
+    let empty = empty_system(&s);
+    s.factions[0].beliefs.learn_haven(empty);
+    hunted(&mut s);
+    assert_eq!(s.factions[0].beliefs.havens, vec![empty]);
+}
+
+#[test]
+fn seen_empty_a_haven_still_in_use_is_kept() {
+    let mut s = formed();
+    let haven = s.p.cells[0].haven_system;
+    s.factions[0].beliefs.learn_haven(haven);
+    fleet_at(&mut s, haven);
+    s.p.seen_empty(&mut s.factions, &s.m);
+    assert_eq!(s.factions[0].beliefs.havens, vec![haven]);
+}
