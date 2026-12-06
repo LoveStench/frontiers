@@ -220,6 +220,15 @@ fn contracts_line(runs: &[SeedRun]) -> String {
         show(|f| f.contracts.failed),
         show(|f| f.contracts.caught),
         show(|f| f.contracts.rescued),
+    ) + &format!(
+        "
+crews    (min/median/max) records {}, opinions per crew x10 {}, liked per mille {}, hostile per mille {}, deeds witnessed {}, pairs gossiped {}",
+        show(|f| f.crews.records),
+        show(|f| f.crews.opinions_x10),
+        show(|f| f.crews.liked_pm),
+        show(|f| f.crews.hostile_pm),
+        show(|f| f.crews.witnessed),
+        show(|f| f.crews.gossip),
     )
 }
 
@@ -525,7 +534,7 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
          war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,\
          standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,\
-         contracts_posted,contracts_taken,contracts_done,contracts_failed,contracts_caught,contracts_rescued,hegemonies,hegemony_on_time,\
+         contracts_posted,contracts_taken,contracts_done,contracts_failed,contracts_caught,contracts_rescued,\n         crew_records,crew_opinions_x10,crew_liked_pm,crew_hostile_pm,crews_witnessed,crews_gossip,hegemonies,hegemony_on_time,\
          hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );

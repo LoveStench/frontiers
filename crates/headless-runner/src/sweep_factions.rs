@@ -93,6 +93,40 @@ pub struct FactionRow {
     pub worlds_refusing: u64,
     /// Contracts over the whole run (§6b), all kinds.
     pub contracts: ContractCounts,
+    /// Crews' records and opinions of ships met at the end (§5c, Draft 75).
+    pub crews: CrewCounts,
+}
+
+/// Crews' records and opinions at the end of a run: records kept, mean
+/// opinions held per living crew (tenths), opinions at Welcome or better
+/// and at Unwelcome or worse (per mille of opinions held), deeds witnessed
+/// and pairs that gossiped over the run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CrewCounts {
+    pub records: u64,
+    pub opinions_x10: u64,
+    pub liked_pm: u64,
+    pub hostile_pm: u64,
+    pub witnessed: u64,
+    pub gossip: u64,
+}
+
+impl CrewCounts {
+    /// From the crews' store.
+    #[must_use]
+    pub fn of(c: &sim_core::crews::Crews) -> Self {
+        let t = c.tier_counts();
+        let held: u64 = t.iter().sum();
+        let pm = |n: u64| (n * 1000).checked_div(held).unwrap_or(0);
+        Self {
+            records: c.records.len() as u64,
+            opinions_x10: (held * 10).checked_div(c.living() as u64).unwrap_or(0),
+            liked_pm: pm(t[4] + t[5] + t[6]),
+            hostile_pm: pm(t[0] + t[1] + t[2]),
+            witnessed: c.stats.witnessed,
+            gossip: c.stats.gossip,
+        }
+    }
 }
 
 /// Contracts posted, taken, done and failed over a run, smugglers caught
@@ -255,11 +289,12 @@ impl FactionRow {
             standing: standing(sim),
             worlds_refusing: sim.economy().reputation.worlds_refusing(),
             contracts: ContractCounts::of(&sim.economy().contracts.stats),
+            crews: CrewCounts::of(&sim.economy().crews),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to contracts_rescued).
+    /// order of its header (largest_faction_pct to crews_gossip).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -287,17 +322,30 @@ impl FactionRow {
             self.standing.welcome_pm,
             self.standing.hostile_pm,
             self.worlds_refusing,
+        ]
+        .iter()
+        .chain(&self.deed_fields())
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+    }
+
+    /// The contract and crew fields, in the order of the header.
+    fn deed_fields(&self) -> [u64; 12] {
+        [
             self.contracts.posted,
             self.contracts.taken,
             self.contracts.done,
             self.contracts.failed,
             self.contracts.caught,
             self.contracts.rescued,
+            self.crews.records,
+            self.crews.opinions_x10,
+            self.crews.liked_pm,
+            self.crews.hostile_pm,
+            self.crews.witnessed,
+            self.crews.gossip,
         ]
-        .iter()
-        .map(u64::to_string)
-        .collect::<Vec<_>>()
-        .join(",")
     }
 
     /// Which faction criteria the run breaks.

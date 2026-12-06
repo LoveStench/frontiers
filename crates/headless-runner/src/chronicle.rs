@@ -34,6 +34,7 @@ pub fn chronicle(run_args: &RunArgs, lever: Option<&str>, build: &BuildId) -> Re
     print_factions(&sim);
     print_pirates(&sim);
     print_contracts(&sim);
+    print_crews(&sim, &content);
     let bytes = save::encode(&sim, build).map_err(|e| e.to_string())?.len();
     println!(
         "\nsave   {} KB ({} of {} events held in full detail)",
@@ -472,6 +473,59 @@ fn print_contracts(sim: &Sim) {
         s.rescued,
         c.list.len()
     );
+}
+
+/// Crews' records and opinions of ships met (§5c, Draft 75): the totals,
+/// how opinions are spread, the player's crew and the busiest crews.
+fn print_crews(sim: &Sim, content: &Content) {
+    use sim_core::crews::{Count, CrewRecord};
+    let c = &sim.economy().crews;
+    let t = c.tier_counts();
+    println!(
+        "
+Crews: {} records ({} living); {} died; {} deeds witnessed; {} pairs gossiped",
+        c.records.len(),
+        c.living(),
+        c.stats.died,
+        c.stats.witnessed,
+        c.stats.gossip
+    );
+    println!(
+        "  opinions of ships met, Anathema to Kin: {}",
+        t.map(|n| n.to_string()).join(" / ")
+    );
+    let player = sim.economy().player.map(|p| sim.economy().traders[p].crew);
+    if let Some(r) = player.and_then(|p| c.get(p)) {
+        println!("  player: {}", crew_line(r, sim, content));
+    }
+    let mut busiest: Vec<&CrewRecord> = c.records.iter().collect();
+    busiest.sort_by_key(|r| std::cmp::Reverse((r.count(Count::ContractsDone), r.crew)));
+    for r in busiest.iter().take(5) {
+        println!("  {}", crew_line(r, sim, content));
+    }
+}
+
+/// One crew's record in words.
+fn crew_line(r: &sim_core::crews::CrewRecord, sim: &Sim, content: &Content) -> String {
+    use sim_core::crews::{Count, Fate};
+    let (name, ship) = r.names(&content.crews.names);
+    let fate = match r.fate {
+        Fate::Active => "flying".to_owned(),
+        Fate::Lost { day, .. } => format!("lost on day {day}"),
+        Fate::Dead { day, .. } => format!("dead on day {day}"),
+    };
+    format!(
+        "{name} ({ship}), since day {}: contracts {} done / {} failed, tolls {} paid / {} refused, {} escapes, rescued {} / was rescued {}, knows {} ships; {fate}",
+        r.founded,
+        r.count(Count::ContractsDone),
+        r.count(Count::ContractsFailed),
+        r.count(Count::TollsPaid),
+        r.count(Count::TollsRefused),
+        r.count(Count::Escapes),
+        r.count(Count::RescuesGiven),
+        r.count(Count::RescuesReceived),
+        sim.economy().crews.met_of((r.slot, r.crew)).len()
+    )
 }
 
 /// One line per fleet of faction `owner`: its ships and where it stands.
