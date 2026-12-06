@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use sim_data::economy::MarketTuning;
 
+use crate::contract::KINDS;
 use crate::market::{self, Demand};
 
 /// One market seen on the dock: its stock of each good, the stock it wanted
@@ -32,6 +33,11 @@ pub struct Sighting {
     /// Each faction's fleet strength in the world's system (by faction
     /// index), as anyone there sees it.
     pub forces: Vec<u16>,
+    /// Contracts open on its board, by kind (`contract::Task::kind`), as
+    /// anyone docked there sees them (DESIGN.md §6b: sightings carry a
+    /// summary of each board, with its age).
+    #[serde(default)]
+    pub board: [u8; KINDS],
 }
 
 /// One lot in a trader's own hold.
@@ -69,6 +75,8 @@ pub struct LocalMarket<'a> {
     pub influence: &'a [u16],
     /// Each faction's fleet strength in its system, by faction index.
     pub forces: &'a [u16],
+    /// Contracts open on its board, by kind.
+    pub board: [u8; KINDS],
 }
 
 impl LocalMarket<'_> {
@@ -124,6 +132,7 @@ pub fn remember(memory: &mut Vec<Sighting>, here: u16, day: u32, local: &[LocalM
             met_pct: m.met_pct,
             influence,
             forces,
+            board: m.board,
         });
     }
     while memory.len() > keep {
@@ -152,6 +161,7 @@ impl Sighting {
         self.met_pct = other.met_pct;
         self.influence.clone_from(&other.influence);
         self.forces.clone_from(&other.forces);
+        self.board = other.board;
     }
 }
 

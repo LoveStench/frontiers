@@ -45,13 +45,17 @@ impl Economy {
     /// Trader `i`'s ship is destroyed at `system`: cargo and hire are gone
     /// and its slot waits for a crew from hour `until`. A planner's crew
     /// dies with it, and what it had to tell with them (§5c: no witness, no
-    /// news); a commanded trader's captain lives to tell it.
+    /// news); a commanded trader's captain lives to tell it. A planner's
+    /// crew may instead be stranded in the wreck, alive, for a rescue
+    /// (§6b); its contract fails.
     pub fn lose(&mut self, i: usize, system: u16, until: u64) {
+        let stranded = self.wreck(i, system);
         let t = &mut self.traders[i];
         t.hold.clear();
         t.hire = None;
+        t.job = None;
         t.place = Place::Lost { system, until };
-        if t.pilot == Pilot::Planner {
+        if t.pilot == Pilot::Planner && !stranded {
             t.told.clear();
         }
     }

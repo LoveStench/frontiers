@@ -35,6 +35,7 @@ mod remember_reuse {
             met_pct: 100,
             influence: &[5],
             forces: &[],
+            board: [0; 4],
         }
     }
 
@@ -47,6 +48,17 @@ mod remember_reuse {
         let worlds: Vec<u16> = memory.iter().map(|s| s.world).collect();
         assert_eq!(worlds, vec![2, 3]);
         assert_eq!(memory[1].influence, vec![5]);
+    }
+
+    #[test]
+    fn remember_writes_down_the_board_summary() {
+        let mut memory: Vec<Sighting> = Vec::new();
+        let m = LocalMarket {
+            board: [2, 0, 1, 0],
+            ..market(1)
+        };
+        remember(&mut memory, 0, 1, &[m], 2);
+        assert_eq!(memory[0].board, [2, 0, 1, 0]);
     }
 
     #[test]

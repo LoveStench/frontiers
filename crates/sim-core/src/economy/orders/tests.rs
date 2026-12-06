@@ -497,6 +497,10 @@ impl Driver {
             Plan::Fetch { world, system: to } => Some((to, world)),
             Plan::Explore { system: to } => Some((to, NO_WORLD)),
             Plan::Wait => None,
+            Plan::Take { contract } => {
+                let _ = e.take(self.i, contract, hour);
+                None
+            }
         }
     }
 }
@@ -707,4 +711,61 @@ fn port_is_the_hub_world_else_the_most_populous() {
     e.worlds[usize::from(biggest)].people = u64::MAX / 2;
     e.hub_kind = None;
     assert_eq!(e.port(sys), biggest);
+}
+
+/// A scouting contract posted at the player's planet, paid by its purse.
+fn scout_here(e: &mut Economy) -> u32 {
+    let (at, system) = (planet(e), here(e));
+    let far = e.neighbours[usize::from(system)][0];
+    let offer = crate::contracts::Offer {
+        id: 0,
+        task: crate::contracts::Task::Scout {
+            system: far,
+            world: e.port(far),
+        },
+        at,
+        at_system: system,
+        reward: 400,
+        bond: 0,
+        posted: 0,
+        deadline: 30,
+    };
+    e.contracts
+        .post(offer, crate::contracts::Payer::World(at), false)
+}
+
+#[test]
+fn take_order_gives_the_player_the_contract() {
+    let (_, mut e) = setup();
+    let id = scout_here(&mut e);
+    let p = player(&e);
+    assert_eq!(e.order(p, Order::Take { contract: id }, 0), Ok(()));
+    assert_eq!(e.traders[p].job, Some(id));
+}
+
+#[test]
+fn take_order_for_missing_contract_says_it_is_gone() {
+    let (_, mut e) = setup();
+    let p = player(&e);
+    let got = e.order(p, Order::Take { contract: 77 }, 0);
+    assert_eq!(got, Err(OrderError::Contract(TakeError::Gone)));
+}
+
+#[test]
+fn abandon_order_breaks_the_contract() {
+    let (_, mut e) = setup();
+    let id = scout_here(&mut e);
+    let p = player(&e);
+    assert_eq!(e.order(p, Order::Take { contract: id }, 0), Ok(()));
+    assert_eq!(e.order(p, Order::Abandon, 0), Ok(()));
+    assert!(e.traders[p].job.is_none() && e.contracts.get(id).is_none());
+    let crew = e.traders[p].crew;
+    assert!(e.reputation.worlds[usize::from(planet(&e))].get(crew) < 0);
+}
+
+#[test]
+fn abandon_order_without_contract_is_refused() {
+    let (_, mut e) = setup();
+    let p = player(&e);
+    assert_eq!(e.order(p, Order::Abandon, 0), Err(OrderError::NoContract));
 }

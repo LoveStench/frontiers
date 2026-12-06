@@ -101,6 +101,10 @@ pub struct WorldEconomy {
     /// they count towards the stock the world wants (so its price rises and
     /// traders bring them), but it sells only stock above its own needs.
     pub orders: Vec<u64>,
+    /// Credits an independent world has put by from its trade, to pay
+    /// for contracts (§6b).
+    #[serde(default)]
+    pub purse: u64,
 }
 
 impl WorldEconomy {
@@ -129,6 +133,7 @@ impl WorldEconomy {
             influence: Vec::new(),
             forces: Vec::new(),
             orders: Vec::new(),
+            purse: 0,
         };
         w.refresh(rates, m);
         w
@@ -288,6 +293,7 @@ impl WorldEconomy {
         for o in &self.orders {
             h.write_u64(*o);
         }
+        h.write_u64(self.purse);
     }
 }
 

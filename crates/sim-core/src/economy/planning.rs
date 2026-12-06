@@ -8,7 +8,11 @@
 
 use std::sync::OnceLock;
 
+use sim_ai::contract;
 use sim_data::economy::{MarketTuning, TraderTuning};
+
+use crate::contracts::{Contracts, Offer};
+use crate::reputation::Reputation;
 
 use super::hire;
 use super::routes::Routes;
@@ -109,6 +113,8 @@ impl Economy {
             bases: &self.bases,
             market: &self.market,
             day: self.day,
+            contracts: &self.contracts,
+            reputation: &self.reputation,
         };
         (&mut self.traders, inputs)
     }
@@ -144,6 +150,8 @@ struct PlanInputs<'a> {
     bases: &'a [u32],
     market: &'a MarketTuning,
     day: u32,
+    contracts: &'a Contracts,
+    reputation: &'a Reputation,
 }
 
 impl PlanInputs<'_> {
@@ -174,6 +182,10 @@ impl PlanInputs<'_> {
             bases: self.bases,
             market: self.market,
         };
+        let job = t.job.and_then(|id| self.contracts.get(id));
+        if let Some(c) = job {
+            return contract::next_step(&self.crew(t), &c.job(), &outlook);
+        }
         if let Some(h) = t.hire {
             let capacity = self.trading.capacity;
             let run = hire::next_run(t, &h, (at, capacity), &local, self.world_system);
@@ -182,7 +194,46 @@ impl PlanInputs<'_> {
             }
             t.hire = None;
         }
-        t.plan(&outlook)
+        let (plan, score) = t.plan_scored(&outlook);
+        let offers = self.offers(t, here);
+        let rules = self.rules();
+        contract::pick(&self.crew(t), &offers, &outlook, &rules, score).unwrap_or(plan)
+    }
+
+    /// Trader `t` as it knows itself, for contracts.
+    fn crew<'t>(&self, t: &'t Trader) -> contract::Crew<'t> {
+        let (capacity, carries) = if t.bulk {
+            (self.trading.bulk_capacity, self.bulk_goods)
+        } else {
+            (self.trading.capacity, u32::MAX)
+        };
+        t.crew_view(capacity, carries)
+    }
+
+    /// The contracts open at the planets `here` that would be given to
+    /// trader `t`'s crew (§5c: none at Marked or worse).
+    fn offers(&self, t: &Trader, here: &[u16]) -> Vec<Offer> {
+        let refuse = self.contracts.tuning.board.refuse_tier;
+        let deals = |w: u16| {
+            i32::from(self.reputation.world_tier(t.crew, w)) > refuse
+                && !self.reputation.refuses(t.crew, w)
+                && !t.refused_at(w, self.day)
+        };
+        self.contracts
+            .open_at(here)
+            .filter(|c| deals(c.offer.at))
+            .map(|c| c.offer)
+            .collect()
+    }
+
+    /// The public rules crews weigh contracts by.
+    fn rules(&self) -> contract::Rules {
+        let s = &self.contracts.tuning.smuggle;
+        contract::Rules {
+            principled_max: s.principled_max,
+            caught_pct: s.caught_pct,
+            caught_unpatrolled_pct: s.caught_unpatrolled_pct,
+        }
     }
 }
 

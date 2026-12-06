@@ -45,6 +45,7 @@ impl Economy {
             alignment: [0, 0],
             refused: Vec::new(),
             told: Vec::new(),
+            job: None,
         });
         self.player = Some(id);
     }

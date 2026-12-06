@@ -206,6 +206,20 @@ fn factions_line(runs: &[SeedRun]) -> String {
         show(|f| f.standing.welcome_pm),
         show(|f| f.standing.hostile_pm),
         show(|f| f.worlds_refusing),
+    ) + &contracts_line(runs)
+}
+
+/// Medians and extremes of the contract counts, as one line.
+fn contracts_line(runs: &[SeedRun]) -> String {
+    let show = |f: fn(&FactionRow) -> u64| spread(runs, f);
+    format!(
+        "\ncontracts (min/median/max) posted {}, taken {}, done {}, failed {}, smugglers caught {}, crews rescued {}",
+        show(|f| f.contracts.posted),
+        show(|f| f.contracts.taken),
+        show(|f| f.contracts.done),
+        show(|f| f.contracts.failed),
+        show(|f| f.contracts.caught),
+        show(|f| f.contracts.rescued),
     )
 }
 
@@ -510,7 +524,8 @@ fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
          largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
          pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
          war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,\
-         standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,hegemonies,hegemony_on_time,\
+         standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,\
+         contracts_posted,contracts_taken,contracts_done,contracts_failed,contracts_caught,contracts_rescued,hegemonies,hegemony_on_time,\
          hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
          churn_busiest,millis,failures\n",
     );

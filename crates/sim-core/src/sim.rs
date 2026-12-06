@@ -16,6 +16,7 @@ use crate::boarding::OfficerInput;
 use crate::bubble::Bubble;
 use crate::combat::CombatCommand;
 use crate::config::{ConfigError, GenConfig};
+use crate::contracts::Contracts;
 use crate::economy::Economy;
 use crate::economy::orders::{Order, OrderError};
 use crate::event::{EventKind, EventLog};
@@ -75,7 +76,7 @@ impl Sim {
         let mut economy = Economy::new(&galaxy, content, config.seed);
         let mut factions = factions::place(&galaxy, content, config.seed);
         let control = start_factions(&galaxy, &mut economy, &mut factions, content);
-        economy.reputation = start_reputation(content, &factions, &control, config.seed);
+        start_standing(content, (&factions, &control), config.seed, &mut economy);
         let cores = factions::cores(&galaxy, &factions);
         let pirates = Pirates::new(content, config.seed, economy.bases());
         let hegemony =
@@ -240,6 +241,7 @@ impl Sim {
     fn drain_economy_events(&mut self) {
         let events = std::mem::take(&mut self.economy.events);
         self.log_all(events);
+        self.return_refunds();
     }
 
     /// Changes a side's combat orders.
@@ -334,6 +336,7 @@ impl Sim {
             self.faction_day();
             self.fate_day();
             self.reputation_day();
+            self.contracts_day();
             self.supply_day(hour);
             self.hegemony_day();
             self.military_day();
@@ -353,6 +356,7 @@ impl Sim {
             factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
             self.hear_deeds(i, system);
             self.hear_raids(i, system);
+            self.hear_of_wrecks(i, system);
         }
     }
 
@@ -862,21 +866,23 @@ pub fn is_headline(kind: &EventKind) -> bool {
     )
 }
 
+mod contracts;
 mod crews;
 
 #[cfg(test)]
 mod tests;
 
-/// Reputation for the placed factions (in their index order), each world
-/// known by its holder at the start.
-fn start_reputation(
+/// Reputation and contract boards for the placed factions (in their index
+/// order), each world known by its holder at the start.
+fn start_standing(
     content: &Content,
-    factions: &[factions::Faction],
-    control: &[u8],
+    (factions, control): (&[factions::Faction], &[u8]),
     seed: u64,
-) -> Reputation {
+    economy: &mut Economy,
+) {
     let ids: Vec<String> = factions.iter().map(|f| f.id.clone()).collect();
     let mut r = Reputation::new(content, &ids, control.len(), seed);
     r.set_owners(control);
-    r
+    economy.reputation = r;
+    economy.contracts = Contracts::new(content, &ids, seed);
 }

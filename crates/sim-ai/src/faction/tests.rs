@@ -42,6 +42,7 @@ pub(crate) fn seen(world: u16, people: u64, influence: [u16; 2]) -> Option<Sight
         met_pct: 100,
         influence: influence.to_vec(),
         forces: Vec::new(),
+        board: [0; 4],
     })
 }
 

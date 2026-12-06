@@ -35,6 +35,9 @@ pub enum Plan {
     Explore { system: u16 },
     /// Nowhere to go (an isolated system); wait another dock period.
     Wait,
+    /// Take contract `contract` from the board of the planet it is at
+    /// (DESIGN.md §6b).
+    Take { contract: u32 },
 }
 
 /// What a trader knows about itself.
@@ -78,6 +81,13 @@ pub struct Outlook<'a> {
 impl Me<'_> {
     /// Decides the next run from the local markets and memory only.
     pub fn plan(&self, rng: &mut RngStream, o: &Outlook) -> Plan {
+        self.plan_scored(rng, o).0
+    }
+
+    /// As `plan`, with what the run is expected to make per trip hour (in
+    /// hundredths of a credit; 0 for exploring or waiting), so a contract
+    /// can be weighed against it.
+    pub fn plan_scored(&self, rng: &mut RngStream, o: &Outlook) -> (Plan, u64) {
         let explore = rng.below(100) < u64::from(o.tuning.explore_pct);
         let best = match self.cargo {
             Some(c) => better(
@@ -96,13 +106,12 @@ impl Me<'_> {
             .or_else(|| self.best_fetch(o, &self.views(o, self.carried(o)))),
         };
         match best {
-            Some((_, plan)) => plan,
-            None if o.neighbours.is_empty() => Plan::Wait,
+            Some((score, plan)) => (plan, score),
+            None if o.neighbours.is_empty() => (Plan::Wait, 0),
             None => {
                 let i = usize::try_from(rng.below(o.neighbours.len() as u64)).unwrap_or(0);
-                Plan::Explore {
-                    system: o.neighbours[i],
-                }
+                let system = o.neighbours[i];
+                (Plan::Explore { system }, 0)
             }
         }
     }

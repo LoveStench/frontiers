@@ -3,10 +3,12 @@
 //! world, market, trader or fleet, so it cannot read ground truth.
 
 pub mod coalition;
+pub mod contract;
 pub mod faction;
 pub mod favours;
 pub mod navy;
 pub mod pirate;
+pub mod posting;
 pub mod supply;
 pub mod trader;
 pub mod war;

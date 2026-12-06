@@ -91,6 +91,35 @@ pub struct FactionRow {
     pub standing: Standing,
     /// Worlds turning at least one crew away at the end.
     pub worlds_refusing: u64,
+    /// Contracts over the whole run (§6b), all kinds.
+    pub contracts: ContractCounts,
+}
+
+/// Contracts posted, taken, done and failed over a run, smugglers caught
+/// and stranded crews rescued.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ContractCounts {
+    pub posted: u64,
+    pub taken: u64,
+    pub done: u64,
+    pub failed: u64,
+    pub caught: u64,
+    pub rescued: u64,
+}
+
+impl ContractCounts {
+    /// The run's totals from the board's stats.
+    #[must_use]
+    pub fn of(s: &sim_core::contracts::ContractStats) -> Self {
+        Self {
+            posted: s.posted.iter().sum(),
+            taken: s.taken.iter().sum(),
+            done: s.done.iter().sum(),
+            failed: s.failed.iter().sum(),
+            caught: s.caught,
+            rescued: s.rescued,
+        }
+    }
 }
 
 /// How standing is spread over crew-faction pairs, per mille.
@@ -225,11 +254,12 @@ impl FactionRow {
             clans_mean_x10: watch.clans_mean_x10(),
             standing: standing(sim),
             worlds_refusing: sim.economy().reputation.worlds_refusing(),
+            contracts: ContractCounts::of(&sim.economy().contracts.stats),
         }
     }
 
     /// The row's values for the seeds table, comma-separated, in the
-    /// order of its header (largest_faction_pct to worlds_refusing).
+    /// order of its header (largest_faction_pct to contracts_rescued).
     #[must_use]
     pub fn csv_fields(&self) -> String {
         [
@@ -257,6 +287,12 @@ impl FactionRow {
             self.standing.welcome_pm,
             self.standing.hostile_pm,
             self.worlds_refusing,
+            self.contracts.posted,
+            self.contracts.taken,
+            self.contracts.done,
+            self.contracts.failed,
+            self.contracts.caught,
+            self.contracts.rescued,
         ]
         .iter()
         .map(u64::to_string)
@@ -358,6 +394,24 @@ mod tests {
                 hostile_pm: 40,
             }
         );
+    }
+
+    #[test]
+    fn contract_counts_of_sums_every_kind() {
+        let s = sim_core::contracts::ContractStats {
+            posted: [4, 3, 2, 1],
+            taken: [2, 1, 1, 1],
+            done: [1, 1, 0, 1],
+            failed: [1, 0, 1, 0],
+            lapsed: [2, 2, 1, 0],
+            caught: 1,
+            paid: 900,
+            stranded: 2,
+            rescued: 1,
+        };
+        let c = ContractCounts::of(&s);
+        assert_eq!((c.posted, c.taken, c.done, c.failed), (10, 5, 3, 2));
+        assert_eq!((c.caught, c.rescued), (1, 1));
     }
 
     #[test]

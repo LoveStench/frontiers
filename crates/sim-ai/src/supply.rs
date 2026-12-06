@@ -114,6 +114,7 @@ mod tests {
             met_pct: 100,
             influence: vec![0, 30, 10],
             forces: vec![0; 3],
+            board: [0; 4],
         })
     }
 
