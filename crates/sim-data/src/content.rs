@@ -3,7 +3,7 @@
 //! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`,
 //! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`,
 //! `factions/factions.toml`, `factions/reputation.toml`,
-//! `history/history.toml`.
+//! `history/history.toml`, `contracts/contracts.toml`.
 
 mod economy_files;
 
@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::boarding::{self, BoardingTuning};
+use crate::contracts::{self, CONTRACTS_FILE, ContractsContent};
 use crate::economy::EconomyContent;
 use crate::error::{ContentError, Errors};
 use crate::factions::{
@@ -47,6 +48,7 @@ pub struct Content {
     pub history: HistoryTuning,
     pub fleets: FleetsContent,
     pub reputation: ReputationContent,
+    pub contracts: ContractsContent,
 }
 
 mod embedded {
@@ -92,10 +94,7 @@ impl Content {
         else {
             return Err(errors.into_vec());
         };
-        if !loaded.saw_systems {
-            errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
-        }
-        let Some(reputation) = loaded.reputation(&mut errors) else {
+        let Some((reputation, contracts)) = loaded.reputation_and_contracts(&mut errors) else {
             return Err(errors.into_vec());
         };
         let content = Self {
@@ -111,6 +110,7 @@ impl Content {
             history,
             fleets,
             reputation,
+            contracts,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -144,6 +144,16 @@ impl Content {
                 &self.reputation,
                 errors,
             );
+            for good in f
+                .banned
+                .iter()
+                .filter(|g| !self.economy.goods.contains_key(*g))
+            {
+                errors.push(
+                    factions::FACTIONS_FILE,
+                    format!("{what} bans unknown good `{good}`"),
+                );
+            }
         }
     }
 
@@ -267,6 +277,7 @@ struct Loaded {
     history: Option<HistoryTuning>,
     fleets: Option<FleetsContent>,
     reputation: Option<ReputationContent>,
+    contracts: Option<ContractsContent>,
 }
 
 impl Loaded {
@@ -278,6 +289,9 @@ impl Loaded {
     ) -> Option<(ShipTuning, BoardingTuning, FleetsContent)> {
         let (tuning, boarding, fleets) =
             (self.tuning.take(), self.boarding.take(), self.fleets.take());
+        if !self.saw_systems {
+            errors.push(SYSTEMS_FILE, "missing (ship systems are required)");
+        }
         for (file, missing, what) in [
             (TUNING_FILE, tuning.is_none(), "ship-sim tuning"),
             (BOARDING_FILE, boarding.is_none(), "boarding tuning"),
@@ -311,13 +325,20 @@ impl Loaded {
         Some((factions?, tuning?, history?))
     }
 
-    /// The galaxy content, or an error for each missing file.
-    fn reputation(&mut self, errors: &mut Errors) -> Option<ReputationContent> {
-        let r = self.reputation.take();
+    /// The reputation and contracts content, or an error for each missing
+    /// file.
+    fn reputation_and_contracts(
+        &mut self,
+        errors: &mut Errors,
+    ) -> Option<(ReputationContent, ContractsContent)> {
+        let (r, c) = (self.reputation.take(), self.contracts.take());
         if r.is_none() {
             errors.push(REPUTATION_FILE, "missing (reputation needs it)");
         }
-        r
+        if c.is_none() {
+            errors.push(CONTRACTS_FILE, "missing (contracts need it)");
+        }
+        Some((r?, c?))
     }
 
     fn galaxy(&mut self, errors: &mut Errors) -> Option<GalaxyContent> {
@@ -341,10 +362,9 @@ impl Loaded {
     }
 }
 
-fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
-    if loaded.economy.route(path, text, errors) {
-        return;
-    }
+/// Routes the faction, fleet, reputation, contract and history files;
+/// false if `path` is none of them.
+fn route_galaxy_rules(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) -> bool {
     if path == FACTIONS_FILE {
         loaded.factions = Some(factions::parse_factions(path, text, errors));
     } else if path == FLEETS_FILE {
@@ -353,9 +373,21 @@ fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
         loaded.faction_tuning = factions::parse_tuning(path, text, errors);
     } else if path == REPUTATION_FILE {
         loaded.reputation = reputation::parse(path, text, errors);
+    } else if path == CONTRACTS_FILE {
+        loaded.contracts = contracts::parse(path, text, errors);
     } else if path == HISTORY_FILE {
         loaded.history = factions::parse_history(path, text, errors);
-    } else if path == SYSTEMS_FILE {
+    } else {
+        return false;
+    }
+    true
+}
+
+fn route(path: &str, text: &str, loaded: &mut Loaded, errors: &mut Errors) {
+    if loaded.economy.route(path, text, errors) || route_galaxy_rules(path, text, loaded, errors) {
+        return;
+    }
+    if path == SYSTEMS_FILE {
         loaded.saw_systems = true;
         loaded.systems = systems::parse(path, text, errors);
     } else if path == TUNING_FILE {

@@ -1,0 +1,78 @@
+# Contracts (DESIGN.md §5c, §6b; Stage 9 part 3, Draft 73). Numbers PROPOSED.
+#
+# Every world has a board, posted to daily from real state. A contract is
+# accepted only at the planet that posted it, by one crew; it is paid where
+# it was posted. A faction pays from its treasury; an independent world
+# from its purse, which takes a share of what traders sell it. The reward
+# is set aside when the contract is posted and goes back if no one does it.
+
+[board]
+# Open local contracts a world's board holds at once.
+local_max = 2
+# Open big contracts a faction hub's board holds at once, of each kind.
+big_max = 2
+# A world will not give a contract to a crew at this tier or worse
+# (-2 is Marked: §5c tiers, -3 Anathema to 3 Kin).
+refuse_tier = -2
+# Share (%) of what traders earn selling to an independent world that goes
+# into its purse.
+purse_pct = 3
+# A faction keeps this share (%) of its reserve untouched by contracts
+# (it posts only from credits above its reserve x this / 100).
+reserve_pct = 100
+
+[delivery]
+# A world short of a good it needs posts for it: the delivery goes into
+# its stock at the market price, plus a premium of this % of the base
+# price x units.
+premium_pct = 40
+# The premium when its people are going hungry (desperate posters pay
+# more, §6b).
+hungry_premium_pct = 100
+# Most units one delivery asks for (no more than the world lacks).
+max_units = 300
+# Days to deliver a local contract.
+days = 20
+# Big deliveries: a faction hub posts for a world it believes it holds and
+# has heard is short of something it needs.
+big_days = 40
+# A big delivery counts as this many `aid` deeds with the poster.
+big_deeds = 3
+# Bond taken from the crew on accepting a big contract, % of its reward;
+# lost if the contract fails.
+bond_pct = 25
+
+[scout]
+# A faction posts for fresh news of the system bordering its own that it
+# knows least about, once its news of it is this many days old.
+stale_days = 60
+reward = 3000
+days = 40
+# Open scouting contracts a faction keeps at once.
+per_faction = 1
+
+[rescue]
+# Share (%) of planner ships lost to pirates whose crew is stranded in the
+# wreck rather than killed.
+stranded_pct = 50
+# Days a stranded crew lasts.
+stranded_days = 20
+reward = 5000
+
+[smuggle]
+# A faction pays to get goods banned by a rival into that rival's world.
+units = 50
+# Reward, % of the goods' base value.
+reward_pct = 250
+# Influence the rival loses at the world for each delivery that lands
+# (of 1000, faction tuning `[influence]`).
+influence = 20
+# Chance (%) of being caught with a faction fleet of the holder in the
+# system, and without one.
+caught_pct = 50
+caught_unpatrolled_pct = 5
+days = 40
+per_faction = 1
+# A crew whose principled-mercenary alignment is above this (of the
+# standing scale) will not smuggle.
+principled_max = 200

@@ -59,6 +59,10 @@ pub struct FactionDef {
     /// 100, by tag id; §5c, `reputation.toml`).
     #[serde(default)]
     pub values: BTreeMap<String, i32>,
+    /// Goods it bans in its worlds, by id: rivals pay smugglers to carry
+    /// them in (§6b). Its markets still trade them for now.
+    #[serde(default)]
+    pub banned: Vec<String>,
 }
 
 /// What becomes of a beaten faction (DESIGN.md §7b fates).
