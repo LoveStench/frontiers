@@ -1,0 +1,63 @@
+# Crews' records and their opinions of ships met (DESIGN.md §5c, Stage 9
+# part 4, Draft 75). Numbers PROPOSED. Names are in names.toml.
+#
+# A crew forms opinions of other crews only by meeting them: it sees the
+# deeds another crew does while both are docked at one planet (deeds in
+# space are told there by the crew itself), and a rescued crew likes the
+# crew that carried it home. Opinions use the standing scale, tiers and
+# ratchet drift of factions/reputation.toml; a deed moves an opinion by
+# the tag's size x the crew's weight / 100, under the tag's ceiling.
+
+[opinions]
+# Most other crews one crew holds an opinion of; a new one pushes out the
+# weakest (the oldest on a tie).
+cap = 16
+# Every drift_days days an opinion drifts one point toward neutral, but
+# never back across the threshold of the tier it is in.
+drift_days = 30
+# A deed moves an opinion by the tag's size x size_pct / 100 x the crew's
+# weight / 100 (crews meet rarely, so each meeting counts for more than a
+# deed does with a faction).
+size_pct = 300
+# Two crews docked at one planet swap pirate reports and board summaries
+# when each holds the other at this tier or better (1 Welcome, 2 Honoured,
+# 3 Kin).
+gossip_tier = 1
+# Weight a rescued crew gives its rescuer's `rescue` deed (-100..100).
+rescued_weight = 100
+
+[records]
+# Dead crews' records kept (the newest), besides notable ones.
+dead_kept = 500
+# A dead crew that finished at least this many contracts is notable (so is
+# one that rescued someone) and its record is always kept.
+notable_contracts = 10
+
+# How a crew weighs the deeds it witnesses: base + principled x its
+# principled axis / scale + merciful x its merciful axis / scale, held to
+# -100..100 (an axis runs -scale..scale; minus is mercenary or ruthless).
+# Only the tags listed here are noticed (never trade).
+
+[values.aid]
+base = 20
+merciful = 60
+
+[values.rescue]
+base = 40
+merciful = 60
+
+[values.smuggle]
+# Seen only when caught.
+base = -10
+principled = -70
+
+[values.break_contract]
+base = -30
+principled = -60
+
+[values.defy]
+base = 10
+principled = 40
+
+[values.pay_tribute]
+principled = -40

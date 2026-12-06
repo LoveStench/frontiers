@@ -3,7 +3,8 @@
 //! `galaxy/generation.toml`, `galaxy/world_types.toml`, `galaxy/names.csv`,
 //! `economy/goods.toml`, `economy/industries.toml`, `economy/economy.toml`,
 //! `factions/factions.toml`, `factions/reputation.toml`,
-//! `history/history.toml`, `contracts/contracts.toml`.
+//! `history/history.toml`, `contracts/contracts.toml`, `crews/crews.toml`,
+//! `crews/names.toml`.
 
 mod economy_files;
 
@@ -12,6 +13,7 @@ use std::path::Path;
 
 use crate::boarding::{self, BoardingTuning};
 use crate::contracts::{self, CONTRACTS_FILE, ContractsContent};
+use crate::crews::{self, CREW_NAMES_FILE, CREWS_FILE, CrewNames, CrewsContent, CrewsParts};
 use crate::economy::EconomyContent;
 use crate::error::{ContentError, Errors};
 use crate::factions::{
@@ -49,6 +51,7 @@ pub struct Content {
     pub fleets: FleetsContent,
     pub reputation: ReputationContent,
     pub contracts: ContractsContent,
+    pub crews: CrewsContent,
 }
 
 mod embedded {
@@ -94,7 +97,8 @@ impl Content {
         else {
             return Err(errors.into_vec());
         };
-        let Some((reputation, contracts)) = loaded.reputation_and_contracts(&mut errors) else {
+        let Some((reputation, contracts, crews)) = loaded.reputation_and_contracts(&mut errors)
+        else {
             return Err(errors.into_vec());
         };
         let content = Self {
@@ -111,6 +115,7 @@ impl Content {
             fleets,
             reputation,
             contracts,
+            crews,
         };
         content.cross_check(&mut errors);
         errors.finish(content)
@@ -132,6 +137,7 @@ impl Content {
             self.check_scenario(&format!("scenarios/{id}.toml"), scenario, errors);
         }
         economy_files::check(&self.economy, &self.galaxy, errors);
+        self.check_crew_values(errors);
         let scenarios: Vec<&String> = self.scenarios.keys().collect();
         let goods: Vec<&String> = self.economy.goods.keys().collect();
         fleets::check(&self.fleets, &scenarios, &goods, errors);
@@ -153,6 +159,15 @@ impl Content {
                     factions::FACTIONS_FILE,
                     format!("{what} bans unknown good `{good}`"),
                 );
+            }
+        }
+    }
+
+    /// Every tag crews value must be a deed tag.
+    fn check_crew_values(&self, errors: &mut Errors) {
+        for tag in self.crews.values.keys() {
+            if !self.reputation.tags.contains_key(tag) {
+                errors.push(CREWS_FILE, format!("[values.{tag}] is not a deed tag"));
             }
         }
     }
@@ -278,6 +293,8 @@ struct Loaded {
     fleets: Option<FleetsContent>,
     reputation: Option<ReputationContent>,
     contracts: Option<ContractsContent>,
+    crews: Option<CrewsParts>,
+    crew_names: Option<CrewNames>,
 }
 
 impl Loaded {
@@ -330,15 +347,20 @@ impl Loaded {
     fn reputation_and_contracts(
         &mut self,
         errors: &mut Errors,
-    ) -> Option<(ReputationContent, ContractsContent)> {
+    ) -> Option<(ReputationContent, ContractsContent, CrewsContent)> {
         let (r, c) = (self.reputation.take(), self.contracts.take());
-        if r.is_none() {
-            errors.push(REPUTATION_FILE, "missing (reputation needs it)");
+        let (crews, names) = (self.crews.take(), self.crew_names.take());
+        for (file, missing) in [
+            (REPUTATION_FILE, r.is_none()),
+            (CONTRACTS_FILE, c.is_none()),
+            (CREWS_FILE, crews.is_none()),
+            (CREW_NAMES_FILE, names.is_none()),
+        ] {
+            if missing {
+                errors.push(file, "missing (reputation, contracts and crews need it)");
+            }
         }
-        if c.is_none() {
-            errors.push(CONTRACTS_FILE, "missing (contracts need it)");
-        }
-        Some((r?, c?))
+        Some((r?, c?, crews?.with_names(names?)))
     }
 
     fn galaxy(&mut self, errors: &mut Errors) -> Option<GalaxyContent> {
@@ -375,6 +397,10 @@ fn route_galaxy_rules(path: &str, text: &str, loaded: &mut Loaded, errors: &mut 
         loaded.reputation = reputation::parse(path, text, errors);
     } else if path == CONTRACTS_FILE {
         loaded.contracts = contracts::parse(path, text, errors);
+    } else if path == CREWS_FILE {
+        loaded.crews = crews::parse(path, text, errors);
+    } else if path == CREW_NAMES_FILE {
+        loaded.crew_names = crews::parse_names(path, text, errors);
     } else if path == HISTORY_FILE {
         loaded.history = factions::parse_history(path, text, errors);
     } else {
