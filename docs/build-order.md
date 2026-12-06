@@ -139,7 +139,7 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
   - **Check first (done):** a commanded trader's departure from a docked system was exempt from tolls and raids (`step_moves` cleared `departures` before `Sim::raids` read it). Confirmed with a failing test and fixed.
   - **Physical pirates (part 1): built** (DESIGN.md §7b "As built (Stage 9 part 1)", Draft 71). Owner's choice (2026-12-05): the sim comes first; player decisions and interactions are chosen once it is done, so the player's escape follows the crews' rule until then.
   - **Reputation (part 2): built** (DESIGN.md §5c "As built (Stage 9 part 2)", Draft 72). Owner's choices (2026-12-05): the deed-tag list as proposed; trading moves standing only a little, killing and contracts most; independent worlds have values of their own.
-  - **Contracts (part 3): planned** (DESIGN.md §6b "How each Stage 9 type works", Draft 73). Owner's choices (2026-12-06): independent worlds pay from a purse of their market sales; smuggling of banned goods into a rival's world, costing the holder influence; rescue of stranded wrecks from failed escapes; NPC crews take contracts in this part (part 4 is crew records and opinions of ships met); hired freighters left alone. Order: content, boards, beliefs, planner, delivery, scouting, rescue, smuggling, failure, player commands, sweep and chronicle. Exit: every §4 criterion still passes (hunger above all); contracts come from shortages and desires and NPCs take them; standing does not snowball; the hourly trader step costs at most about 10% more.
+  - **Contracts (part 3): built** (DESIGN.md §6b "As built (Stage 9 part 3)", Draft 74; planned as §6b "How each Stage 9 type works", Draft 73). Owner's choices (2026-12-06): independent worlds pay from a purse of their market sales; smuggling of banned goods into a rival's world, costing the holder influence; rescue of stranded wrecks from failed escapes; NPC crews take contracts in this part (part 4 is crew records and opinions of ships met); hired freighters left alone. Order: content, boards, beliefs, planner, delivery, scouting, rescue, smuggling, failure, player commands, sweep and chronicle. Exit: every §4 criterion still passes (hunger above all); contracts come from shortages and desires and NPCs take them; standing does not snowball; the hourly trader step costs at most about 10% more.
   - **What the player screens must show** (collected as the stage is built; designed later with `/ui-screen`):
     - The escape choice when attacked, asked first or not: run, dump cargo and run, or surrender, with the odds and what each risks (the game pauses). Today the player's crew answers by the AI rule.
     - The toll card: that refusing means the escape choice, the chance of losing the ship, and the 3 days' passage paying buys.
@@ -152,6 +152,13 @@ Federation, Merchants, Cromdar and Pirates first. The overall exit is unchanged:
     - Being turned away: by the world itself or by its faction's blacklist, until when you will not try again, and a new leader lifting a blacklist.
     - Your own alignment (principled or mercenary, merciful or ruthless).
     - The tolls you paid or refused as deeds that factions hear of.
+    - Contract boards: the boards of the system you are in, live, and the summaries of distant boards with their age; each contract's task, reward, bond, deadline and who pays (a faction, or an independent world's purse).
+    - Illegal contracts called out: smuggling breaks the target world's law, the chance of being caught there (a fleet in the system makes it likely), and the alignment it costs.
+    - A contract taken by someone else first, or lapsed (the shortage it was for ended).
+    - Your contract under way: what is left to do, where to go next, the deadline, and that abandoning it is breaking the contract (standing lost and the bond with it).
+    - Being refused contracts at Marked or worse.
+    - Stranded crews: a rescue's deadline is the day the crew runs out; bringing a crew home.
+    - Smuggling caught: the goods taken and the deed recorded against you.
 - Exit: contracts emerge from shortages and desires; reputation does not snowball; the bot tips close factions but cannot carry a dying one.
 
 ### Stages 10-12: Remaining factions (one stage per group)
