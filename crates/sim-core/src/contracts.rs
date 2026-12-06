@@ -242,6 +242,22 @@ impl Contracts {
         u32::try_from(n.count()).unwrap_or(u32::MAX)
     }
 
+    /// The summary of `world`'s board a visitor writes down: untaken
+    /// contracts there, by kind.
+    #[must_use]
+    pub fn board(&self, world: u16) -> [u8; KINDS] {
+        let mut b = [0u8; KINDS];
+        for c in self
+            .list
+            .iter()
+            .filter(|c| c.offer.at == world && c.taker.is_none())
+        {
+            let k = usize::from(c.offer.task.kind());
+            b[k] = b[k].saturating_add(1);
+        }
+        b
+    }
+
     /// Contracts paid by faction `f` of `kind`, taken or not.
     #[must_use]
     pub fn count_by(&self, f: u8, kind: u8) -> u32 {

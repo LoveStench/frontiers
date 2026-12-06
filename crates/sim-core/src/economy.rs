@@ -505,6 +505,7 @@ fn local_markets<'a>(
                 met_pct: world.met_pct,
                 influence: &world.influence,
                 forces: &world.forces,
+                board: [0; crate::contracts::KINDS],
             }
         })
         .collect()

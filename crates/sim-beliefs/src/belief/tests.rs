@@ -13,6 +13,7 @@ fn seen(world: u16, day: u32, short: u32) -> Sighting {
         met_pct: 100,
         influence: Vec::new(),
         forces: Vec::new(),
+        board: [0; 4],
     }
 }
 

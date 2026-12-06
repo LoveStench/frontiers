@@ -377,7 +377,10 @@ impl Economy {
     /// first writing down the markets there as it last saw them.
     pub(crate) fn depart(&mut self, i: usize, from: u16, (path, land): (&[u16], u16), hour: u64) {
         let here = &self.system_worlds[usize::from(from)];
-        let local = local_markets(&self.worlds, &self.short, here);
+        let mut local = local_markets(&self.worlds, &self.short, here);
+        for m in &mut local {
+            m.board = self.contracts.board(m.world);
+        }
         let cap = self.traders[i].memory_cap;
         self.traders[i].observe(from, self.day, &local, cap);
         let Some((&to, rest)) = path.split_first() else {

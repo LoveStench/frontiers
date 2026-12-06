@@ -106,3 +106,17 @@ fn chance_extremes_never_and_always() {
     assert!((0..50).all(|_| !b.chance(0)));
     assert!((0..50).all(|_| b.chance(100)));
 }
+
+#[test]
+fn board_counts_untaken_contracts_at_the_world_by_kind() {
+    let mut b = board();
+    b.post(scout(1), Payer::World(1), false);
+    b.post(delivery(1, 0), Payer::World(1), false);
+    let taken = b.post(delivery(1, 1), Payer::World(1), false);
+    b.post(scout(2), Payer::World(2), false);
+    if let Some(c) = b.get_mut(taken) {
+        c.taker = Some(Taker { trader: 0, crew: 0 });
+    }
+    assert_eq!(b.board(1), [1, 1, 0, 0]);
+    assert_eq!(b.board(5), [0; KINDS]);
+}

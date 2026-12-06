@@ -66,6 +66,7 @@ fn seen(world: u16, system: u16, (stock, target): (u32, u32), force: u16) -> Sig
         met_pct: 100,
         influence: Vec::new(),
         forces: vec![force],
+        board: [0; 4],
     }
 }
 
@@ -90,6 +91,7 @@ impl Stall {
             met_pct: 100,
             influence: &[],
             forces: &[],
+            board: [0; 4],
         }
     }
 }
