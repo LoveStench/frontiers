@@ -8,6 +8,7 @@ pub mod faction;
 pub mod favours;
 pub mod navy;
 pub mod pirate;
+pub mod posting;
 pub mod supply;
 pub mod trader;
 pub mod war;

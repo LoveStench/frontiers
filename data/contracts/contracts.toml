@@ -56,7 +56,7 @@ per_faction = 1
 # wreck rather than killed.
 stranded_pct = 50
 # Days a stranded crew lasts.
-stranded_days = 20
+stranded_days = 30
 reward = 5000
 
 [smuggle]
@@ -66,7 +66,7 @@ units = 50
 reward_pct = 250
 # Influence the rival loses at the world for each delivery that lands
 # (of 1000, faction tuning `[influence]`).
-influence = 20
+influence = 5
 # Chance (%) of being caught with a faction fleet of the holder in the
 # system, and without one.
 caught_pct = 50

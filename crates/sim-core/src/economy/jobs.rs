@@ -347,7 +347,8 @@ impl Economy {
     /// The day's review of every contract: lapsed ones go back to their
     /// payers, ones out of time fail, ones whose crew was lost fail without
     /// a deed (no one is left to blame), and stranded crews no one reached
-    /// are lost.
+    /// are lost. A rescue's deadline is the day its crew runs out, so
+    /// reaching it too late is failing it.
     pub(crate) fn contracts_daily(&mut self) {
         let today = self.day;
         let ids: Vec<u32> = self.contracts.list.iter().map(|c| c.offer.id).collect();
@@ -374,8 +375,6 @@ impl Economy {
             self.fail(id, false, false);
         } else if c.offer.deadline < today {
             self.fail(id, true, false);
-        } else if !c.homeward && self.wreck_gone(&c, today) {
-            self.withdraw_taken(id);
         }
     }
 
@@ -412,22 +411,6 @@ impl Economy {
         if let Some(c) = self.contracts.remove(id) {
             self.refund(c.payer, c.offer.reward);
             self.contracts.stats.lapsed[usize::from(c.offer.task.kind())] += 1;
-        }
-    }
-
-    /// A taken contract that can no longer be done through no fault of its
-    /// crew is taken down: bond back to the crew, reward to the payer.
-    fn withdraw_taken(&mut self, id: u32) {
-        let Some(c) = self.contracts.remove(id) else {
-            return;
-        };
-        self.refund(c.payer, c.offer.reward);
-        self.contracts.stats.lapsed[usize::from(c.offer.task.kind())] += 1;
-        if let Some(tk) = c.taker
-            && let Some(t) = self.traders.get_mut(tk.trader as usize)
-        {
-            t.credits += c.offer.bond;
-            t.job = None;
         }
     }
 

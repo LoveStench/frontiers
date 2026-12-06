@@ -314,27 +314,23 @@ fn daily_taker_lost_fails_without_deed() {
 }
 
 #[test]
-fn daily_rescue_whose_crew_died_is_withdrawn_with_bond_back() {
+fn daily_untaken_rescue_lapses_when_its_crew_runs_out() {
     let mut e = setup();
     let (w, s) = docked(&mut e);
     let (far, fs) = elsewhere(&e, s);
     e.contracts.tuning.rescue.stranded_pct = 100;
     e.lose(1, fs, 10_000);
-    let id = post(
-        &mut e,
-        Task::Rescue {
-            system: fs,
-            world: far,
-        },
-        (w, s),
-        100,
-    );
+    let task = Task::Rescue {
+        system: fs,
+        world: far,
+    };
+    let id = post(&mut e, task, (w, s), 0);
     e.contracts.wrecks[0].contract = Some(id);
-    assert_eq!(e.take(0, id, 0), Ok(()));
-    e.day = e.contracts.wrecks[0].until + 1;
+    e.contracts.wrecks[0].until = 10;
+    e.day = 11;
     e.contracts_daily();
-    assert!(e.contracts.get(id).is_none() && e.traders[0].job.is_none());
-    assert_eq!(e.traders[0].credits, 1_000);
+    assert!(e.contracts.get(id).is_none());
+    assert_eq!(e.contracts.stats.lapsed[2], 1);
     assert!(e.contracts.wrecks.is_empty());
 }
 

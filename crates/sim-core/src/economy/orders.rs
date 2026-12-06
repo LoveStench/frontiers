@@ -3,6 +3,7 @@
 //! obeys, then carried out by the shared functions in `trading`.
 
 use super::Economy;
+pub use super::jobs::TakeError;
 use super::trader::{Pilot, Place};
 use crate::event::EventKind;
 
@@ -21,6 +22,11 @@ pub enum Order {
     TravelTo { system: u16, world: Option<u16> },
     /// Stop at the next system on the route.
     Stop,
+    /// Take contract `contract` from the board of the planet you are at.
+    Take { contract: u32 },
+    /// Give up the contract you have (a `break_contract` deed; the bond
+    /// is lost).
+    Abandon,
 }
 
 /// Why an order was refused. The text is shown to the player.
@@ -58,6 +64,10 @@ pub enum OrderError {
     NoRoute,
     /// The planet turns your crew away (Anathema with it or its holder).
     Refused,
+    /// A contract order could not be carried out.
+    Contract(TakeError),
+    /// You have no contract to give up.
+    NoContract,
 }
 
 impl std::fmt::Display for OrderError {
@@ -88,11 +98,25 @@ impl std::fmt::Display for OrderError {
             Self::AlreadyThere => f.write_str("You're already there."),
             Self::NoRoute => f.write_str("No route there on your charts."),
             Self::Refused => f.write_str("They won't deal with your crew here."),
+            Self::Contract(e) => f.write_str(contract_text(*e)),
+            Self::NoContract => f.write_str("You have no contract to give up."),
         }
     }
 }
 
 impl std::error::Error for OrderError {}
+
+/// What the player is told when a contract cannot be taken.
+fn contract_text(e: TakeError) -> &'static str {
+    match e {
+        TakeError::NotDocked => "You can only take a contract while docked.",
+        TakeError::Gone => "That contract is gone: someone else took it, or it lapsed.",
+        TakeError::NotHere => "You take a contract only at the planet that posted it.",
+        TakeError::Busy => "You already have a contract or a hire.",
+        TakeError::Refused => "They won't give your crew contracts here.",
+        TakeError::Bond => "You can't put up the bond.",
+    }
+}
 
 impl Economy {
     /// Carries out `order` for trader `i` at game hour `hour`.
@@ -105,6 +129,12 @@ impl Economy {
             Order::Sell { world, good, qty } => self.order_sell(i, (world, good, qty), hour),
             Order::TravelTo { system, world } => self.order_travel(i, (system, world), hour),
             Order::Stop => self.order_stop(i),
+            Order::Take { contract } => self.take(i, contract, hour).map_err(OrderError::Contract),
+            Order::Abandon => {
+                let id = self.traders[i].job.ok_or(OrderError::NoContract)?;
+                self.fail(id, true, false);
+                Ok(())
+            }
         }
     }
 

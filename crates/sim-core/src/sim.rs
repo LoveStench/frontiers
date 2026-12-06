@@ -356,6 +356,7 @@ impl Sim {
             factions::deliver(&mut self.factions, system, (&t.memory, &raids), today);
             self.hear_deeds(i, system);
             self.hear_raids(i, system);
+            self.hear_of_wrecks(i, system);
         }
     }
 
