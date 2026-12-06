@@ -31,6 +31,10 @@ pub struct BoardTuning {
     pub purse_pct: u32,
     /// A faction posts only from credits above its reserve x this / 100.
     pub reserve_pct: u32,
+    /// Share (%) of its daily levy a faction puts into its contract fund.
+    pub levy_pct: u32,
+    /// Most its contract fund holds, in days of its levy.
+    pub fund_days: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -102,6 +106,9 @@ fn check(file: &str, c: &ContractsContent, errors: &mut Errors) {
     }
     if b.purse_pct > 100 {
         errors.push(file, "[board] purse_pct runs 0-100");
+    }
+    if b.levy_pct > 100 || b.fund_days > 365 {
+        errors.push(file, "[board] levy_pct runs 0-100 and fund_days 0-365");
     }
     let d = &c.delivery;
     if d.max_units == 0 || d.days == 0 || d.big_days == 0 {

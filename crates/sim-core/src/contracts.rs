@@ -151,6 +151,10 @@ pub struct Contracts {
     pub tags: ContractTags,
     /// Goods each faction bans (bitset by good, by faction index).
     pub banned: Vec<u32>,
+    /// Credits each faction has set aside for new contracts (by faction
+    /// index): filled daily from its levy, drawn on as it posts.
+    #[serde(default)]
+    pub funds: Vec<u64>,
     rng: RngStream,
 }
 
@@ -174,6 +178,7 @@ impl Contracts {
                 break_contract: tag("break_contract"),
             },
             banned: ids.iter().map(|id| banned_goods(content, id)).collect(),
+            funds: vec![0; ids.len()],
             rng: RngStream::derive(
                 seed,
                 StreamKey {
@@ -295,6 +300,9 @@ impl Contracts {
             let aboard = w.aboard.map_or(0, |a| 1 << 32 | u64::from(a));
             h.write_u64(contract);
             h.write_u64(aboard);
+        }
+        for f in &self.funds {
+            h.write_u64(*f);
         }
         let s = &self.stats;
         for row in [s.posted, s.taken, s.done, s.failed, s.lapsed] {

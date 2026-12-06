@@ -38,6 +38,7 @@ fn rich(s: &mut Sim) {
     for f in &mut s.factions {
         f.treasury = f.reserve + 1_000_000;
     }
+    s.economy.contracts.funds.fill(1_000_000);
 }
 
 #[test]
@@ -129,4 +130,47 @@ fn return_refunds_go_back_to_the_treasury() {
     s.return_refunds();
     assert_eq!(s.factions[0].treasury, was + 250);
     assert!(s.economy.refunds.is_empty());
+}
+
+#[test]
+fn contract_budgets_nothing_below_the_reserve() {
+    let mut s = sim();
+    s.factions[0].treasury = s.factions[0].reserve;
+    assert_eq!(s.contract_budgets()[0], 0);
+}
+
+#[test]
+fn fill_funds_adds_a_share_of_the_levy_up_to_the_cap() {
+    let mut s = sim();
+    let b = s.economy.contracts.tuning.board;
+    let levy = s.accounts(0).0;
+    assert!(levy > 0);
+    s.fill_funds();
+    assert_eq!(
+        s.economy.contracts.funds[0],
+        levy * u64::from(b.levy_pct) / 100
+    );
+    s.economy.contracts.funds[0] = levy * u64::from(b.fund_days);
+    s.fill_funds();
+    assert_eq!(s.economy.contracts.funds[0], levy * u64::from(b.fund_days));
+}
+
+#[test]
+fn contract_budgets_is_the_fund_when_the_treasury_covers_it() {
+    let mut s = sim();
+    rich(&mut s);
+    s.economy.contracts.funds[0] = 700;
+    assert_eq!(s.contract_budgets()[0], 700);
+}
+
+#[test]
+fn contracts_day_spending_comes_out_of_the_fund() {
+    let mut s = sim();
+    rich(&mut s);
+    let was = s.factions[0].treasury;
+    s.contracts_day();
+    let spent = was - s.factions[0].treasury;
+    let levy = s.accounts(0).0;
+    let filled = 1_000_000_u64.min(levy * u64::from(s.economy.contracts.tuning.board.fund_days));
+    assert_eq!(s.economy.contracts.funds[0], filled.saturating_sub(spent));
 }

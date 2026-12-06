@@ -20,6 +20,12 @@ purse_pct = 3
 # A faction keeps this share (%) of its reserve untouched by contracts
 # (it posts only from credits above its reserve x this / 100).
 reserve_pct = 100
+# A faction pays for contracts from a fund filled each day with this share
+# (%) of its daily levy, so contracts spend from its income, not its
+# savings.
+levy_pct = 15
+# Most the fund holds, in days of its levy.
+fund_days = 10
 
 [delivery]
 # A world short of a good it needs posts for it: the delivery goes into

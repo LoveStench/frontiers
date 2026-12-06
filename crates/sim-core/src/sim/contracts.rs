@@ -23,6 +23,7 @@ impl Sim {
     /// Reviews every board, then posts the day's contracts.
     pub(super) fn contracts_day(&mut self) {
         self.economy.contracts_daily();
+        self.fill_funds();
         let mut budgets = self.contract_budgets();
         let before = budgets.clone();
         self.economy.post_deliveries(&mut budgets);
@@ -31,8 +32,12 @@ impl Sim {
         }
         self.post_rescues(&mut budgets);
         for (f, (was, left)) in before.iter().zip(&budgets).enumerate() {
+            let spent = was - left;
             if let Some(faction) = self.factions.get_mut(f) {
-                faction.treasury = faction.treasury.saturating_sub(was - left);
+                faction.treasury = faction.treasury.saturating_sub(spent);
+            }
+            if let Some(fund) = self.economy.contracts.funds.get_mut(f) {
+                *fund = fund.saturating_sub(spent);
             }
         }
         self.return_refunds();
@@ -235,13 +240,33 @@ impl Sim {
         best.map(|(_, f)| f)
     }
 
-    /// What each faction may set aside for contracts today: its treasury
-    /// above its reserve (x `reserve_pct` %).
+    /// Each faction's contract fund takes `levy_pct` % of its daily levy,
+    /// up to `fund_days` of it.
+    fn fill_funds(&mut self) {
+        let b = self.economy.contracts.tuning.board;
+        for i in 0..self.factions.len() {
+            let levy = self.accounts(i).0;
+            let funds = &mut self.economy.contracts.funds;
+            if funds.len() <= i {
+                funds.resize(i + 1, 0);
+            }
+            let cap = levy * u64::from(b.fund_days);
+            funds[i] = (funds[i] + levy * u64::from(b.levy_pct) / 100).min(cap);
+        }
+    }
+
+    /// What each faction may set aside for contracts today: its contract
+    /// fund, as far as its treasury above its reserve (x `reserve_pct` %)
+    /// covers it.
     fn contract_budgets(&self) -> Vec<u64> {
         let pct = u64::from(self.economy.contracts.tuning.board.reserve_pct);
-        self.factions
-            .iter()
-            .map(|f| f.treasury.saturating_sub(f.reserve * pct / 100))
+        let funds = &self.economy.contracts.funds;
+        (0..self.factions.len())
+            .map(|i| {
+                let f = &self.factions[i];
+                let spare = f.treasury.saturating_sub(f.reserve * pct / 100);
+                spare.min(funds.get(i).copied().unwrap_or(0))
+            })
             .collect()
     }
 
