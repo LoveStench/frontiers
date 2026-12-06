@@ -20,16 +20,17 @@ type Picks = (
 );
 
 impl Sim {
-    /// Reviews every board, then posts the day's contracts.
+    /// Reviews every board, then posts the day's contracts: the hubs' few
+    /// first, then local deliveries from what is left of each fund.
     pub(super) fn contracts_day(&mut self) {
         self.economy.contracts_daily();
         self.fill_funds();
         let mut budgets = self.contract_budgets();
         let before = budgets.clone();
-        self.economy.post_deliveries(&mut budgets);
         for f in 0..self.factions.len() {
             self.post_for(f, &mut budgets);
         }
+        self.economy.post_deliveries(&mut budgets);
         self.post_rescues(&mut budgets);
         for (f, (was, left)) in before.iter().zip(&budgets).enumerate() {
             let spent = was - left;

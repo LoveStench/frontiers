@@ -23,7 +23,7 @@ reserve_pct = 100
 # A faction pays for contracts from a fund filled each day with this share
 # (%) of its daily levy, so contracts spend from its income, not its
 # savings.
-levy_pct = 15
+levy_pct = 5
 # Most the fund holds, in days of its levy.
 fund_days = 10
 
@@ -52,7 +52,7 @@ bond_pct = 25
 # A faction posts for fresh news of the system bordering its own that it
 # knows least about, once its news of it is this many days old.
 stale_days = 60
-reward = 3000
+reward = 1500
 days = 40
 # Open scouting contracts a faction keeps at once.
 per_faction = 1
@@ -67,9 +67,9 @@ reward = 5000
 
 [smuggle]
 # A faction pays to get goods banned by a rival into that rival's world.
-units = 50
+units = 20
 # Reward, % of the goods' base value.
-reward_pct = 250
+reward_pct = 200
 # Influence the rival loses at the world for each delivery that lands
 # (of 1000, faction tuning `[influence]`).
 influence = 5

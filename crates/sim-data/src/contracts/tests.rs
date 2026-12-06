@@ -61,6 +61,6 @@ fn parse_fund_days_over_a_year_is_error() {
 
 #[test]
 fn parse_levy_pct_over_100_is_error() {
-    let (_, errors) = parsed(&REAL.replace("levy_pct = 15", "levy_pct = 101"));
+    let (_, errors) = parsed(&REAL.replace("levy_pct = 5", "levy_pct = 101"));
     assert!(errors.iter().any(|e| e.contains("levy_pct")), "{errors:?}");
 }
