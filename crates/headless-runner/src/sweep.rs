@@ -525,19 +525,21 @@ pub fn lowest_trade_pct(daily: &[u64]) -> u64 {
     lowest.unwrap_or(0)
 }
 
+/// The header of the seeds table, one line.
+const SEEDS_HEADER: &str = "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
+     largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
+     pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
+     war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,\
+     standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,\
+     contracts_posted,contracts_taken,contracts_done,contracts_failed,contracts_caught,contracts_rescued,\
+     crew_records,crew_opinions_x10,crew_liked_pm,crew_hostile_pm,crews_witnessed,crews_gossip,\
+     hegemonies,hegemony_on_time,hegemony_overdue,longest_hegemony_days,top_hegemony_score,\
+     favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,churn_busiest,millis,failures\n";
+
 fn write_tables(runs: &[SeedRun]) -> Result<(), String> {
     let mut years =
         String::from("seed,year,trade_per_day,shortage_worlds,shortages_started,people\n");
-    let mut seeds = String::from(
-        "seed,pass,lowest_trade_pct,later_shortages,hungry_permille,worst_world_hungry_permille,\
-         largest_faction_pct,smallest_faction_worlds,independent_pct,changed_hands,pacts_signed,\
-         pacts_lapsed,pacts_broken,successions,wars,battles,ships_lost,longest_war_days,\
-         war_price_pct,raids,raid_rate_x10,pirate_cells,pirate_ships,pirate_gap_days,traders_lost,clans_mean_x10,\
-         standing_honoured_pm,standing_welcome_pm,standing_hostile_pm,worlds_refusing,\
-         contracts_posted,contracts_taken,contracts_done,contracts_failed,contracts_caught,contracts_rescued,\n         crew_records,crew_opinions_x10,crew_liked_pm,crew_hostile_pm,crews_witnessed,crews_gossip,hegemonies,hegemony_on_time,\
-         hegemony_overdue,longest_hegemony_days,top_hegemony_score,favours_spent,richest_treasury,fates,churn_mean_x10,churn_quietest,\
-         churn_busiest,millis,failures\n",
-    );
+    let mut seeds = String::from(SEEDS_HEADER);
     for r in runs {
         for y in &r.years {
             let _ = writeln!(
@@ -651,6 +653,18 @@ fn seed_failures(runs: &[SeedRun]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seeds_header_is_one_line_of_plain_names() {
+        let body = SEEDS_HEADER.strip_suffix('\n').unwrap_or("");
+        assert!(!body.is_empty());
+        assert!(
+            body.split(',').all(|c| !c.is_empty()
+                && c.chars()
+                    .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')),
+            "{body}"
+        );
+    }
 
     #[test]
     fn lowest_trade_pct_steady_trade_is_100() {
