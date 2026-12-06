@@ -16,7 +16,7 @@ use crate::hash::StateHasher;
 use crate::rng::{RngStream, StreamKey};
 
 pub use news::Deed;
-pub use opinions::{Opinions, shifted, tier};
+pub use opinions::{Opinions, drifted, shifted, tier};
 
 mod news;
 mod opinions;

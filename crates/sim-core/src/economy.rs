@@ -8,6 +8,7 @@ pub use sim_beliefs::{chart, market};
 mod hire;
 mod jobs;
 mod losses;
+mod meetings;
 pub mod orders;
 mod planning;
 mod player;
@@ -23,6 +24,7 @@ use sim_data::Content;
 use sim_data::economy::{MarketTuning, ProductionTuning, TraderTuning};
 
 use crate::contracts::Contracts;
+use crate::crews::Crews;
 use crate::event::EventKind;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
@@ -115,8 +117,13 @@ pub struct Economy {
     pub reputation: Reputation,
     /// Every world's contract board and the stranded crews (§6b).
     pub contracts: Contracts,
+    /// Every crew's record and its opinions of the ships it has met.
+    pub crews: Crews,
     /// The id the next new crew gets.
     pub(crate) next_crew: u32,
+    /// Traders docked at each world (a cache, not state).
+    #[serde(skip)]
+    pub(crate) docked: meetings::DockIndex,
 }
 
 impl Economy {
@@ -124,9 +131,7 @@ impl Economy {
     #[must_use]
     pub fn new(galaxy: &Galaxy, content: &Content, seed: u64) -> Self {
         let e = &content.economy;
-        let rates = Rates::for_types(&galaxy.world_types, e);
-        let mut rng = RngStream::derive(seed, key(SUBSYSTEM_ECONOMY, 0));
-        let worlds = populate(galaxy, &rates, &e.tuning.market, &mut rng);
+        let (rates, worlds, mut rng) = first_worlds(galaxy, content, seed);
         let mut economy = Self {
             worlds,
             traders: Vec::new(),
@@ -157,11 +162,12 @@ impl Economy {
             parallel: false,
             reputation: Reputation::of_content(content, galaxy.worlds.len(), seed),
             contracts: Contracts::of_content(content, seed),
+            crews: Crews::of_content(content, seed),
+            docked: meetings::DockIndex::default(),
             next_crew: 0,
         };
         economy.reprice_all();
-        economy.place_traders(galaxy.systems.len(), seed, &mut rng);
-        economy.add_player(galaxy, seed);
+        economy.place_traders(galaxy, seed, &mut rng);
         economy
     }
 
@@ -173,7 +179,9 @@ impl Economy {
         self.stats.people = self.worlds.iter().map(|w| w.people).sum();
     }
 
-    fn place_traders(&mut self, systems: usize, seed: u64, rng: &mut RngStream) {
+    /// Places the NPC traders, then the player's.
+    fn place_traders(&mut self, galaxy: &Galaxy, seed: u64, rng: &mut RngStream) {
+        let systems = galaxy.systems.len();
         let count = systems * self.trading.per_ten_systems as usize / 10;
         for id in 0..count {
             let system = u16::try_from(crate::galaxy::index(rng, systems)).unwrap_or(0);
@@ -196,11 +204,12 @@ impl Economy {
                 hire: None,
                 chart: Chart::all(systems),
                 rng: RngStream::derive(seed, key(SUBSYSTEM_TRADER, id as u64)),
-                crew: self.new_crew(),
+                crew: self.new_crew(self.traders.len(), system),
                 alignment: [0, 0],
                 refused: Vec::new(),
                 told: Vec::new(),
                 job: None,
+                heard_boards: Vec::new(),
             };
             let here = &self.system_worlds[usize::from(system)];
             t.observe(
@@ -211,12 +220,16 @@ impl Economy {
             );
             self.traders.push(t);
         }
+        self.add_player(galaxy, seed);
     }
 
-    /// A new crew's id.
-    pub(crate) fn new_crew(&mut self) -> u32 {
+    /// A new crew's id, for trader slot `slot`, its record founded today
+    /// at `home`.
+    pub(crate) fn new_crew(&mut self, slot: usize, home: u16) -> u32 {
         let id = self.next_crew;
         self.next_crew += 1;
+        let slot = u32::try_from(slot).unwrap_or(u32::MAX);
+        self.crews.found(id, (slot, home), self.day);
         id
     }
 
@@ -327,6 +340,7 @@ impl Economy {
         s.peak_daily = s.peak_daily.max(s.traded_today);
         s.traded_today = 0;
         s.people = self.worlds.iter().map(|w| w.people).sum();
+        self.crews.daily(self.day);
         self.day += 1;
     }
 
@@ -449,7 +463,22 @@ impl Economy {
         h.write_u64(u64::from(self.next_crew));
         self.reputation.hash_into(h);
         self.contracts.hash_into(h);
+        self.crews.hash_into(h);
     }
+}
+
+/// Each world type's rates, every world populated, and the economy's RNG
+/// stream after populating them.
+fn first_worlds(
+    galaxy: &Galaxy,
+    content: &Content,
+    seed: u64,
+) -> (Vec<Rates>, Vec<WorldEconomy>, RngStream) {
+    let e = &content.economy;
+    let rates = Rates::for_types(&galaxy.world_types, e);
+    let mut rng = RngStream::derive(seed, key(SUBSYSTEM_ECONOMY, 0));
+    let worlds = populate(galaxy, &rates, &e.tuning.market, &mut rng);
+    (rates, worlds, rng)
 }
 
 /// The hub world type's index, if the galaxy has one.

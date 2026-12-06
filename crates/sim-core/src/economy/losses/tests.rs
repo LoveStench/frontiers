@@ -208,3 +208,49 @@ fn lose_commanded_captain_still_has_deeds_to_tell() {
     e.lose(p, 0, 10);
     assert_eq!(e.traders[p].told, vec![(1, 0)]);
 }
+
+fn fate_of(e: &Economy, crew: u32) -> Option<crate::crews::Fate> {
+    e.crews.get(crew).map(|r| r.fate)
+}
+
+#[test]
+fn every_trader_starts_with_a_record() {
+    let e = setup();
+    assert!(e.traders.iter().all(|t| e.crews.get(t.crew).is_some()));
+    assert_eq!(e.crews.living(), e.traders.len());
+}
+
+#[test]
+fn lose_records_where_the_crew_was_lost() {
+    let mut e = setup();
+    let crew = e.traders[0].crew;
+    e.day = 12;
+    e.lose(0, 4, 0);
+    let lost = crate::crews::Fate::Lost { day: 12, system: 4 };
+    assert_eq!(fate_of(&e, crew), Some(lost));
+}
+
+#[test]
+fn restart_planner_old_crew_dies_and_a_new_one_is_founded() {
+    let mut e = setup();
+    let old = e.traders[0].crew;
+    e.lose(0, 4, 0);
+    e.restart(0, 2, 0);
+    let dead = matches!(
+        fate_of(&e, old),
+        Some(crate::crews::Fate::Dead { system: 4, .. })
+    );
+    assert!(dead, "{:?}", fate_of(&e, old));
+    let new = e.crews.get(e.traders[0].crew).map(|r| (r.home, r.fate));
+    assert_eq!(new, Some((2, crate::crews::Fate::Active)));
+}
+
+#[test]
+fn restart_commanded_captain_lives_on_in_a_new_ship() {
+    let mut e = setup();
+    let p = e.player.unwrap_or_else(|| panic!("no player"));
+    let crew = e.traders[p].crew;
+    e.lose(p, 4, 0);
+    e.restart(p, 2, 0);
+    assert_eq!(fate_of(&e, crew), Some(crate::crews::Fate::Active));
+}

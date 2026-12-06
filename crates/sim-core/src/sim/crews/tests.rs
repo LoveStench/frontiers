@@ -118,3 +118,16 @@ fn a_crew_away_from_hubs_hears_nothing() {
     s.hear_raids(0, away);
     assert!(s.economy.traders[0].avoid.is_empty());
 }
+
+#[test]
+fn a_year_of_crews_meets_and_stays_bounded() {
+    let mut s = sim();
+    s.step_hours(24 * 365);
+    let c = &s.economy.crews;
+    let cap = 16;
+    assert!(c.stats.witnessed > 0, "no crew saw another's deed");
+    assert!(c.live.iter().all(|l| l.met.len() <= cap));
+    let live = s.economy.traders.iter().map(|t| t.crew);
+    let known = live.filter(|&crew| c.get(crew).is_some()).count();
+    assert_eq!(known, s.economy.traders.len());
+}

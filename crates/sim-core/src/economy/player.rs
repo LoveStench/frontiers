@@ -22,7 +22,7 @@ impl Economy {
             }
         }
         let id = self.traders.len();
-        let crew = self.new_crew();
+        let crew = self.new_crew(id, system);
         let world = self.port(system);
         self.traders.push(Trader {
             pilot: Pilot::Commands,
@@ -46,6 +46,7 @@ impl Economy {
             refused: Vec::new(),
             told: Vec::new(),
             job: None,
+            heard_boards: Vec::new(),
         });
         self.player = Some(id);
     }

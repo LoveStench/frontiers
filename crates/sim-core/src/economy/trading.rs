@@ -87,6 +87,8 @@ impl Economy {
             world,
             until,
         };
+        self.note_docked(i, world);
+        self.gossip(i, world);
     }
 
     pub(super) fn sell_all(&mut self, i: usize, world: u16, hour: u64) {
@@ -207,14 +209,17 @@ impl Economy {
         let t = &mut self.traders[i];
         self.reputation.deed(t.crew, tag, w, day);
         self.reputation.align(&mut t.alignment, tag);
+        self.witnessed(i, w, tag);
     }
 
     /// Trader `i`, docking at world `w`, tells of what it did in space.
     fn tell_deeds(&mut self, i: usize, w: u16) {
         let day = self.day;
         let t = &mut self.traders[i];
-        for (tag, _) in t.told.drain(..) {
-            self.reputation.tell(t.crew, tag, w, day);
+        let told: Vec<u8> = t.told.drain(..).map(|(tag, _)| tag).collect();
+        for tag in told {
+            self.reputation.tell(self.traders[i].crew, tag, w, day);
+            self.witnessed(i, w, tag);
         }
     }
 

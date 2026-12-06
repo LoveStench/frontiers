@@ -104,7 +104,16 @@ pub struct Trader {
     /// The contract it has taken, if any (§6b).
     #[serde(default)]
     pub job: Option<u32>,
+    /// Board summaries friends told it of that are newer than its own
+    /// sightings: (world, open contracts by kind, day seen). At most one
+    /// per world it remembers (DESIGN.md §5c gossip).
+    #[serde(default)]
+    pub heard_boards: Vec<HeardBoard>,
 }
+
+/// A board summary heard from a friend: (world, open contracts by kind,
+/// the day it was seen).
+pub type HeardBoard = (u16, [u8; sim_beliefs::contract::KINDS], u32);
 
 impl Trader {
     /// Remembers today's prices at every local market, keeping the newest
@@ -232,6 +241,27 @@ impl Trader {
         self.avoid.push((system, until));
     }
 
+    /// The freshest board summary it knows for world `w`, from its own
+    /// sighting or a friend's: (open contracts by kind, day seen).
+    #[must_use]
+    pub fn board_of(&self, w: u16) -> Option<([u8; sim_beliefs::contract::KINDS], u32)> {
+        let seen = self.memory.iter().find(|s| s.world == w)?;
+        let heard = self.heard_boards.iter().find(|b| b.0 == w);
+        match heard {
+            Some(&(_, board, day)) if day > seen.day => Some((board, day)),
+            _ => Some((seen.board, seen.day)),
+        }
+    }
+
+    /// The planet it is docked at, if any.
+    #[must_use]
+    pub fn docked_world(&self) -> Option<u16> {
+        match self.place {
+            Place::Docked { world, .. } => Some(world),
+            Place::Travelling { .. } | Place::Lost { .. } => None,
+        }
+    }
+
     /// Whether it remembers world `w` turning it away (until a day after
     /// `day`).
     #[must_use]
@@ -315,6 +345,10 @@ impl Trader {
         }
         if let Some(id) = self.job {
             h.write_u64(1 << 40 | u64::from(id));
+        }
+        for &(w, board, day) in &self.heard_boards {
+            h.write_u64(u64::from(w) << 32 | u64::from(day));
+            h.write_u64(u64::from(u32::from_le_bytes(board)));
         }
     }
 
