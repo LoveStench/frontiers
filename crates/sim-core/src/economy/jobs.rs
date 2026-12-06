@@ -8,6 +8,7 @@
 use super::Economy;
 use super::trader::{Pilot, Place};
 use crate::contracts::{Contract, Payer, Taker, Task, Wreck};
+use crate::crews::Count;
 use crate::event::EventKind;
 use crate::factions::INDEPENDENT;
 
@@ -239,6 +240,8 @@ impl Economy {
         let w = self.contracts.wrecks.remove(k);
         self.restart_kept(&w, (c.offer.at_system, c.offer.at), hour);
         self.contracts.stats.rescued += 1;
+        let rescuer = (by, self.traders[i].crew);
+        self.crews.rescued((w.trader, w.crew), rescuer, self.day);
         self.events.push(EventKind::CrewRescued {
             trader: w.trader,
             by,
@@ -264,6 +267,8 @@ impl Economy {
             world,
             until: hour + dock,
         };
+        self.crews.new_ship(w.crew);
+        self.note_docked(w.trader as usize, world);
     }
 
     /// Pays trader `i` contract `id`'s reward and its bond back, and takes
@@ -275,6 +280,8 @@ impl Economy {
         let t = &mut self.traders[i];
         t.credits += c.offer.reward + c.offer.bond;
         t.job = None;
+        let crew = t.crew;
+        self.crews.count(crew, Count::ContractsDone);
         let kind = c.offer.task.kind();
         let s = &mut self.contracts.stats;
         s.done[usize::from(kind)] += 1;
@@ -299,6 +306,7 @@ impl Economy {
         let Some(tk) = c.taker else {
             return;
         };
+        self.crews.count(tk.crew, Count::ContractsFailed);
         let k = tk.trader as usize;
         let same = self.traders.get(k).is_some_and(|t| t.crew == tk.crew);
         if same && self.traders[k].job == Some(id) {
@@ -309,6 +317,9 @@ impl Economy {
             self.reputation.deed(tk.crew, tag, c.offer.at, self.day);
             if same {
                 self.reputation.align(&mut self.traders[k].alignment, tag);
+                if self.traders[k].docked_world() == Some(c.offer.at) {
+                    self.witnessed(k, c.offer.at, tag);
+                }
             }
         }
         self.events.push(EventKind::ContractFailed {

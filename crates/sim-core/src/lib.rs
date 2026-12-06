@@ -9,6 +9,7 @@ pub mod build_id;
 pub mod combat;
 pub mod config;
 pub mod contracts;
+pub mod crews;
 pub mod economy;
 pub mod event;
 pub mod factions;

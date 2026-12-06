@@ -1,0 +1,33 @@
+# Placeholder name lists for crews and their ships (DESIGN.md §5c, Draft
+# 75). A crew is "<crew> <kind>", a ship "<first> <second>"; each part is
+# drawn on the crews' own RNG stream. To be replaced by a writer's lists.
+
+crew = [
+  "Abara", "Bexley", "Calloway", "Dremmet", "Esko", "Faraday", "Gorrin",
+  "Halloran", "Ivers", "Jessup", "Kade", "Lorimer", "Maddox", "Nakamura",
+  "Okafor", "Pell", "Quist", "Rourke", "Saska", "Tamsin", "Ulver", "Vance",
+  "Wexler", "Yarrow", "Zeller", "Ambrose", "Brannock", "Corvin", "Delacroix",
+  "Ferro", "Galloway", "Haskett", "Imre", "Juniper", "Kessler", "Lusk",
+  "Morrow", "Nyberg", "Oduya", "Prentiss", "Rasmussen", "Sallow", "Teague",
+  "Underhill", "Voss", "Whitlock", "Yusuf", "Zane",
+]
+
+kind = [
+  "Haulers", "Freight", "Company", "Brothers", "Sisters", "and Sons",
+  "and Daughters", "Carriers", "Trading", "Outfit", "Shipping", "Line",
+  "Cooperative", "Clan", "Partners", "Free Traders",
+]
+
+ship_first = [
+  "Patient", "Steady", "Quiet", "Rusted", "Second", "Lucky", "Long",
+  "Honest", "Restless", "Late", "Narrow", "Stubborn", "Last", "Bright",
+  "Heavy", "Wandering", "Thrifty", "Grey", "Lean", "Old", "Hungry", "Brave",
+  "Distant", "Little",
+]
+
+ship_second = [
+  "Margin", "Ledger", "Promise", "Harvest", "Courier", "Lantern", "Anchor",
+  "Errand", "Bargain", "Mercy", "Wager", "Compass", "Heron", "Mule",
+  "Tortoise", "Kettle", "Drifter", "Lark", "Hope", "Dividend", "Pilgrim",
+  "Satchel", "Comet", "Widow",
+]

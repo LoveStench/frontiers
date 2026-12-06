@@ -83,6 +83,24 @@ impl Pirates {
         }
         self.bury(events);
         m.fleets.retain(|f| !f.ships.is_empty());
+        self.seen_empty(factions, m);
+    }
+
+    /// A fleet at a system its faction believes holds a haven, where no
+    /// clan has its haven any more (it died, was absorbed or moved), sees
+    /// that and forgets it, so hunters stop guarding empty havens.
+    pub(super) fn seen_empty(&self, factions: &mut [Faction], m: &Military) {
+        for fleet in &m.fleets {
+            let (Some(system), Some(f)) =
+                (fleet.system(), factions.get_mut(usize::from(fleet.owner)))
+            else {
+                continue;
+            };
+            let believed = f.beliefs.havens.contains(&system);
+            if believed && !self.cells.iter().any(|c| c.haven_system == system) {
+                f.beliefs.forget_haven(system);
+            }
+        }
     }
 
     /// The first faction with a fleet in `system`.

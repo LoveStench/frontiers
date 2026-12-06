@@ -6,6 +6,7 @@ pub mod boarding;
 mod content;
 mod content_hash;
 pub mod contracts;
+pub mod crews;
 pub mod economy;
 mod error;
 pub mod factions;

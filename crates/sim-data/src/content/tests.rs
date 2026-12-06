@@ -23,6 +23,8 @@ const CRUISER_CREW: &str = include_str!("../../../../data/scenarios/cruiser_crew
 const HISTORY: &str = include_str!("../../../../data/history/history.toml");
 const REPUTATION: &str = include_str!("../../../../data/factions/reputation.toml");
 const CONTRACTS: &str = include_str!("../../../../data/contracts/contracts.toml");
+const CREWS: &str = include_str!("../../../../data/crews/crews.toml");
+const CREW_NAMES: &str = include_str!("../../../../data/crews/names.toml");
 
 fn real_files() -> Vec<(&'static str, String)> {
     vec![
@@ -49,6 +51,8 @@ fn real_files() -> Vec<(&'static str, String)> {
         ("history/history.toml", HISTORY.to_owned()),
         ("factions/reputation.toml", REPUTATION.to_owned()),
         ("contracts/contracts.toml", CONTRACTS.to_owned()),
+        ("crews/crews.toml", CREWS.to_owned()),
+        ("crews/names.toml", CREW_NAMES.to_owned()),
     ]
 }
 
@@ -343,5 +347,38 @@ fn content_faction_banning_unknown_good_is_error() {
         messages(load(&files))
             .iter()
             .any(|m| m.contains("bans unknown good `moonshine`"))
+    );
+}
+
+#[test]
+fn content_crew_value_for_unknown_tag_is_error() {
+    let mut files = real_files();
+    for (path, text) in &mut files {
+        if *path == "crews/crews.toml" {
+            text.push_str(
+                "
+[values.gloat]
+base = 10
+",
+            );
+        }
+    }
+    let errors = messages(load(&files));
+    assert!(
+        errors.iter().any(|m| m.contains("[values.gloat]")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn content_missing_crew_names_is_error() {
+    let files: Vec<(&str, String)> = real_files()
+        .into_iter()
+        .filter(|(p, _)| *p != "crews/names.toml")
+        .collect();
+    let errors = messages(load(&files));
+    assert!(
+        errors.iter().any(|m| m.contains("crews/names.toml")),
+        "{errors:?}"
     );
 }

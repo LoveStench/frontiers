@@ -58,6 +58,8 @@ impl Economy {
         if t.pilot == Pilot::Planner && !stranded {
             t.told.clear();
         }
+        let crew = t.crew;
+        self.crews.lost(crew, system, self.day);
     }
 
     /// Lost traders whose replacement is due by `hour`, as (trader, the
@@ -87,10 +89,7 @@ impl Economy {
         sim_beliefs::observe::remember(&mut fresh, system, day, &local, self.trading.memory);
         let start = u64::from(self.trading.start_credits);
         let dock = u64::from(self.trading.dock_hours);
-        let crew = match self.traders[i].pilot {
-            Pilot::Planner => self.new_crew(),
-            Pilot::Commands => self.traders[i].crew,
-        };
+        let crew = self.crew_after_loss(i, system);
         let t = &mut self.traders[i];
         t.crew = crew;
         t.hold.clear();
@@ -113,6 +112,26 @@ impl Economy {
             world,
             until,
         };
+        self.note_docked(i, world);
+    }
+}
+
+impl Economy {
+    /// Who crews lost trader `i`'s slot as it starts over at `system`: a
+    /// planner's crew is dead and a new one is founded; a commanded
+    /// trader's captain lives on in a new ship.
+    fn crew_after_loss(&mut self, i: usize, system: u16) -> u32 {
+        let old = self.traders[i].crew;
+        match self.traders[i].pilot {
+            Pilot::Planner => {
+                self.crews.died(old, self.day);
+                self.new_crew(i, system)
+            }
+            Pilot::Commands => {
+                self.crews.new_ship(old);
+                old
+            }
+        }
     }
 }
 

@@ -11,6 +11,7 @@
 use sim_ai::pirate::stop::{Choice, escape_pct};
 
 use super::{Pirates, fence};
+use crate::crews::Count;
 use crate::economy::Economy;
 use crate::economy::trader::Pilot;
 use crate::event::EventKind;
@@ -38,6 +39,9 @@ impl Pirates {
                 self.cells[c].passes.retain(|p| p.0 != trader);
                 self.cells[c].passes.push((trader, hour + days * 24));
                 events.push(EventKind::TollPaid { cell, trader, toll });
+                economy
+                    .crews
+                    .count(economy.traders[i].crew, Count::TollsPaid);
                 economy.tell(i, economy.reputation.known.pay_tribute);
             }
             Choice::Surrender => {
@@ -48,6 +52,9 @@ impl Pirates {
                 if asked {
                     self.remember_refusal(c, trader, economy.day);
                     events.push(EventKind::TollRefused { cell, trader });
+                    economy
+                        .crews
+                        .count(economy.traders[i].crew, Count::TollsRefused);
                     economy.tell(i, economy.reputation.known.defy);
                 }
                 let dump = choice == Choice::DumpAndRun;
@@ -84,6 +91,7 @@ impl Pirates {
             escaped,
         });
         if escaped {
+            economy.crews.count(economy.traders[i].crew, Count::Escapes);
             self.report(c, i, economy);
             return;
         }

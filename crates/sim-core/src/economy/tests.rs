@@ -237,6 +237,7 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         refused: Vec::new(),
         told: Vec::new(),
         job: None,
+        heard_boards: Vec::new(),
     }
 }
 
