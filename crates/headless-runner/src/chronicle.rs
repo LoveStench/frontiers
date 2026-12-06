@@ -33,6 +33,7 @@ pub fn chronicle(run_args: &RunArgs, lever: Option<&str>, build: &BuildId) -> Re
     print_beliefs(&sim);
     print_factions(&sim);
     print_pirates(&sim);
+    print_contracts(&sim);
     let bytes = save::encode(&sim, build).map_err(|e| e.to_string())?.len();
     println!(
         "\nsave   {} KB ({} of {} events held in full detail)",
@@ -212,6 +213,10 @@ fn late_kind_name(code: u64) -> String {
         74 => "escapes tried".into(),
         75 => "trade ships lost".into(),
         76 => "crews restarted".into(),
+        77 => "contracts taken".into(),
+        78 => "contracts done".into(),
+        79 => "contracts failed".into(),
+        80 => "stranded crews rescued".into(),
         other => format!("event {other}"),
     }
 }
@@ -444,6 +449,31 @@ fn print_pirates(sim: &Sim) {
     }
 }
 
+/// Contracts over the whole run, by kind, and what is on the boards now.
+fn print_contracts(sim: &Sim) {
+    let c = &sim.economy().contracts;
+    let s = &c.stats;
+    println!("\nContracts (posted / taken / done / failed / lapsed):");
+    for (k, name) in ["delivery", "scouting", "rescue", "smuggling"]
+        .iter()
+        .enumerate()
+    {
+        println!(
+            "  {name:<10} {} / {} / {} / {} / {}",
+            s.posted[k], s.taken[k], s.done[k], s.failed[k], s.lapsed[k]
+        );
+    }
+    let taken = c.list.iter().filter(|x| x.taker.is_some()).count();
+    println!(
+        "  paid {} credits; {} smugglers caught; {} crews stranded, {} rescued; {} on the boards now ({taken} taken)",
+        s.paid,
+        s.caught,
+        s.stranded,
+        s.rescued,
+        c.list.len()
+    );
+}
+
 /// One line per fleet of faction `owner`: its ships and where it stands.
 fn print_fleets(sim: &Sim, owner: u8) {
     let m = sim.military();
@@ -495,7 +525,7 @@ mod tests {
 
     #[test]
     fn kind_name_every_compacted_code_is_named() {
-        for code in 36..=76 {
+        for code in 36..=80 {
             assert!(!kind_name(code).starts_with("event "), "code {code}");
         }
     }

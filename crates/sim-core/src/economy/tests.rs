@@ -234,6 +234,7 @@ fn trader(memory: Vec<Sighting>) -> Trader {
         alignment: [0, 0],
         refused: Vec::new(),
         told: Vec::new(),
+        job: None,
     }
 }
 

@@ -7,6 +7,7 @@
 
 pub mod belief;
 pub mod chart;
+pub mod contract;
 pub mod hash;
 pub mod hegemony;
 pub mod market;

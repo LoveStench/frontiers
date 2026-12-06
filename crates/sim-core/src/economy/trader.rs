@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use sim_ai::contract::Crew;
 pub use sim_ai::trader::{Me, Outlook, Plan};
 pub use sim_beliefs::observe::{Cargo, LocalMarket, Sighting, expected_left, price_at, trust_pct};
 
@@ -100,6 +101,9 @@ pub struct Trader {
     /// day).
     #[serde(default)]
     pub told: Vec<(u8, u32)>,
+    /// The contract it has taken, if any (§6b).
+    #[serde(default)]
+    pub job: Option<u32>,
 }
 
 impl Trader {
@@ -244,6 +248,11 @@ impl Trader {
 
     /// Decides the next run from the local markets and memory only.
     pub fn plan(&mut self, o: &Outlook) -> Plan {
+        self.plan_scored(o).0
+    }
+
+    /// As `plan`, with the run's expected score per trip hour.
+    pub fn plan_scored(&mut self, o: &Outlook) -> (Plan, u64) {
         // Built inline so the memory borrow and the RNG borrow stay apart.
         let me = Me {
             bulk: self.bulk,
@@ -253,7 +262,22 @@ impl Trader {
             avoid: &self.avoid,
             refused: &self.refused,
         };
-        me.plan(&mut self.rng, o)
+        me.plan_scored(&mut self.rng, o)
+    }
+
+    /// What it knows of itself for contracts, with a hold of `capacity`
+    /// carrying the goods in the bitset `carries`.
+    #[must_use]
+    pub fn crew_view(&self, capacity: u32, carries: u32) -> Crew<'_> {
+        Crew {
+            credits: self.credits,
+            hold: &self.hold,
+            room: capacity.saturating_sub(self.held()),
+            carries,
+            principled: self.alignment[0],
+            memory: &self.memory,
+            avoid: &self.avoid,
+        }
     }
 
     pub fn hash_into(&self, h: &mut StateHasher) {
@@ -288,6 +312,9 @@ impl Trader {
         }
         for &(tag, day) in &self.told {
             h.write_u64(u64::from(tag) << 32 | u64::from(day));
+        }
+        if let Some(id) = self.job {
+            h.write_u64(1 << 40 | u64::from(id));
         }
     }
 

@@ -497,6 +497,10 @@ impl Driver {
             Plan::Fetch { world, system: to } => Some((to, world)),
             Plan::Explore { system: to } => Some((to, NO_WORLD)),
             Plan::Wait => None,
+            Plan::Take { contract } => {
+                let _ = e.take(self.i, contract, hour);
+                None
+            }
         }
     }
 }

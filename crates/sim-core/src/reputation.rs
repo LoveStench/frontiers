@@ -139,6 +139,24 @@ impl Reputation {
         }
     }
 
+    /// World `w`'s holder as of today (faction index or `INDEPENDENT`).
+    #[must_use]
+    pub fn owner(&self, w: u16) -> u8 {
+        self.owners
+            .get(usize::from(w))
+            .copied()
+            .unwrap_or(INDEPENDENT)
+    }
+
+    /// How faction `f` weighs deed tag `tag` (-100..100).
+    #[must_use]
+    pub fn weight(&self, f: u8, tag: u8) -> i32 {
+        let row = self.values.get(self.row(f));
+        row.and_then(|r| r.get(usize::from(tag)))
+            .copied()
+            .unwrap_or(0)
+    }
+
     /// World `w`'s tier for `crew`.
     #[must_use]
     pub fn world_tier(&self, crew: u32, w: u16) -> i8 {

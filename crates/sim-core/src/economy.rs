@@ -6,6 +6,7 @@
 
 pub use sim_beliefs::{chart, market};
 mod hire;
+mod jobs;
 mod losses;
 pub mod orders;
 mod planning;
@@ -21,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use sim_data::Content;
 use sim_data::economy::{MarketTuning, ProductionTuning, TraderTuning};
 
+use crate::contracts::Contracts;
 use crate::event::EventKind;
 use crate::galaxy::Galaxy;
 use crate::hash::StateHasher;
@@ -100,6 +102,10 @@ pub struct Economy {
     /// War goods hired freighters delivered, for the supply day to pay.
     #[serde(default)]
     pub(crate) deliveries: Vec<Delivery>,
+    /// Contract rewards and bonds going back to factions (by index), for
+    /// the sim to return to their treasuries.
+    #[serde(skip)]
+    pub(crate) refunds: Vec<(u8, u64)>,
     /// Work out the hour's plans on several threads. Results are identical
     /// either way (plans read only start-of-phase state); the headless
     /// sweep leaves it off because it already runs a sim per core.
@@ -107,6 +113,8 @@ pub struct Economy {
     pub parallel: bool,
     /// What factions and worlds think of every crew (DESIGN.md §5c).
     pub reputation: Reputation,
+    /// Every world's contract board and the stranded crews (§6b).
+    pub contracts: Contracts,
     /// The id the next new crew gets.
     pub(crate) next_crew: u32,
 }
@@ -145,22 +153,24 @@ impl Economy {
             arrivals: Vec::new(),
             departures: Vec::new(),
             deliveries: Vec::new(),
+            refunds: Vec::new(),
             parallel: false,
             reputation: Reputation::of_content(content, galaxy.worlds.len(), seed),
+            contracts: Contracts::of_content(content, seed),
             next_crew: 0,
         };
         economy.reprice_all();
         economy.place_traders(galaxy.systems.len(), seed, &mut rng);
         economy.add_player(galaxy, seed);
-        economy.stats.people = economy.worlds.iter().map(|w| w.people).sum();
         economy
     }
 
-    /// Every world's prices from its stock.
+    /// Every world's prices from its stock, and the people counted.
     fn reprice_all(&mut self) {
         for w in &mut self.worlds {
             w.reprice_all(&self.bases, &self.market);
         }
+        self.stats.people = self.worlds.iter().map(|w| w.people).sum();
     }
 
     fn place_traders(&mut self, systems: usize, seed: u64, rng: &mut RngStream) {
@@ -190,6 +200,7 @@ impl Economy {
                 alignment: [0, 0],
                 refused: Vec::new(),
                 told: Vec::new(),
+                job: None,
             };
             let here = &self.system_worlds[usize::from(system)];
             t.observe(
@@ -437,6 +448,7 @@ impl Economy {
         h.write_u64(u64::from(s.shortage_worlds));
         h.write_u64(u64::from(self.next_crew));
         self.reputation.hash_into(h);
+        self.contracts.hash_into(h);
     }
 }
 

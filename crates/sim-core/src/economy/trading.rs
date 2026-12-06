@@ -68,6 +68,7 @@ impl Economy {
         if !matches!(self.traders[i].place, Place::Travelling { from, to, .. } if from == to) {
             self.arrivals.push((i, system));
         }
+        self.progress_job(i, (system, world), hour);
         let until = match self.traders[i].pilot {
             Pilot::Planner => {
                 self.sell_all(i, world, hour);
@@ -94,7 +95,7 @@ impl Economy {
         }
         let lots = self.traders[i].hold.clone();
         for c in lots {
-            if self.sells_at(world, c) {
+            if self.sells_at(world, c) && !self.keeps(i, world, c.good) {
                 self.sell(i, world, c.good, c.qty, hour);
             }
         }
@@ -125,6 +126,10 @@ impl Economy {
             &self.market,
         );
         let earned = with_standing(posted, -pct);
+        if self.reputation.owner(w) == crate::factions::INDEPENDENT {
+            let share = earned * u64::from(self.contracts.tuning.board.purse_pct) / 100;
+            world.purse += share;
+        }
         world.stock[g] += u64::from(qty);
         world.reprice(g, &self.bases, &self.market);
         let after = world.price[g];
@@ -197,7 +202,7 @@ impl Economy {
     }
 
     /// Trader `i`'s crew did a deed tagged `tag` at world `w` today.
-    fn record(&mut self, i: usize, w: u16, tag: u8) {
+    pub(super) fn record(&mut self, i: usize, w: u16, tag: u8) {
         let day = self.day;
         let t = &mut self.traders[i];
         self.reputation.deed(t.crew, tag, w, day);
@@ -266,6 +271,15 @@ impl Economy {
         });
     }
 
+    /// A planner takes the contract it chose and plans its first step next
+    /// hour. If another crew took it first this hour, it plans again.
+    fn take_planned(&mut self, i: usize, contract: u32, hour: u64) {
+        let _ = self.take(i, contract, hour);
+        if let Place::Docked { until, .. } = &mut self.traders[i].place {
+            *until = hour + 1;
+        }
+    }
+
     /// Acts on trader `i`'s plan: buys (unless the planet turns it away),
     /// then sets off (or waits).
     pub(super) fn carry_out(&mut self, i: usize, system: u16, plan: Plan, hour: u64) {
@@ -298,6 +312,7 @@ impl Economy {
                 self.unload_hire(i, hour);
                 None
             }
+            Plan::Take { contract } => return self.take_planned(i, contract, hour),
         };
         if !dest.is_some_and(|d| self.set_off(i, system, d, hour)) {
             let wait = hour + u64::from(self.trading.dock_hours.max(1));

@@ -344,6 +344,32 @@ pub enum EventKind {
         trader: u32,
         system: u16,
     },
+    /// Trader `trader` took contract `id` of kind `kind` (§6b; 0 delivery,
+    /// 1 scouting, 2 rescue, 3 smuggling).
+    ContractTaken {
+        id: u32,
+        trader: u32,
+        kind: u8,
+    },
+    /// Trader `trader` did contract `id` and was paid.
+    ContractDone {
+        id: u32,
+        trader: u32,
+        kind: u8,
+    },
+    /// Trader `trader` failed contract `id`: out of time, abandoned, its
+    /// ship lost, or `caught` smuggling.
+    ContractFailed {
+        id: u32,
+        trader: u32,
+        kind: u8,
+        caught: bool,
+    },
+    /// Trader `by` brought the stranded crew of lost trader `trader` home.
+    CrewRescued {
+        trader: u32,
+        by: u32,
+    },
     /// Faction `faction` became the hegemon with a true score of `score` %
     /// (DESIGN.md §8.1).
     HegemonyBegan {
@@ -605,6 +631,28 @@ impl EventKind {
                 0,
             ),
             E::CrewRestarted { trader, system } => (76, trader.into(), system.into()),
+            _ => return self.contract_fields(),
+        })
+    }
+
+    /// Codes 77..=80: contracts taken, done, failed; crews rescued.
+    fn contract_fields(&self) -> Option<(u64, u64, u64)> {
+        use EventKind as E;
+        let job = |id: u32, trader: u32| u64::from(id) << 32 | u64::from(trader);
+        Some(match *self {
+            E::ContractTaken { id, trader, kind } => (77, job(id, trader), kind.into()),
+            E::ContractDone { id, trader, kind } => (78, job(id, trader), kind.into()),
+            E::ContractFailed {
+                id,
+                trader,
+                kind,
+                caught,
+            } => (
+                79,
+                job(id, trader),
+                u64::from(kind) << 1 | u64::from(caught),
+            ),
+            E::CrewRescued { trader, by } => (80, job(trader, by), 0),
             _ => return None,
         })
     }
